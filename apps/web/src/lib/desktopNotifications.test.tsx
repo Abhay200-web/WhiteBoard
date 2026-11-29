@@ -17,6 +17,7 @@ const note = (over: Partial<Notification> = {}): Notification => ({
   projectName: 'Logo for Client X',
   taskId: 't1',
   taskTitle: 'Logo concepts',
+  boardId: null,
   detail: null,
   createdAt: 1,
   readAt: null,

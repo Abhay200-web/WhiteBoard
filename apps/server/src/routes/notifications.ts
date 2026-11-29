@@ -51,6 +51,7 @@ export const notificationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { 
         projectName: projects.name,
         taskId: notifications.taskId,
         taskTitle: tasks.title,
+        boardId: notifications.boardId,
         detail: notifications.detail,
         createdAt: notifications.createdAt,
         readAt: notifications.readAt,

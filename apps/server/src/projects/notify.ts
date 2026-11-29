@@ -45,6 +45,7 @@ export function notify(
     kind: NotificationKind;
     projectId: string;
     taskId?: string;
+    boardId?: string;
     detail?: string;
   },
 ): void {
@@ -66,6 +67,7 @@ export function notify(
         kind: n.kind,
         projectId: n.projectId,
         taskId: n.taskId ?? null,
+        boardId: n.boardId ?? null,
         detail: n.detail ?? null,
         createdAt,
       })),

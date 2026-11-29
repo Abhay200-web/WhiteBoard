@@ -4,6 +4,7 @@ import {
   BOARD_ITEM_SIZE,
   boardDetailSchema,
   boardListSchema,
+  commentRequestSchema,
   linkPreviewRequestSchema,
   linkPreviewSchema,
   boardSchema,
@@ -18,10 +19,16 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { findViewableBoard, type BoardRow } from '../boards/tree';
 import { LinkPreviewError, previewLink } from '../boards/linkPreview';
 import { findTemplateCards, seedBoard } from '../boards/templates';
+import type { EventHub } from '../events/hub';
 import { authenticate, badRequest, requireRole, sendError, ALL_ROLES } from '../plugins/auth';
 import { canManageProject, canViewProject } from '../projects/access';
+import { excerpt, notify } from '../projects/notify';
+import { taskAccess } from '../projects/taskAccess';
 
-export const boardRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) => {
+export const boardRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
+  app,
+  { db, hub },
+) => {
   const signedIn = [authenticate(db), requireRole(ALL_ROLES)];
 
   function summary(row: BoardRow): Board {
@@ -134,6 +141,31 @@ export const boardRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
     const loaded = loadBoard(request, reply);
     if (!loaded) return;
     return detail(loaded.chain);
+  });
+
+  // A comment card's replies live in the board itself, so the server only tells the people
+  // @-mentioned in a new reply. Anyone who can view the board may do this; the mentioned people
+  // are checked to be on the board's project.
+  app.post('/boards/:id/mentions', { preHandler: signedIn }, async (request, reply) => {
+    const loaded = loadBoard(request, reply);
+    if (!loaded) return;
+    const parsed = commentRequestSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
+    const { row } = loaded;
+    const mentions = taskAccess(db).currentProjectMembers(row.projectId, parsed.data.mentionIds);
+    if (mentions.length > 0) {
+      db.transaction((tx) => {
+        notify(tx, hub, {
+          to: mentions,
+          actorId: request.auth!.user.id,
+          kind: 'board_mentioned',
+          projectId: row.projectId,
+          boardId: row.id,
+          detail: excerpt(parsed.data.body),
+        });
+      });
+    }
+    return reply.code(204).send();
   });
 
   app.post('/boards/:id/boards', { preHandler: signedIn }, async (request, reply) => {

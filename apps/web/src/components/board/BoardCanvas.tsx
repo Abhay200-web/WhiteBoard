@@ -56,6 +56,7 @@ const SIZE = {
   note: { width: 220, height: 140 },
   heading: { width: 320, height: 56 },
   swatch: { width: 180, height: 150 },
+  comment: { width: 280, height: 240 },
   image: { width: 240, height: 180 },
   file: { width: 240, height: 88 },
   link: { width: 260, height: 120 },
@@ -376,6 +377,13 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addComment() {
+    const { width, height } = SIZE.comment;
+    const id = crypto.randomUUID();
+    writeCard(doc, { id, kind: 'comment', ...centreFor(width, height), width, height, thread: [] });
+    setSelected(new Set([id]));
+  }
+
   function addColumn() {
     const { width, height } = SIZE.column;
     const id = crypto.randomUUID();
@@ -535,6 +543,9 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addSwatch}>
           Colour
         </Button>
+        <Button variant="secondary" onClick={addComment}>
+          Comment
+        </Button>
         <Button variant="secondary" onClick={addColumn}>
           Column
         </Button>
@@ -649,6 +660,7 @@ export function BoardCanvas({
               {card && (
                 <CardBody
                   card={card}
+                  boardId={boardId}
                   projectId={projectId}
                   linkedStatus={
                     card.kind === 'column' && card.statusId
@@ -660,6 +672,7 @@ export function BoardCanvas({
                     const patch = editField(card, value);
                     if (patch) patchCard(doc, card.id, patch);
                   }}
+                  onThread={(thread) => patchCard(doc, card.id, { thread })}
                   onDoneEditing={() => setEditing(null)}
                 />
               )}
