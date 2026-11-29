@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 **Part 4 (2026-11-14):** 4.0-4.8 and the Part 4 exit check are merged into `develop` (PRs #18, #20, #22, #24, #26, #28, #30). Known cost: the window that made a change also gets `task.changed` and refetches that project's task list once (other windows of the same person need it; telling windows apart would need a per-window id). Open item: the E2E was intermittently flaky on 2026-11-14 (a step waiting on a request that never came: Backup now, sign out / sign in, an assign step); rerunning passed each time. Likely cause, found while writing smoke3: the app reuses query data younger than 5 s (`staleTime` in `App.tsx`), so a test that comes back to a page within 5 s sees the old list and nothing refetches it. Playwright is that fast; people are not. Not proven for every earlier case; if a test waits on data that changed seconds ago, load that page fresh (`page.goto`). Follow-ups noted by review, not done: hand-kept dev proxy list in `vite.config.ts` (a server test could check every route prefix is listed); about 12 older `error instanceof ApiError` sites could use `errorText`. Deliberately not built yet, to avoid unused code: `task_watchers` (no "follow a task" button exists, so "who hears about a task" is its creator + assignees; add watchers with such a button), `estimate_min` (P2), `board_item_id` (Phase B), labels.
 
-**Part 3 follow-ups (not blockers):** project cover image; previews load files fully as blobs (signed URLs in Step T.5); ~~restore is a CLI step~~ restore button done in T.4 (2026-11-15); backups are full copies (incremental in Phase C).
+**Part 3 follow-ups (not blockers):** project cover image; previews load files fully as blobs (signed URLs in Step T.5); ~~restore is a CLI step~~ restore button done in T.4 (2026-11-15); ~~backups are full copies~~ incremental backups done in C6 (shared file store).
 
 **Before every push (CI runs exactly these, on Linux, Node 22):**
 `pnpm format` then `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`. For UI flows also `pnpm --filter @whiteboard/web e2e`.
@@ -327,7 +327,12 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
     - [x] Settings › Notifications: one switch per kind and the summary switch; each saves at once (`NotificationsSection.tsx`)
     - [x] Tests: 4 server job tests (wording, once a day from 08:00, managers' review count, empty day still counted), 3 server route tests (defaults and saving, bad kinds and signed-out, a muted kind left out of the bell); 2 web tests; E2E `smoke16-notification-settings`; server 198, web 140, E2E 20/20
     - [ ] Not done: choosing the summary hour (fixed at 08:00 Host time); a summary by email (the app has no email)
-  - [ ] Incremental backups
+  - [x] Incremental backups — not committed yet, on top of `feat/phase-c6-board-templates`
+    - [x] Each upload is copied once into a shared `files-store` beside the backups; a backup copies only the uploads the store lacks and lists its files in `files.json` (`backups/backup.ts`)
+    - [x] Pruning deletes store files that no kept backup lists; backups and pruning run one at a time, so a prune cannot delete a file a backup is still writing
+    - [x] Restore takes the listed files from the store; a backup made before this change (a full `files` copy) still restores; a missing store copy is refused and the target is left as it was (`backups/restore.ts`)
+    - [x] Tests: 2 server backup tests (store copy shared by two backups; restore from the store and refusal when a copy is gone), 1 prune test (store file deleted once no kept backup lists it); server 206
+    - [ ] Not tested: restoring a backup made before this change (its `files` folder), the Desktop restore button on a store-based backup
   - [x] Project cover images (and the colour picker) — branch `feat/phase-c6-covers` (stacked on `feat/phase-c6-notification-settings`)
     - [x] `projects.cover_file_id` (migration `0017`); `POST /projects` and `PATCH /projects/:id` take `coverFileId` (or `null` to clear); the cover must be a picture the Host made a thumbnail of (PNG, JPEG, GIF, WebP, AVIF) that the manager can already read
     - [x] A project's members may read its cover file without it being one of the project's files (`canAccessFile`); when the cover changes, the old picture is no longer shared through it
