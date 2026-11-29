@@ -1,4 +1,10 @@
-import { cardSchema, itemGeometrySchema, type Card, type ItemGeometry } from '@whiteboard/core';
+import {
+  cardSchema,
+  HEX_COLOUR,
+  itemGeometrySchema,
+  type Card,
+  type ItemGeometry,
+} from '@whiteboard/core';
 import * as Y from 'yjs';
 
 /**
@@ -67,7 +73,12 @@ export function createUndoManager(doc: Y.Doc): Y.UndoManager {
 /** The field a card's text box edits: a note's text or a column's title. */
 export function editField(card: Card, value: string): Partial<Card> | null {
   if (card.kind === 'note') return { text: value };
+  if (card.kind === 'heading') return { text: value };
   if (card.kind === 'column') return { title: value };
+  if (card.kind === 'swatch') {
+    const color = value.trim().toLowerCase();
+    return HEX_COLOUR.test(color) ? { color } : null;
+  }
   return null;
 }
 

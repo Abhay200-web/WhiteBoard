@@ -1,4 +1,4 @@
-import type { Card } from '@whiteboard/core';
+import { colourName, type Card } from '@whiteboard/core';
 
 /**
  * A board as a PNG picture, drawn from its live document onto a canvas in the browser, so the
@@ -53,6 +53,7 @@ const COLOR = {
 const FONT = '13px system-ui, sans-serif';
 const BOLD = '600 13px system-ui, sans-serif';
 const SMALL = '12px system-ui, sans-serif';
+const HEADING_FONT = '600 22px system-ui, sans-serif';
 
 /** The area the picture covers: every item plus a margin. An empty board gives a small blank picture. */
 export function pictureBounds(rects: readonly Rect[]): Rect {
@@ -147,6 +148,16 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
       return line(ctx, c);
     case 'note':
       return box(ctx, c, COLOR.card, () => textBlock(ctx, c.text, c, PAD, FONT, COLOR.text));
+    case 'heading':
+      return textBlock(ctx, c.text, c, PAD, HEADING_FONT, COLOR.text);
+    case 'swatch':
+      return box(ctx, c, COLOR.card, () => {
+        const block = c.height - 2 * LINE_HEIGHT - PAD; // the colour block above the two labels
+        ctx.fillStyle = c.color;
+        ctx.fillRect(c.x, c.y, c.width, block);
+        const below = textBlock(ctx, c.color, c, block + 4, BOLD, COLOR.text);
+        textBlock(ctx, colourName(c.color), c, below, SMALL, COLOR.muted);
+      });
     case 'column':
       return box(ctx, c, COLOR.column, () => {
         textBlock(ctx, c.title || 'Untitled column', { ...c, height: 34 }, PAD, BOLD, COLOR.text);

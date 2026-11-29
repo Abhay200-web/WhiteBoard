@@ -1,11 +1,23 @@
 import { z } from 'zod';
 
+import { HEX_COLOUR } from './colour';
+
 /**
  * Cards live in a board's live document (`cards` map, one Y.Map per card), not in the database.
  * Every card has a place and size on its board. Values are checked when read, so a card that does
  * not match its kind is skipped rather than shown broken.
  */
-export const CARD_KINDS = ['note', 'image', 'file', 'link', 'column', 'line', 'task'] as const;
+export const CARD_KINDS = [
+  'note',
+  'heading',
+  'swatch',
+  'image',
+  'file',
+  'link',
+  'column',
+  'line',
+  'task',
+] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
 const place = {
@@ -20,6 +32,20 @@ export const noteCardSchema = z.object({
   ...place,
   kind: z.literal('note'),
   text: z.string().max(5000),
+});
+
+/** Large text with no box: a section title on a board. */
+export const headingCardSchema = z.object({
+  ...place,
+  kind: z.literal('heading'),
+  text: z.string().max(300),
+});
+
+/** A colour block showing its code; the nearest plain name is shown under it. */
+export const swatchCardSchema = z.object({
+  ...place,
+  kind: z.literal('swatch'),
+  color: z.string().regex(HEX_COLOUR),
 });
 
 export const imageCardSchema = z.object({
@@ -71,6 +97,8 @@ export const lineCardSchema = z.object({
 
 export const cardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
+  headingCardSchema,
+  swatchCardSchema,
   imageCardSchema,
   fileCardSchema,
   linkCardSchema,
