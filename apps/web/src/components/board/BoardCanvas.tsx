@@ -54,6 +54,8 @@ const GRID = 8;
 
 const SIZE = {
   note: { width: 220, height: 140 },
+  heading: { width: 320, height: 56 },
+  swatch: { width: 180, height: 150 },
   image: { width: 240, height: 180 },
   file: { width: 240, height: 88 },
   link: { width: 260, height: 120 },
@@ -351,6 +353,29 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addHeading() {
+    const { width, height } = SIZE.heading;
+    const id = crypto.randomUUID();
+    writeCard(doc, { id, kind: 'heading', ...centreFor(width, height), width, height, text: '' });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
+  function addSwatch() {
+    const { width, height } = SIZE.swatch;
+    const id = crypto.randomUUID();
+    writeCard(doc, {
+      id,
+      kind: 'swatch',
+      ...centreFor(width, height),
+      width,
+      height,
+      color: '#1e88e5',
+    });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
   function addColumn() {
     const { width, height } = SIZE.column;
     const id = crypto.randomUUID();
@@ -504,6 +529,12 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addNote}>
           Note
         </Button>
+        <Button variant="secondary" onClick={addHeading}>
+          Heading
+        </Button>
+        <Button variant="secondary" onClick={addSwatch}>
+          Colour
+        </Button>
         <Button variant="secondary" onClick={addColumn}>
           Column
         </Button>
@@ -583,7 +614,13 @@ export function BoardCanvas({
               data-item={shape.id}
               onDoubleClick={() => {
                 if (placement) navigate(`/boards/${placement.item.childBoardId}`);
-                else if (card?.kind === 'note' || card?.kind === 'column') setEditing(card.id);
+                else if (
+                  card?.kind === 'note' ||
+                  card?.kind === 'column' ||
+                  card?.kind === 'heading' ||
+                  card?.kind === 'swatch'
+                )
+                  setEditing(card.id);
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -598,8 +635,13 @@ export function BoardCanvas({
                 height: shape.height * view.zoom,
               }}
               className={cn(
-                'absolute select-none overflow-hidden rounded-lg border bg-surface shadow-sm',
-                isSelected ? 'border-accent ring-2 ring-accent' : 'border-line',
+                'absolute select-none overflow-hidden rounded-lg',
+                // A heading is plain text until it is selected: no box, no fill.
+                card?.kind === 'heading' && !isSelected
+                  ? 'border border-transparent'
+                  : 'border bg-surface shadow-sm',
+                isSelected ? 'border-accent ring-2 ring-accent' : '',
+                card?.kind !== 'heading' && !isSelected && 'border-line',
                 card?.kind === 'column' && 'bg-surface-2',
                 placement && 'bg-accent/5 font-medium',
               )}

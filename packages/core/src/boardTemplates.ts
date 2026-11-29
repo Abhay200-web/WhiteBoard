@@ -2,19 +2,23 @@ import { z } from 'zod';
 
 import {
   columnCardSchema,
+  headingCardSchema,
   linkCardSchema,
   lineCardSchema,
   noteCardSchema,
+  swatchCardSchema,
   type Card,
 } from './cards';
 
 /**
  * A board template: cards a new board starts with. Only cards that mean the same on any project
- * are kept (notes, columns, lines and links). Pictures, files and tasks belong to their project,
- * and a column's link to a task status is dropped, since statuses are per project.
+ * are kept (notes, headings, columns, lines and links). Pictures, files and tasks belong to their
+ * project, and a column's link to a task status is dropped, since statuses are per project.
  */
 export const templateCardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
+  headingCardSchema,
+  swatchCardSchema,
   columnCardSchema.omit({ statusId: true }),
   lineCardSchema,
   linkCardSchema,
@@ -28,7 +32,13 @@ export function templateCards(cards: readonly Card[]): TemplateCard[] {
     if (card.kind === 'column') {
       const { statusId: _status, ...column } = card;
       kept.push(column);
-    } else if (card.kind === 'note' || card.kind === 'line' || card.kind === 'link') {
+    } else if (
+      card.kind === 'note' ||
+      card.kind === 'heading' ||
+      card.kind === 'swatch' ||
+      card.kind === 'line' ||
+      card.kind === 'link'
+    ) {
       kept.push(card);
     }
   }

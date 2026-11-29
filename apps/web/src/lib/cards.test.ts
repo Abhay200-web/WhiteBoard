@@ -2,7 +2,15 @@ import type { Card } from '@whiteboard/core';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { columnAt, createUndoManager, patchCard, readCards, removeCard, writeCard } from './cards';
+import {
+  columnAt,
+  createUndoManager,
+  editField,
+  patchCard,
+  readCards,
+  removeCard,
+  writeCard,
+} from './cards';
 
 const note: Card = { id: 'n1', kind: 'note', x: 10, y: 20, width: 200, height: 120, text: 'Hi' };
 
@@ -78,5 +86,29 @@ describe('finding the column under a point', () => {
     expect(columnAt(cards, { x: 70, y: 20 })?.id).toBe('b');
     expect(columnAt(cards, { x: 200, y: 20 })).toBeNull();
     expect(columnAt(cards, { x: 20, y: 20 }, 'a')).toBeNull();
+  });
+
+  it('edits a heading text and a colour code, and refuses a colour that is not hex', () => {
+    const heading: Card = {
+      id: 'h',
+      kind: 'heading',
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 50,
+      text: '',
+    };
+    const swatch: Card = {
+      id: 's',
+      kind: 'swatch',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      color: '#000000',
+    };
+    expect(editField(heading, 'Phase 2')).toEqual({ text: 'Phase 2' });
+    expect(editField(swatch, ' #1E88E5 ')).toEqual({ color: '#1e88e5' });
+    expect(editField(swatch, 'blue')).toBeNull();
   });
 });
