@@ -55,6 +55,7 @@ const GRID = 8;
 const SIZE = {
   note: { width: 220, height: 140 },
   heading: { width: 320, height: 56 },
+  swatch: { width: 180, height: 150 },
   image: { width: 240, height: 180 },
   file: { width: 240, height: 88 },
   link: { width: 260, height: 120 },
@@ -360,6 +361,21 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addSwatch() {
+    const { width, height } = SIZE.swatch;
+    const id = crypto.randomUUID();
+    writeCard(doc, {
+      id,
+      kind: 'swatch',
+      ...centreFor(width, height),
+      width,
+      height,
+      color: '#1e88e5',
+    });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
   function addColumn() {
     const { width, height } = SIZE.column;
     const id = crypto.randomUUID();
@@ -516,6 +532,9 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addHeading}>
           Heading
         </Button>
+        <Button variant="secondary" onClick={addSwatch}>
+          Colour
+        </Button>
         <Button variant="secondary" onClick={addColumn}>
           Column
         </Button>
@@ -598,7 +617,8 @@ export function BoardCanvas({
                 else if (
                   card?.kind === 'note' ||
                   card?.kind === 'column' ||
-                  card?.kind === 'heading'
+                  card?.kind === 'heading' ||
+                  card?.kind === 'swatch'
                 )
                   setEditing(card.id);
               }}

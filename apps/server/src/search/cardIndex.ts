@@ -1,4 +1,4 @@
-import { cardSchema, type Card } from '@whiteboard/core';
+import { cardSchema, colourName, type Card } from '@whiteboard/core';
 import { boards, type Db } from '@whiteboard/db';
 import { eq, sql } from 'drizzle-orm';
 import type * as Y from 'yjs';
@@ -10,6 +10,8 @@ export function cardWords(card: Card): { title: string; body: string } | null {
       return { title: '', body: card.text };
     case 'heading':
       return { title: card.text, body: '' };
+    case 'swatch':
+      return { title: colourName(card.color), body: card.color };
     case 'column':
       return { title: card.title, body: '' };
     case 'link':

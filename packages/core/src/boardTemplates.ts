@@ -6,6 +6,7 @@ import {
   linkCardSchema,
   lineCardSchema,
   noteCardSchema,
+  swatchCardSchema,
   type Card,
 } from './cards';
 
@@ -17,6 +18,7 @@ import {
 export const templateCardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
   headingCardSchema,
+  swatchCardSchema,
   columnCardSchema.omit({ statusId: true }),
   lineCardSchema,
   linkCardSchema,
@@ -33,6 +35,7 @@ export function templateCards(cards: readonly Card[]): TemplateCard[] {
     } else if (
       card.kind === 'note' ||
       card.kind === 'heading' ||
+      card.kind === 'swatch' ||
       card.kind === 'line' ||
       card.kind === 'link'
     ) {

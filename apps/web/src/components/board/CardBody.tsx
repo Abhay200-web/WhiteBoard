@@ -1,4 +1,4 @@
-import type { Card } from '@whiteboard/core';
+import { colourName, type Card } from '@whiteboard/core';
 import { Button } from '@whiteboard/ui';
 
 import { fetchFileBlob } from '../../lib/files';
@@ -61,6 +61,28 @@ export function CardBody({
         <p className="flex h-full w-full items-center overflow-hidden whitespace-pre-wrap px-2 font-serif text-2xl font-semibold">
           {card.text || <span className="text-sm text-muted">Double-click to write a heading</span>}
         </p>
+      );
+    case 'swatch':
+      if (editing) {
+        return (
+          <TextEditor
+            label="Colour code"
+            value={card.color}
+            onCommit={(value) => {
+              onText(value);
+              onDoneEditing();
+            }}
+          />
+        );
+      }
+      return (
+        <div className="flex h-full w-full flex-col">
+          <div className="min-h-0 flex-1" style={{ backgroundColor: card.color }} />
+          <div className="px-3 py-2 text-sm">
+            <p className="font-semibold">{card.color}</p>
+            <p className="text-muted">{colourName(card.color)}</p>
+          </div>
+        </div>
       );
     case 'column':
       if (editing) {

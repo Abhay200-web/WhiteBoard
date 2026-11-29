@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { cardSchema } from './cards';
+import { colourName } from './colour';
 
 const place = { id: 'c1', x: 0, y: 0, width: 100, height: 50 };
 
@@ -25,6 +26,14 @@ describe('card shapes', () => {
     expect(cardSchema.safeParse({ ...place, kind: 'heading', text: 'x'.repeat(301) }).success).toBe(
       false,
     );
+  });
+
+  it('accepts a colour swatch with a hex code, and names the nearest plain colour', () => {
+    expect(cardSchema.safeParse({ ...place, kind: 'swatch', color: '#1e88e5' }).success).toBe(true);
+    expect(cardSchema.safeParse({ ...place, kind: 'swatch', color: 'blue' }).success).toBe(false);
+    expect(colourName('#0000ff')).toBe('Blue');
+    expect(colourName('#fafafa')).toBe('White');
+    expect(colourName('#ff0000')).toBe('Red');
   });
 
   it('refuses a line without its direction flags', () => {

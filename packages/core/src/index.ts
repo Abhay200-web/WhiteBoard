@@ -9,6 +9,7 @@ export * from './backups';
 export * from './boards';
 export * from './boardTemplates';
 export * from './cards';
+export * from './colour';
 export * from './files';
 export * from './host';
 export * from './members';
