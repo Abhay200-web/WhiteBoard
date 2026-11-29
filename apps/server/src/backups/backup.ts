@@ -1,4 +1,14 @@
-import { cp, mkdir, readdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  statfs,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 import { hostSettings, type Db } from '@whiteboard/db';
@@ -19,7 +29,15 @@ export interface BackupManifest {
 }
 
 export const DB_FILE = 'whiteboard.db';
-const MANIFEST = 'manifest.json';
+export const MANIFEST = 'manifest.json';
+/** Lists, inside a backup folder, the uploaded files (relative paths) that backup needs. */
+export const FILE_LIST = 'files.json';
+/**
+ * Shared by all backups in the backup folder: every uploaded file is copied here once, so a
+ * backup only copies what is new. Files are never changed after upload, so a file that is
+ * already here is not copied again.
+ */
+export const FILES_STORE = 'files-store';
 const BACKUP_DIR_SETTING = 'backupDir';
 
 const HOUR = 60 * 60 * 1000;
@@ -32,6 +50,35 @@ export function getBackupDir(db: Db, dataDir: string): string {
   return typeof row?.value === 'string' && row.value ? row.value : path.join(dataDir, 'backups');
 }
 
+/** Relative paths of the uploaded files, without half-uploaded temp files. */
+async function listUploads(root: string): Promise<string[]> {
+  let entries: string[];
+  try {
+    entries = await readdir(root, { recursive: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []; // no uploads yet
+    throw err;
+  }
+  const out: string[] = [];
+  for (const entry of entries) {
+    const rel = entry.split(path.sep).join('/');
+    if (rel === 'tmp' || rel.startsWith('tmp/')) continue;
+    if ((await stat(path.join(root, entry))).isFile()) out.push(rel);
+  }
+  return out;
+}
+
+/** Copies any upload the store does not have yet. */
+async function addToStore(root: string, store: string, rels: string[]): Promise<void> {
+  for (const rel of rels) {
+    const dest = path.join(store, rel);
+    const size = (await stat(path.join(root, rel))).size;
+    if ((await stat(dest).catch(() => null))?.size === size) continue;
+    await mkdir(path.dirname(dest), { recursive: true });
+    await copyFile(path.join(root, rel), dest);
+  }
+}
+
 function stamp(date: Date): string {
   // 2026-11-13T09-30-00-123Z: sortable and valid in Windows folder names.
   return date.toISOString().replace(/[:.]/g, '-');
@@ -39,10 +86,28 @@ function stamp(date: Date): string {
 
 /**
  * Writes one backup: a consistent copy of the SQLite file (SQLite's online backup, safe while the
- * Host runs), a copy of the uploaded files, and a manifest. It is built in a `.partial` folder and
- * renamed at the end, so an interrupted backup is never mistaken for a good one.
+ * Host runs), the uploaded files (copied into the shared store only if it lacks them, and listed
+ * in `files.json`), and a manifest. It is built in a `.partial` folder and renamed at the end, so
+ * an interrupted backup is never mistaken for a good one.
  */
-export async function createBackup(
+export function createBackup(
+  db: Db,
+  dataDir: string,
+  backupDir: string,
+  opts: { kind: BackupKind; serverVersion: string; now?: Date },
+): Promise<BackupManifest> {
+  return serialized(() => writeBackup(db, dataDir, backupDir, opts));
+}
+
+/** Backups and pruning share the store, so they run one at a time. */
+let queue: Promise<unknown> = Promise.resolve();
+function serialized<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function writeBackup(
   db: Db,
   dataDir: string,
   backupDir: string,
@@ -56,13 +121,10 @@ export async function createBackup(
   await mkdir(partial);
   try {
     await db.$client.backup(path.join(partial, DB_FILE));
-    // `tmp` holds half-uploaded files; they are not part of any backup.
-    await cp(filesRoot(dataDir), path.join(partial, 'files'), {
-      recursive: true,
-      filter: (src) => path.relative(filesRoot(dataDir), src) !== 'tmp',
-    }).catch((err: NodeJS.ErrnoException) => {
-      if (err.code !== 'ENOENT') throw err; // no uploads yet
-    });
+    const root = filesRoot(dataDir);
+    const uploads = await listUploads(root);
+    await addToStore(root, path.join(backupDir, FILES_STORE), uploads);
+    await writeFile(path.join(partial, FILE_LIST), JSON.stringify(uploads));
     const manifest: BackupManifest = {
       name,
       kind: opts.kind,
@@ -70,7 +132,6 @@ export async function createBackup(
       serverVersion: opts.serverVersion,
       complete: true,
     };
-    await mkdir(path.join(partial, 'files'), { recursive: true });
     await writeFile(path.join(partial, MANIFEST), JSON.stringify(manifest, null, 2));
     await rename(partial, path.join(backupDir, name));
     return manifest;
@@ -153,8 +214,12 @@ export function selectBackupsToKeep(backups: readonly BackupManifest[], now: Dat
   return keep;
 }
 
-/** Deletes backups the policy no longer keeps. Returns the deleted names. */
-export async function pruneBackups(backupDir: string, now = new Date()): Promise<string[]> {
+/** Deletes backups the policy no longer keeps, then store files no kept backup lists. */
+export function pruneBackups(backupDir: string, now = new Date()): Promise<string[]> {
+  return serialized(() => prune(backupDir, now));
+}
+
+async function prune(backupDir: string, now: Date): Promise<string[]> {
   const backups = await listBackups(backupDir);
   const keep = selectBackupsToKeep(backups, now);
   const removed: string[] = [];
@@ -163,7 +228,25 @@ export async function pruneBackups(backupDir: string, now = new Date()): Promise
     await rm(path.join(backupDir, b.name), { recursive: true, force: true });
     removed.push(b.name);
   }
+  const needed = new Set<string>();
+  for (const b of backups) {
+    if (!keep.has(b.name)) continue;
+    for (const rel of await readFileList(path.join(backupDir, b.name))) needed.add(rel);
+  }
+  const store = path.join(backupDir, FILES_STORE);
+  for (const rel of await listUploads(store)) {
+    if (!needed.has(rel)) await rm(path.join(store, rel), { force: true });
+  }
   return removed;
+}
+
+/** The uploads a backup folder lists. Backups made before the shared store have none. */
+export async function readFileList(folder: string): Promise<string[]> {
+  try {
+    return JSON.parse(await readFile(path.join(folder, FILE_LIST), 'utf8')) as string[];
+  } catch {
+    return [];
+  }
 }
 
 export interface BackupStatus {
