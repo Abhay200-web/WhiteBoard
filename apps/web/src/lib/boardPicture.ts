@@ -150,6 +150,17 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
       return box(ctx, c, COLOR.card, () => textBlock(ctx, c.text, c, PAD, FONT, COLOR.text));
     case 'heading':
       return textBlock(ctx, c.text, c, PAD, HEADING_FONT, COLOR.text);
+    case 'comment':
+      return box(ctx, c, COLOR.card, () =>
+        textBlock(
+          ctx,
+          c.thread.map((r) => `${r.authorName}: ${r.body}`).join('\n'),
+          c,
+          PAD,
+          FONT,
+          COLOR.text,
+        ),
+      );
     case 'swatch':
       return box(ctx, c, COLOR.card, () => {
         const block = c.height - 2 * LINE_HEIGHT - PAD; // the colour block above the two labels

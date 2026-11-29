@@ -1,29 +1,39 @@
-import { colourName, type Card } from '@whiteboard/core';
+import { colourName, type Card, type CardReply } from '@whiteboard/core';
 import { Button } from '@whiteboard/ui';
 
 import { fetchFileBlob } from '../../lib/files';
 import { saveBlob, useFileLink } from '../FilePreview';
+import { CommentBody } from './CommentBody';
 import { TaskBody } from './TaskBody';
 
 /** What is inside a card, by kind. The place and size are drawn by the board around it. */
 export function CardBody({
   card,
+  boardId,
   projectId,
   editing,
   linkedStatus,
   onText,
+  onThread,
   onDoneEditing,
 }: {
   card: Card;
+  boardId: string;
   projectId: string;
   editing: boolean;
   /** The name of the task status a column is linked to, if any. */
   linkedStatus?: string;
   /** The new text of a note, or the new title of a column. */
   onText: (text: string) => void;
+  /** The new thread of a comment card. */
+  onThread: (thread: CardReply[]) => void;
   onDoneEditing: () => void;
 }) {
   switch (card.kind) {
+    case 'comment':
+      return (
+        <CommentBody card={card} boardId={boardId} projectId={projectId} onThread={onThread} />
+      );
     case 'note':
       if (editing) {
         return (

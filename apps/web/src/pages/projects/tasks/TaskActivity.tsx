@@ -21,7 +21,7 @@ type Send = (body: string, mentionIds: string[]) => Promise<unknown>;
  * Text box for a comment. Typing `@` offers the project's people; picking one inserts "@Name"
  * and remembers who, so the Host gets their id. Used to write and to edit.
  */
-function CommentBox({
+export function CommentBox({
   members,
   initial = '',
   initialMentions = [],

@@ -10,6 +10,8 @@ export type DeadlineAlertKind = (typeof DEADLINE_ALERT_KINDS)[number];
 export const NOTIFICATION_KINDS = [
   'assigned',
   'mentioned',
+  /** Someone @-mentioned me in a comment card on a board (the bell opens the board). */
+  'board_mentioned',
   'commented',
   'status',
   'added_to_project',
@@ -31,6 +33,7 @@ export type MutableNotificationKind = (typeof MUTABLE_NOTIFICATION_KINDS)[number
 export const NOTIFICATION_KIND_LABEL: Record<MutableNotificationKind, string> = {
   assigned: 'Someone assigns me a task',
   mentioned: 'Someone mentions me in a comment',
+  board_mentioned: 'Someone mentions me on a board',
   commented: 'Someone comments on my tasks',
   status: 'My tasks move to another status',
   added_to_project: 'Someone adds me to a project',
@@ -57,6 +60,8 @@ export const notificationSchema = z.object({
   projectName: z.string(),
   taskId: z.string().nullable(),
   taskTitle: z.string().nullable(),
+  /** Set for a board mention: the board the person was mentioned on. */
+  boardId: z.string().nullable(),
   detail: z.string().nullable(),
   createdAt: z.number().int(),
   readAt: z.number().int().nullable(),

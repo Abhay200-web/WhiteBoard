@@ -21,6 +21,7 @@ export function cardWords(card: Card): { title: string; body: string } | null {
       return { title: card.name, body: '' };
     case 'line':
     case 'task': // a task is found by its own row
+    case 'comment': // replies are not searched yet
       return null;
   }
 }

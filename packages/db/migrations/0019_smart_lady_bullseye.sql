@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` ADD `board_id` text REFERENCES boards(id) ON DELETE CASCADE;
