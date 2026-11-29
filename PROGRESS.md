@@ -320,6 +320,8 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
     - [x] Tests: 3 server tests (built-ins and seeding with fresh ids and search, saving keeps only portable cards, freelancer and delete rules); 3 web tests (new board dialog with template and delete rights, save dialog counts and drops the status link, nothing to keep); E2E `smoke18-board-templates`; server 203, web 146, E2E 22/22
     - [ ] Not done: starting a new project's main board from a template; applying a template to a board that already exists; renaming a saved template
   - [ ] More card types (table, document, heading, colour, comment)
+    - [x] Heading card: large serif text with no box until selected; "Heading" button on the board toolbar, double-click to write; kept by board templates; searchable; drawn in the PNG (`CardBody.tsx`, `cards.ts`, `boardTemplates.ts`, `cardIndex.ts`, `boardPicture.ts`); core test for the shape and length limit (300 characters); server 206, web 146, core 10
+    - [ ] Not done: table, document, colour and comment cards
   - [x] Per-user notification settings and a daily summary — branch `feat/phase-c6-notification-settings` (stacked on `feat/phase-c6-statuses`)
     - [x] `GET` / `PUT /me/notification-settings`: the kinds I turned off and the daily summary switch; no row means everything on and no summary (new table `notification_settings`, migration `0016`)
     - [x] Muting is applied in `notify()`, so every sender (comments, moves, deadlines, offboarding, review) respects it; muted kinds also never reach Windows notifications, which read the bell

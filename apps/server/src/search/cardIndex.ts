@@ -8,6 +8,8 @@ export function cardWords(card: Card): { title: string; body: string } | null {
   switch (card.kind) {
     case 'note':
       return { title: '', body: card.text };
+    case 'heading':
+      return { title: card.text, body: '' };
     case 'column':
       return { title: card.title, body: '' };
     case 'link':

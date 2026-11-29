@@ -5,7 +5,16 @@ import { z } from 'zod';
  * Every card has a place and size on its board. Values are checked when read, so a card that does
  * not match its kind is skipped rather than shown broken.
  */
-export const CARD_KINDS = ['note', 'image', 'file', 'link', 'column', 'line', 'task'] as const;
+export const CARD_KINDS = [
+  'note',
+  'heading',
+  'image',
+  'file',
+  'link',
+  'column',
+  'line',
+  'task',
+] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
 const place = {
@@ -20,6 +29,13 @@ export const noteCardSchema = z.object({
   ...place,
   kind: z.literal('note'),
   text: z.string().max(5000),
+});
+
+/** Large text with no box: a section title on a board. */
+export const headingCardSchema = z.object({
+  ...place,
+  kind: z.literal('heading'),
+  text: z.string().max(300),
 });
 
 export const imageCardSchema = z.object({
@@ -71,6 +87,7 @@ export const lineCardSchema = z.object({
 
 export const cardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
+  headingCardSchema,
   imageCardSchema,
   fileCardSchema,
   linkCardSchema,

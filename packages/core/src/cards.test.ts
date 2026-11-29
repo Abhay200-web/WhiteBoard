@@ -20,6 +20,13 @@ describe('card shapes', () => {
     expect(cardSchema.safeParse({ ...place, kind: 'column', title: 'Plain' }).success).toBe(true);
   });
 
+  it('accepts a heading with text, and refuses one that is too long', () => {
+    expect(cardSchema.safeParse({ ...place, kind: 'heading', text: 'Phase 2' }).success).toBe(true);
+    expect(cardSchema.safeParse({ ...place, kind: 'heading', text: 'x'.repeat(301) }).success).toBe(
+      false,
+    );
+  });
+
   it('refuses a line without its direction flags', () => {
     expect(cardSchema.safeParse({ ...place, kind: 'line' }).success).toBe(false);
   });

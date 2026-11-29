@@ -43,6 +43,25 @@ export function CardBody({
           {card.text || <span className="text-muted">Double-click to write</span>}
         </p>
       );
+    case 'heading':
+      if (editing) {
+        return (
+          <TextEditor
+            label="Heading text"
+            value={card.text}
+            heading
+            onCommit={(value) => {
+              onText(value);
+              onDoneEditing();
+            }}
+          />
+        );
+      }
+      return (
+        <p className="flex h-full w-full items-center overflow-hidden whitespace-pre-wrap px-2 font-serif text-2xl font-semibold">
+          {card.text || <span className="text-sm text-muted">Double-click to write a heading</span>}
+        </p>
+      );
     case 'column':
       if (editing) {
         return (
@@ -97,11 +116,13 @@ function TextEditor({
   label,
   value,
   multiline = false,
+  heading = false,
   onCommit,
 }: {
   label: string;
   value: string;
   multiline?: boolean;
+  heading?: boolean;
   onCommit: (value: string) => void;
 }) {
   const common = {
@@ -122,7 +143,11 @@ function TextEditor({
   ) : (
     <input
       {...common}
-      className="w-full bg-transparent px-3 py-2 text-sm font-semibold outline-none"
+      className={
+        heading
+          ? 'h-full w-full bg-transparent px-2 font-serif text-2xl font-semibold outline-none'
+          : 'w-full bg-transparent px-3 py-2 text-sm font-semibold outline-none'
+      }
     />
   );
 }
