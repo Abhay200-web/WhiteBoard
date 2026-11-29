@@ -4,9 +4,28 @@ import path from 'node:path';
 
 import Database from 'better-sqlite3';
 
-import { DB_FILE, type BackupManifest } from './backup';
+import { DB_FILE, FILES_STORE, FILE_LIST, readFileList, type BackupManifest } from './backup';
 
 export class RestoreError extends Error {}
+
+/**
+ * Rebuilds the uploads folder. A backup made with the shared store lists its files and takes them
+ * from `files-store` beside the backups; older backups hold a full `files` copy.
+ */
+async function restoreFiles(backupPath: string, liveFiles: string): Promise<void> {
+  if (!existsSync(path.join(backupPath, FILE_LIST))) {
+    await cp(path.join(backupPath, 'files'), liveFiles, { recursive: true });
+    return;
+  }
+  const store = path.join(backupPath, '..', FILES_STORE);
+  await mkdir(liveFiles, { recursive: true });
+  for (const rel of await readFileList(backupPath)) {
+    const from = path.join(store, rel);
+    if (!existsSync(from)) throw new RestoreError(`The file store has no copy of ${rel}`);
+    await mkdir(path.dirname(path.join(liveFiles, rel)), { recursive: true });
+    await cp(from, path.join(liveFiles, rel));
+  }
+}
 
 /**
  * Restores a backup folder into `dataDir`. The Host must be stopped (nothing may have the
@@ -58,7 +77,7 @@ export async function restoreBackup(
 
   try {
     await cp(sourceDb, liveDb);
-    await cp(path.join(backupPath, 'files'), liveFiles, { recursive: true });
+    await restoreFiles(backupPath, liveFiles);
   } catch (err) {
     // Leave the Host as it was rather than half-restored.
     await rm(liveDb, { force: true });

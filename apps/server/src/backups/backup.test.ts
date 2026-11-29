@@ -1,5 +1,5 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -72,6 +72,10 @@ async function addUpload(name: string, content: Buffer): Promise<{ id: string }>
   return res.json();
 }
 
+/** The uploads a backup folder lists (its `files.json`). */
+const listedFiles = async (name: string): Promise<string[]> =>
+  JSON.parse(await readFile(path.join(backupDir, name, 'files.json'), 'utf8'));
+
 const make = (kind: BackupManifest['kind'], now: Date, dir = backupDir) =>
   createBackup(host.db, host.dataDir, dir, { kind, serverVersion: 'test', now });
 
@@ -88,15 +92,28 @@ describe('createBackup', () => {
     const copy = openDatabase(path.join(folder, 'whiteboard.db'));
     expect(copy.db.select().from(users).all()).toHaveLength(1);
     copy.close();
-    const copiedFiles = readdirSync(path.join(folder, 'files'), { recursive: true });
-    expect(copiedFiles.some((f) => String(f).endsWith('tmp'))).toBe(false);
-    expect(copiedFiles.length).toBeGreaterThan(0);
+    const listed = await listedFiles(manifest.name);
+    expect(listed.length).toBe(1);
+    expect(listed.some((f) => f.startsWith('tmp'))).toBe(false);
+    expect(existsSync(path.join(backupDir, 'files-store', listed[0]!))).toBe(true);
     expect(readdirSync(backupDir).some((f) => f.endsWith('.partial'))).toBe(false);
+  });
+
+  it('copies each upload into the shared store once, however many backups there are', async () => {
+    await addUpload('plan.txt', Buffer.from('same bytes'));
+    const first = await make('daily', new Date('2026-11-13T03:00:00Z'));
+    const second = await make('daily', new Date('2026-11-14T03:00:00Z'));
+    const store = path.join(backupDir, 'files-store');
+    const stored = readdirSync(store, { recursive: true }).filter((f) =>
+      statSync(path.join(store, String(f))).isFile(),
+    );
+    expect(stored).toHaveLength(1);
+    expect(await listedFiles(first.name)).toEqual(await listedFiles(second.name));
   });
 
   it('works for a Host that has no uploads yet', async () => {
     const manifest = await make('daily', new Date());
-    expect(existsSync(path.join(backupDir, manifest.name, 'files'))).toBe(true);
+    expect(await readFile(path.join(backupDir, manifest.name, 'files.json'), 'utf8')).toBe('[]');
   });
 
   it('ignores partial and foreign folders when listing, newest first', async () => {
@@ -266,6 +283,34 @@ describe('restore', () => {
       await app.close();
       close();
     }
+  });
+
+  it('restores uploads from the shared store, and refuses a backup whose store copy is gone', async () => {
+    const content = Buffer.from('shared store copy');
+    await addUpload('shared.txt', content);
+    const manifest = await make('manual', new Date());
+    const folder = path.join(backupDir, manifest.name);
+    const [rel] = await listedFiles(manifest.name);
+
+    const second = tempDir();
+    await restoreBackup(folder, second);
+    expect(Buffer.compare(await readFile(path.join(second, 'files', rel!)), content)).toBe(0);
+
+    await rm(path.join(backupDir, 'files-store'), { recursive: true });
+    await expect(restoreBackup(folder, tempDir())).rejects.toThrow(/file store has no copy/);
+  });
+
+  it('pruning deletes a store file once no kept backup lists it', async () => {
+    const start = new Date('2026-09-01T03:00:00Z');
+    await addUpload('gone.txt', Buffer.from('gone'));
+    const first = await make('daily', start);
+    const [rel] = await listedFiles(first.name);
+    // The file is deleted from the Host; the newer backups no longer list it.
+    await rm(path.join(host.dataDir, 'files', rel!));
+    for (let i = 1; i < 60; i++) await make('daily', new Date(start.getTime() + i * DAY));
+    await pruneBackups(backupDir, new Date(start.getTime() + 59 * DAY + HOUR));
+    expect(existsSync(path.join(backupDir, first.name))).toBe(false);
+    expect(existsSync(path.join(backupDir, 'files-store', rel!))).toBe(false);
   });
 
   it('refuses to overwrite existing data unless asked, then keeps the old data aside', async () => {
