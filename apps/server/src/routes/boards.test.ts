@@ -185,3 +185,52 @@ describe('trash and restore', () => {
     expect((await call('GET', `/boards/${root.id}`, owner.token)).statusCode).toBe(200);
   });
 });
+
+describe('comment card mentions', () => {
+  it('tells only the mentioned project members, with the board to open', async () => {
+    const manager = await staff();
+    const artist = await staff('member');
+    const outsider = await staff('member');
+    const projectId = await projectWith(manager, artist);
+    const root = await rootOf(manager, projectId);
+
+    const sent = await call('POST', `/boards/${root.id}/mentions`, manager.token, {
+      body: 'Can you check the logo?',
+      mentionIds: [artist.id, outsider.id],
+    });
+    expect(sent.statusCode).toBe(204);
+
+    const inbox = await call('GET', '/notifications', artist.token);
+    expect(
+      inbox.json().items.filter((n: { kind: string }) => n.kind === 'board_mentioned'),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'board_mentioned',
+        boardId: root.id,
+        taskId: null,
+        detail: 'Can you check the logo?',
+      }),
+    ]);
+    expect((await call('GET', '/notifications', manager.token)).json().items).toEqual([]);
+    expect((await call('GET', '/notifications', outsider.token)).json().items).toEqual([]);
+  });
+
+  it('is refused for a board the person cannot see, and for an empty reply', async () => {
+    const manager = await staff();
+    const stranger = await staff();
+    const projectId = await projectWith(manager);
+    const root = await rootOf(manager, projectId);
+
+    const hidden = await call('POST', `/boards/${root.id}/mentions`, stranger.token, {
+      body: 'hello',
+      mentionIds: [],
+    });
+    expect(hidden.statusCode).toBe(404);
+
+    const empty = await call('POST', `/boards/${root.id}/mentions`, manager.token, {
+      body: '   ',
+      mentionIds: [],
+    });
+    expect(empty.statusCode).toBe(400);
+  });
+});

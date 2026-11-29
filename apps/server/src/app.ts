@@ -84,7 +84,7 @@ export function buildApp({
   app.register(backupRoutes, { db, dataDir });
   app.register(notificationRoutes, { db });
   app.register(projectRoutes, { db, hub });
-  app.register(boardRoutes, { db });
+  app.register(boardRoutes, { db, hub });
   app.register(boardTemplateRoutes, { db });
   app.register(searchRoutes, { db });
   app.register(savedFilterRoutes, { db });

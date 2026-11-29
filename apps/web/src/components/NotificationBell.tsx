@@ -47,7 +47,11 @@ export function NotificationBell() {
     void queryClient.invalidateQueries({ queryKey: ['tasks', n.projectId] });
     void queryClient.invalidateQueries({ queryKey: ['project', n.projectId] });
     void navigate(
-      n.taskId ? `/projects/${n.projectId}?task=${n.taskId}` : `/projects/${n.projectId}`,
+      n.boardId
+        ? `/boards/${n.boardId}`
+        : n.taskId
+          ? `/projects/${n.projectId}?task=${n.taskId}`
+          : `/projects/${n.projectId}`,
     );
   }
 

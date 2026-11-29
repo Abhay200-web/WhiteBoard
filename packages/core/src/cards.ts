@@ -11,6 +11,7 @@ export const CARD_KINDS = [
   'note',
   'heading',
   'swatch',
+  'comment',
   'image',
   'file',
   'link',
@@ -46,6 +47,26 @@ export const swatchCardSchema = z.object({
   ...place,
   kind: z.literal('swatch'),
   color: z.string().regex(HEX_COLOUR),
+});
+
+/** One reply in a comment card's thread. The author's name is kept as written at the time. */
+export const cardReplySchema = z.object({
+  id: z.string().min(1),
+  authorId: z.string().min(1),
+  authorName: z.string().max(200),
+  body: z.string().trim().min(1).max(5000),
+  /** Project members @-mentioned in it. */
+  mentions: z.array(z.string()).max(50),
+  createdAt: z.number().int(),
+  editedAt: z.number().int().nullable(),
+});
+export type CardReply = z.infer<typeof cardReplySchema>;
+
+/** A floating thread of replies, kept in the board's live document with the other cards. */
+export const commentCardSchema = z.object({
+  ...place,
+  kind: z.literal('comment'),
+  thread: z.array(cardReplySchema).max(200),
 });
 
 export const imageCardSchema = z.object({
@@ -99,6 +120,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
   headingCardSchema,
   swatchCardSchema,
+  commentCardSchema,
   imageCardSchema,
   fileCardSchema,
   linkCardSchema,

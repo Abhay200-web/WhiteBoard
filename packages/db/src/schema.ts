@@ -448,6 +448,8 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => projects.id),
     taskId: text('task_id').references(() => tasks.id, { onDelete: 'cascade' }),
+    /** Set for a board mention. */
+    boardId: text('board_id').references(() => boards.id, { onDelete: 'cascade' }),
     detail: text('detail'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     readAt: integer('read_at', { mode: 'timestamp_ms' }),

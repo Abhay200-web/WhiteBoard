@@ -36,6 +36,24 @@ describe('card shapes', () => {
     expect(colourName('#ff0000')).toBe('Red');
   });
 
+  it('accepts a comment card with replies, and refuses a reply with no text', () => {
+    const reply = {
+      id: 'r1',
+      authorId: 'u1',
+      authorName: 'Mia',
+      body: 'Looks good',
+      mentions: [],
+      createdAt: 1,
+      editedAt: null,
+    };
+    expect(cardSchema.safeParse({ ...place, kind: 'comment', thread: [reply] }).success).toBe(true);
+    expect(cardSchema.safeParse({ ...place, kind: 'comment', thread: [] }).success).toBe(true);
+    expect(
+      cardSchema.safeParse({ ...place, kind: 'comment', thread: [{ ...reply, body: '  ' }] })
+        .success,
+    ).toBe(false);
+  });
+
   it('refuses a line without its direction flags', () => {
     expect(cardSchema.safeParse({ ...place, kind: 'line' }).success).toBe(false);
   });

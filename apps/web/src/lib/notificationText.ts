@@ -8,6 +8,8 @@ export function describeNotification(n: Notification): string {
       return `${n.actorName} assigned you ${task}`;
     case 'mentioned':
       return `${n.actorName} mentioned you on ${task}: “${n.detail}”`;
+    case 'board_mentioned':
+      return `${n.actorName} mentioned you on a board: “${n.detail}”`;
     case 'commented':
       return `${n.actorName} commented on ${task}: “${n.detail}”`;
     case 'status':
