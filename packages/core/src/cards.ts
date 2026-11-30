@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { HEX_COLOUR } from './colour';
+import { MAX_DOCUMENT_TITLE, richTextDocSchema } from './documents';
 
 /**
  * Cards live in a board's live document (`cards` map, one Y.Map per card), not in the database.
@@ -19,6 +20,7 @@ export const CARD_KINDS = [
   'line',
   'task',
   'table',
+  'document',
 ] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
@@ -123,6 +125,16 @@ export const tableCardSchema = z.object({
     .max(MAX_TABLE_ROWS),
 });
 
+/**
+ * A titled rich-text page. The card shows its title and word count; a double-click opens the text.
+ */
+export const documentCardSchema = z.object({
+  ...place,
+  kind: z.literal('document'),
+  title: z.string().max(MAX_DOCUMENT_TITLE),
+  doc: richTextDocSchema,
+});
+
 /** A straight line across its box. `reversed` draws it from the bottom-left corner; `arrow` adds a head at the end. */
 export const lineCardSchema = z.object({
   ...place,
@@ -143,6 +155,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
   lineCardSchema,
   taskCardSchema,
   tableCardSchema,
+  documentCardSchema,
 ]);
 export type Card = z.infer<typeof cardSchema>;
 

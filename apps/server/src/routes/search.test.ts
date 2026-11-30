@@ -115,9 +115,36 @@ describe('search', () => {
       expect.objectContaining({ kind: 'card', boardId: root.id, title: '' }),
     ]);
 
+    // A document card: found by its title and by the words of its text.
+    cards.set(
+      'd1',
+      new Y.Map<unknown>([
+        ['id', 'd1'],
+        ['kind', 'document'],
+        ['x', 0],
+        ['y', 0],
+        ['width', 10],
+        ['height', 10],
+        ['title', 'Moodboard brief'],
+        [
+          'doc',
+          {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lavender' }] }],
+          },
+        ],
+      ]),
+    );
+    indexCards(host.db, root.id, doc);
+    expect(await search(manager.token, 'lavender')).toEqual([
+      expect.objectContaining({ kind: 'card', boardId: root.id, title: 'Moodboard brief' }),
+    ]);
+
     cards.delete('n1');
+    cards.delete('d1');
     indexCards(host.db, root.id, doc);
     expect(await search(manager.token, 'sand')).toEqual([]);
+    expect(await search(manager.token, 'lavender')).toEqual([]);
     expect(host.db.select().from(boards).where(eq(boards.id, root.id)).get()).toBeTruthy();
   });
 });

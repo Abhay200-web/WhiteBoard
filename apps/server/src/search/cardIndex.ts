@@ -1,4 +1,4 @@
-import { cardSchema, colourName, type Card } from '@whiteboard/core';
+import { cardSchema, colourName, documentPlainText, type Card } from '@whiteboard/core';
 import { boards, type Db } from '@whiteboard/db';
 import { eq, sql } from 'drizzle-orm';
 import type * as Y from 'yjs';
@@ -21,6 +21,8 @@ export function cardWords(card: Card): { title: string; body: string } | null {
       return { title: card.name, body: '' };
     case 'table':
       return { title: '', body: card.cells.flat().join(' ') };
+    case 'document':
+      return { title: card.title, body: documentPlainText(card.doc) };
     case 'line':
     case 'task': // a task is found by its own row
     case 'comment': // replies are not searched yet
