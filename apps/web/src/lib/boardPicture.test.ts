@@ -81,6 +81,16 @@ describe('board picture', () => {
             title: '',
             description: 'Mood',
           },
+          {
+            ...place,
+            id: 'd',
+            kind: 'document',
+            title: 'Brief',
+            doc: {
+              type: 'doc',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Two words' }] }],
+            },
+          },
           { ...place, id: 'a', kind: 'line', reversed: false, arrow: true },
         ],
         {
@@ -103,6 +113,8 @@ describe('board picture', () => {
       'missing.png',
       'https://a.test',
       'Mood',
+      'Brief',
+      '2 words',
       '▣ Sketches',
     ]);
     // The 440 x 220 picture is fitted into the card (220 x 140) and centred: 220 wide, 110 high.

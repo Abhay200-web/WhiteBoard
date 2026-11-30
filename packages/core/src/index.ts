@@ -10,6 +10,7 @@ export * from './boards';
 export * from './boardTemplates';
 export * from './cards';
 export * from './colour';
+export * from './documents';
 export * from './files';
 export * from './host';
 export * from './members';

@@ -1,4 +1,4 @@
-import { colourName, type Card } from '@whiteboard/core';
+import { colourName, documentWordCount, wordsLabel, type Card } from '@whiteboard/core';
 
 import { tableColumns } from './cards';
 
@@ -212,6 +212,18 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
       return box(ctx, c, COLOR.card, () => {
         const next = textBlock(ctx, c.title || c.url, { ...c, height: 46 }, PAD, BOLD, COLOR.text);
         if (c.description) textBlock(ctx, c.description, c, next + 2, FONT, COLOR.muted);
+      });
+    case 'document':
+      return box(ctx, c, COLOR.card, () => {
+        const next = textBlock(
+          ctx,
+          c.title || 'Untitled document',
+          { ...c, height: 46 },
+          PAD,
+          BOLD,
+          COLOR.text,
+        );
+        textBlock(ctx, wordsLabel(documentWordCount(c.doc)), c, next + 2, SMALL, COLOR.muted);
       });
     case 'table':
       return box(ctx, c, COLOR.card, () => {

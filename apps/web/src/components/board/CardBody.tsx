@@ -1,4 +1,10 @@
-import { colourName, type Card, type CardReply } from '@whiteboard/core';
+import {
+  colourName,
+  documentWordCount,
+  wordsLabel,
+  type Card,
+  type CardReply,
+} from '@whiteboard/core';
 import { Button } from '@whiteboard/ui';
 import { useState } from 'react';
 
@@ -35,6 +41,17 @@ export function CardBody({
   onDoneEditing: () => void;
 }) {
   switch (card.kind) {
+    case 'document':
+      // A double-click opens the text in a dialog (see BoardCanvas); the card shows a summary.
+      return (
+        <div className="flex h-full w-full flex-col justify-between gap-2 p-3 text-sm">
+          <span className="flex min-w-0 items-start gap-2 font-medium">
+            <span aria-hidden="true">▤</span>
+            <span className="truncate">{card.title || 'Untitled document'}</span>
+          </span>
+          <span className="text-xs text-muted">{wordsLabel(documentWordCount(card.doc))}</span>
+        </div>
+      );
     case 'table':
       if (editing) {
         return (
