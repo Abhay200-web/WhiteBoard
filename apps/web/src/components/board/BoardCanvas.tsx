@@ -1,5 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BOARD_ITEM_SIZE, type BoardItem, type Card, type LinkPreview } from '@whiteboard/core';
+import {
+  BOARD_ITEM_SIZE,
+  EMPTY_RICH_TEXT_DOC,
+  type BoardItem,
+  type Card,
+  type LinkPreview,
+} from '@whiteboard/core';
 import {
   boardToScreen,
   itemsInRect,
@@ -47,6 +53,7 @@ import {
 import { CardBody } from './CardBody';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
 import { NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
+import { DocumentDialog } from './DocumentDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 
 /** Positions snap to this grid, in board units. */
@@ -63,10 +70,15 @@ const SIZE = {
   column: { width: 260, height: 320 },
   line: { width: 160, height: 80 },
   task: { width: 220, height: 110 },
+  table: { width: 360, height: 160 },
+  document: { width: 260, height: 160 },
 } as const;
 
 /** How far a duplicate is offset from its original, in board units. */
 const DUPLICATE_OFFSET = 24;
+
+/** Two presses on one card this close together count as a double-click. */
+const DOUBLE_CLICK_MS = 500;
 
 /** Changes whenever the live document changes, so the screen can read it again. */
 function useDocVersion(doc: Y.Doc): number {
@@ -149,6 +161,7 @@ export function BoardCanvas({
   const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
+  const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
     null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template'
@@ -156,6 +169,7 @@ export function BoardCanvas({
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
   const drag = useRef<Drag | null>(null);
+  const lastPress = useRef<{ id: string; at: number } | null>(null);
   const previewRef = useRef(preview);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -177,6 +191,7 @@ export function BoardCanvas({
   );
 
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  const openedDocument = openDocument ? cardsById.get(openDocument) : undefined;
   const placementsById = useMemo(
     () => new Map(placements.map((p) => [p.item.id, p])),
     [placements],
@@ -244,6 +259,22 @@ export function BoardCanvas({
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
+  /** A double-click: open a child board, a document's dialog, or edit a card's text in place. */
+  function openCard(id: string) {
+    const placement = placementsById.get(id);
+    const card = cardsById.get(id);
+    if (placement) navigate(`/boards/${placement.item.childBoardId}`);
+    else if (card?.kind === 'document') setOpenDocument(id);
+    else if (
+      card?.kind === 'note' ||
+      card?.kind === 'column' ||
+      card?.kind === 'heading' ||
+      card?.kind === 'swatch' ||
+      card?.kind === 'table'
+    )
+      setEditing(id);
+  }
+
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     setMenu(null);
     if (editing || e.button !== 0) return;
@@ -263,6 +294,16 @@ export function BoardCanvas({
       };
     } else if (item) {
       const id = item.dataset.item!;
+      // The surface captures the pointer, so the browser's double-click event never reaches the
+      // card; a second press on the same card soon after is the double-click instead.
+      const last = lastPress.current;
+      const now = Date.now();
+      if (last?.id === id && now - last.at < DOUBLE_CLICK_MS) {
+        lastPress.current = null;
+        openCard(id);
+      } else {
+        lastPress.current = { id, at: now };
+      }
       const next = selected.has(id)
         ? selected
         : selectIds(selected, [id], e.shiftKey ? 'add' : 'replace');
@@ -390,6 +431,31 @@ export function BoardCanvas({
     writeCard(doc, { id, kind: 'column', ...centreFor(width, height), width, height, title: '' });
     setSelected(new Set([id]));
     setEditing(id);
+  }
+
+  function addTable() {
+    const { width, height } = SIZE.table;
+    const id = crypto.randomUUID();
+    const cells = Array.from({ length: 3 }, () => ['', '', '']);
+    writeCard(doc, { id, kind: 'table', ...centreFor(width, height), width, height, cells });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
+  function addDocument() {
+    const { width, height } = SIZE.document;
+    const id = crypto.randomUUID();
+    writeCard(doc, {
+      id,
+      kind: 'document',
+      ...centreFor(width, height),
+      width,
+      height,
+      title: '',
+      doc: EMPTY_RICH_TEXT_DOC,
+    });
+    setSelected(new Set([id]));
+    setOpenDocument(id);
   }
 
   function addLine(arrow: boolean) {
@@ -546,6 +612,12 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addComment}>
           Comment
         </Button>
+        <Button variant="secondary" onClick={addTable}>
+          Table
+        </Button>
+        <Button variant="secondary" onClick={addDocument}>
+          Document
+        </Button>
         <Button variant="secondary" onClick={addColumn}>
           Column
         </Button>
@@ -623,16 +695,6 @@ export function BoardCanvas({
             <div
               key={shape.id}
               data-item={shape.id}
-              onDoubleClick={() => {
-                if (placement) navigate(`/boards/${placement.item.childBoardId}`);
-                else if (
-                  card?.kind === 'note' ||
-                  card?.kind === 'column' ||
-                  card?.kind === 'heading' ||
-                  card?.kind === 'swatch'
-                )
-                  setEditing(card.id);
-              }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 setSelected(selectIds(selected, [shape.id], 'replace'));
@@ -673,6 +735,7 @@ export function BoardCanvas({
                     if (patch) patchCard(doc, card.id, patch);
                   }}
                   onThread={(thread) => patchCard(doc, card.id, { thread })}
+                  onCells={(cells) => patchCard(doc, card.id, { cells })}
                   onDoneEditing={() => setEditing(null)}
                 />
               )}
@@ -789,6 +852,13 @@ export function BoardCanvas({
         )}
       </div>
 
+      {openedDocument?.kind === 'document' && (
+        <DocumentDialog
+          card={openedDocument}
+          onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
+          onClose={() => setOpenDocument(null)}
+        />
+      )}
       {dialog === 'board' && (
         <NewBoardDialog
           boardId={boardId}

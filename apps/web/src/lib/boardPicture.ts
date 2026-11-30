@@ -1,4 +1,6 @@
-import { colourName, type Card } from '@whiteboard/core';
+import { colourName, documentWordCount, wordsLabel, type Card } from '@whiteboard/core';
+
+import { tableColumns } from './cards';
 
 /**
  * A board as a PNG picture, drawn from its live document onto a canvas in the browser, so the
@@ -210,6 +212,37 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
       return box(ctx, c, COLOR.card, () => {
         const next = textBlock(ctx, c.title || c.url, { ...c, height: 46 }, PAD, BOLD, COLOR.text);
         if (c.description) textBlock(ctx, c.description, c, next + 2, FONT, COLOR.muted);
+      });
+    case 'document':
+      return box(ctx, c, COLOR.card, () => {
+        const next = textBlock(
+          ctx,
+          c.title || 'Untitled document',
+          { ...c, height: 46 },
+          PAD,
+          BOLD,
+          COLOR.text,
+        );
+        textBlock(ctx, wordsLabel(documentWordCount(c.doc)), c, next + 2, SMALL, COLOR.muted);
+      });
+    case 'table':
+      return box(ctx, c, COLOR.card, () => {
+        const columns = tableColumns(c.cells);
+        const cellWidth = c.width / columns;
+        const cellHeight = c.height / c.cells.length;
+        c.cells.forEach((row, r) =>
+          Array.from({ length: columns }, (_, col) => {
+            const cell = {
+              x: c.x + col * cellWidth,
+              y: c.y + r * cellHeight,
+              width: cellWidth,
+              height: cellHeight,
+            };
+            ctx.strokeStyle = COLOR.border;
+            ctx.strokeRect(cell.x, cell.y, cell.width, cell.height);
+            textBlock(ctx, row[col] ?? '', cell, 4, SMALL, COLOR.text);
+          }),
+        );
       });
   }
 }

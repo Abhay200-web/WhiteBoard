@@ -2,6 +2,8 @@ import {
   cardSchema,
   HEX_COLOUR,
   itemGeometrySchema,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
   type Card,
   type ItemGeometry,
 } from '@whiteboard/core';
@@ -80,6 +82,42 @@ export function editField(card: Card, value: string): Partial<Card> | null {
     return HEX_COLOUR.test(color) ? { color } : null;
   }
   return null;
+}
+
+/** How many columns a table has: its longest row (rows may differ; a short row reads as empty). */
+export function tableColumns(cells: readonly string[][]): number {
+  return Math.max(1, ...cells.map((row) => row.length));
+}
+
+/** The same table with every row padded to `columns` cells (short rows read as empty). */
+function padRows(cells: readonly string[][], columns: number): string[][] {
+  return cells.map((r) => Array.from({ length: columns }, (_, c) => r[c] ?? ''));
+}
+
+/** The table with one cell changed, every row padded to the same width. */
+export function setTableCell(
+  cells: readonly string[][],
+  row: number,
+  column: number,
+  value: string,
+): string[][] {
+  const next = padRows(cells, tableColumns(cells));
+  next[row]![column] = value;
+  return next;
+}
+
+/** The table with an empty row added at the bottom, or null when it is full. */
+export function addTableRow(cells: readonly string[][]): string[][] | null {
+  if (cells.length >= MAX_TABLE_ROWS) return null;
+  const columns = tableColumns(cells);
+  return [...padRows(cells, columns), Array.from({ length: columns }, () => '')];
+}
+
+/** The table with an empty column added on the right, or null when it is full. */
+export function addTableColumn(cells: readonly string[][]): string[][] | null {
+  const columns = tableColumns(cells);
+  if (columns >= MAX_TABLE_COLUMNS) return null;
+  return padRows(cells, columns).map((r) => [...r, '']);
 }
 
 /**
