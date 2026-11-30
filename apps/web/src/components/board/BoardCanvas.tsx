@@ -63,6 +63,7 @@ const SIZE = {
   column: { width: 260, height: 320 },
   line: { width: 160, height: 80 },
   task: { width: 220, height: 110 },
+  table: { width: 360, height: 160 },
 } as const;
 
 /** How far a duplicate is offset from its original, in board units. */
@@ -392,6 +393,15 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addTable() {
+    const { width, height } = SIZE.table;
+    const id = crypto.randomUUID();
+    const cells = Array.from({ length: 3 }, () => ['', '', '']);
+    writeCard(doc, { id, kind: 'table', ...centreFor(width, height), width, height, cells });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
   function addLine(arrow: boolean) {
     const { width, height } = SIZE.line;
     const id = crypto.randomUUID();
@@ -546,6 +556,9 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addComment}>
           Comment
         </Button>
+        <Button variant="secondary" onClick={addTable}>
+          Table
+        </Button>
         <Button variant="secondary" onClick={addColumn}>
           Column
         </Button>
@@ -629,7 +642,8 @@ export function BoardCanvas({
                   card?.kind === 'note' ||
                   card?.kind === 'column' ||
                   card?.kind === 'heading' ||
-                  card?.kind === 'swatch'
+                  card?.kind === 'swatch' ||
+                  card?.kind === 'table'
                 )
                   setEditing(card.id);
               }}
@@ -673,6 +687,7 @@ export function BoardCanvas({
                     if (patch) patchCard(doc, card.id, patch);
                   }}
                   onThread={(thread) => patchCard(doc, card.id, { thread })}
+                  onCells={(cells) => patchCard(doc, card.id, { cells })}
                   onDoneEditing={() => setEditing(null)}
                 />
               )}

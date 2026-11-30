@@ -19,6 +19,8 @@ export function cardWords(card: Card): { title: string; body: string } | null {
     case 'image':
     case 'file':
       return { title: card.name, body: '' };
+    case 'table':
+      return { title: '', body: card.cells.flat().join(' ') };
     case 'line':
     case 'task': // a task is found by its own row
     case 'comment': // replies are not searched yet

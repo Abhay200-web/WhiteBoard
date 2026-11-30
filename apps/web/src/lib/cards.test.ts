@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import {
+  addTableColumn,
+  addTableRow,
   columnAt,
   createUndoManager,
   editField,
   patchCard,
+  setTableCell,
   readCards,
   removeCard,
   writeCard,
@@ -86,6 +89,27 @@ describe('finding the column under a point', () => {
     expect(columnAt(cards, { x: 70, y: 20 })?.id).toBe('b');
     expect(columnAt(cards, { x: 200, y: 20 })).toBeNull();
     expect(columnAt(cards, { x: 20, y: 20 }, 'a')).toBeNull();
+  });
+
+  it('changes one table cell, adds rows and columns, and stops at the limits', () => {
+    const table = [['a', 'b'], ['c']];
+    // A short row is padded so every row has the same width.
+    expect(setTableCell(table, 1, 1, 'd')).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    expect(addTableRow(table)).toEqual([
+      ['a', 'b'],
+      ['c', ''],
+      ['', ''],
+    ]);
+    expect(addTableColumn(table)).toEqual([
+      ['a', 'b', ''],
+      ['c', '', ''],
+    ]);
+    const full = Array.from({ length: 20 }, () => ['']);
+    expect(addTableRow(full)).toBeNull();
+    expect(addTableColumn([Array.from({ length: 10 }, () => '')])).toBeNull();
   });
 
   it('edits a heading text and a colour code, and refuses a colour that is not hex', () => {
