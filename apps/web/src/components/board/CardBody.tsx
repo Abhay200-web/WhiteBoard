@@ -1,6 +1,8 @@
 import { colourName, type Card, type CardReply } from '@whiteboard/core';
 import { Button } from '@whiteboard/ui';
+import { useState } from 'react';
 
+import { addTableColumn, addTableRow, setTableCell, tableColumns } from '../../lib/cards';
 import { fetchFileBlob } from '../../lib/files';
 import { saveBlob, useFileLink } from '../FilePreview';
 import { CommentBody } from './CommentBody';
@@ -15,6 +17,7 @@ export function CardBody({
   linkedStatus,
   onText,
   onThread,
+  onCells,
   onDoneEditing,
 }: {
   card: Card;
@@ -27,9 +30,24 @@ export function CardBody({
   onText: (text: string) => void;
   /** The new thread of a comment card. */
   onThread: (thread: CardReply[]) => void;
+  /** The new cells of a table card. */
+  onCells: (cells: string[][]) => void;
   onDoneEditing: () => void;
 }) {
   switch (card.kind) {
+    case 'table':
+      if (editing) {
+        return (
+          <TableEditor
+            cells={card.cells}
+            onCommit={(cells) => {
+              onCells(cells);
+              onDoneEditing();
+            }}
+          />
+        );
+      }
+      return <TableView cells={card.cells} />;
     case 'comment':
       return (
         <CommentBody card={card} boardId={boardId} projectId={projectId} onThread={onThread} />
@@ -141,6 +159,82 @@ export function CardBody({
         </a>
       );
   }
+}
+
+function TableView({ cells }: { cells: string[][] }) {
+  const columns = tableColumns(cells);
+  return (
+    <table className="h-full w-full border-collapse text-sm">
+      <tbody>
+        {cells.map((row, r) => (
+          <tr key={r}>
+            {Array.from({ length: columns }, (_, c) => (
+              <td key={c} className="border border-line px-1.5 py-1 align-top whitespace-pre-wrap">
+                {row[c] ?? ''}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * Edits every cell of a table. The whole table is saved once, when focus leaves it (so Tab moves
+ * between cells without saving each time); Escape leaves it too.
+ */
+function TableEditor({
+  cells,
+  onCommit,
+}: {
+  cells: string[][];
+  onCommit: (cells: string[][]) => void;
+}) {
+  const [draft, setDraft] = useState(cells);
+  const columns = tableColumns(draft);
+  const grow = (next: string[][] | null) => {
+    if (next) setDraft(next);
+  };
+  return (
+    <div
+      className="flex h-full w-full flex-col gap-2 p-2"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') e.currentTarget.blur();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
+      }}
+    >
+      <table className="w-full border-collapse text-sm">
+        <tbody>
+          {draft.map((row, r) => (
+            <tr key={r}>
+              {Array.from({ length: columns }, (_, c) => (
+                <td key={c} className="border border-line p-0">
+                  <input
+                    aria-label={`Row ${r + 1}, column ${c + 1}`}
+                    value={row[c] ?? ''}
+                    onChange={(e) => setDraft(setTableCell(draft, r, c, e.target.value))}
+                    className="w-full bg-transparent px-1.5 py-1 outline-none"
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex gap-2">
+        <Button variant="ghost" onClick={() => grow(addTableRow(draft))}>
+          Add row
+        </Button>
+        <Button variant="ghost" onClick={() => grow(addTableColumn(draft))}>
+          Add column
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** A text box that saves when it loses focus; Escape leaves it. */
