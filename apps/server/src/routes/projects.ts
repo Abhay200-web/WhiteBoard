@@ -16,6 +16,7 @@ import {
   type ProjectMemberRole,
 } from '@whiteboard/core';
 import {
+  boards,
   files,
   memberships,
   projectFiles,
@@ -30,6 +31,7 @@ import {
 import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
+import { findTemplateCards, seedBoard } from '../boards/templates';
 import { authenticate, badRequest, requireRole, sendError, ALL_ROLES } from '../plugins/auth';
 import {
   canManageProject,
@@ -142,6 +144,8 @@ export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = asyn
       const auth = request.auth!;
       const problem = body.coverFileId ? coverProblem(body.coverFileId, auth) : null;
       if (problem) return badRequest(reply, problem);
+      const startCards = body.templateId ? findTemplateCards(db, auth, body.templateId) : [];
+      if (!startCards) return sendError(reply, 404, 'not_found', 'Template not found');
       const id = randomUUID();
       db.transaction((tx) => {
         tx.insert(projects)
@@ -178,6 +182,23 @@ export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = asyn
           )
           .run();
       });
+      if (startCards.length > 0) {
+        // The main board is made now, so it opens with the template's cards.
+        const now = new Date();
+        const rootId = randomUUID();
+        db.insert(boards)
+          .values({
+            id: rootId,
+            projectId: id,
+            title: body.name,
+            isRoot: true,
+            createdBy: auth.user.id,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+        seedBoard(db, rootId, startCards);
+      }
       const row = db.select().from(projects).where(eq(projects.id, id)).get()!;
       return reply.code(201).send(detail(row, auth.user.id));
     },

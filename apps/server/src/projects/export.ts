@@ -31,7 +31,7 @@ export interface ProjectExport {
   groups: ExportGroup[];
 }
 
-interface TipTapNode {
+export interface TipTapNode {
   type?: string;
   text?: string;
   content?: TipTapNode[];

@@ -35,6 +35,7 @@ import type * as Y from 'yjs';
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { boardPng, type PictureTask } from '../../lib/boardPicture';
+import { useDocVersion } from '../../lib/boardSync';
 import { fetchFileBlob } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
@@ -52,7 +53,7 @@ import {
 } from '../../lib/cards';
 import { CardBody } from './CardBody';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
-import { NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
+import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 
@@ -79,17 +80,6 @@ const DUPLICATE_OFFSET = 24;
 
 /** Two presses on one card this close together count as a double-click. */
 const DOUBLE_CLICK_MS = 500;
-
-/** Changes whenever the live document changes, so the screen can read it again. */
-function useDocVersion(doc: Y.Doc): number {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const bump = () => setVersion((v) => v + 1);
-    doc.on('update', bump);
-    return () => void doc.off('update', bump);
-  }, [doc]);
-  return version;
-}
 
 function useElementSize(ref: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ width: 800, height: 600 });
@@ -164,7 +154,7 @@ export function BoardCanvas({
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
-    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template'
+    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply'
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -644,6 +634,9 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={() => setDialog('board')}>
           Board
         </Button>
+        <Button variant="ghost" onClick={() => setDialog('apply')}>
+          Apply template
+        </Button>
         <Button variant="ghost" disabled={undo.undoStack.length === 0} onClick={() => undo.undo()}>
           Undo
         </Button>
@@ -857,6 +850,8 @@ export function BoardCanvas({
       {openedDocument?.kind === 'document' && (
         <DocumentDialog
           card={openedDocument}
+          boardId={boardId}
+          projectId={projectId}
           onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
           onClose={() => setOpenDocument(null)}
         />
@@ -870,6 +865,9 @@ export function BoardCanvas({
       )}
       {dialog === 'template' && (
         <SaveTemplateDialog title={title} cards={cards} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'apply' && (
+        <ApplyTemplateDialog boardId={boardId} onClose={() => setDialog(null)} />
       )}
       {dialog === 'task' && (
         <TaskPickDialog

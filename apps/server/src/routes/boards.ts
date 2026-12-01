@@ -8,6 +8,7 @@ import {
   linkPreviewRequestSchema,
   linkPreviewSchema,
   boardSchema,
+  applyBoardTemplateRequestSchema,
   createBoardRequestSchema,
   updateBoardRequestSchema,
   type Board,
@@ -18,17 +19,26 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
 import { findViewableBoard, type BoardRow } from '../boards/tree';
 import { LinkPreviewError, previewLink } from '../boards/linkPreview';
-import { findTemplateCards, seedBoard } from '../boards/templates';
+import {
+  documentDocx,
+  documentMarkdown,
+  findDocumentCard,
+  storedBoardDoc,
+} from '../boards/documents';
+import { findTemplateCards, replaceCards, seedBoard } from '../boards/templates';
 import type { EventHub } from '../events/hub';
+import { contentDisposition } from './files';
+import type { ChangeBoard } from '../realtime/collab';
 import { authenticate, badRequest, requireRole, sendError, ALL_ROLES } from '../plugins/auth';
 import { canManageProject, canViewProject } from '../projects/access';
 import { excerpt, notify } from '../projects/notify';
 import { taskAccess } from '../projects/taskAccess';
 
-export const boardRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
-  app,
-  { db, hub },
-) => {
+export const boardRoutes: FastifyPluginAsync<{
+  db: Db;
+  hub: EventHub;
+  changeBoard: ChangeBoard;
+}> = async (app, { db, hub, changeBoard }) => {
   const signedIn = [authenticate(db), requireRole(ALL_ROLES)];
 
   function summary(row: BoardRow): Board {
@@ -206,6 +216,52 @@ export const boardRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async 
     seedBoard(db, child.id, startCards);
     const row = db.select().from(boards).where(eq(boards.id, child.id)).get()!;
     return reply.code(201).send(summary(row));
+  });
+
+  /**
+   * One document card as Markdown or Word, read from the stored board. Only people who can see
+   * the board get it.
+   */
+  app.get(
+    '/boards/:id/documents/:cardId/export',
+    { preHandler: signedIn },
+    async (request, reply) => {
+      const { cardId } = request.params as { id: string; cardId: string };
+      const { format } = request.query as { format?: string };
+      if (format !== 'markdown' && format !== 'docx') {
+        return badRequest(reply, 'format must be markdown or docx');
+      }
+      const loaded = loadBoard(request, reply);
+      if (!loaded) return;
+      const card = findDocumentCard(storedBoardDoc(db, loaded.row.id), cardId);
+      if (!card) return sendError(reply, 404, 'not_found', 'Document not found');
+      const name = `${card.title || 'Untitled document'}`;
+      if (format === 'markdown') {
+        return reply
+          .header('content-type', 'text/markdown; charset=utf-8')
+          .header('content-disposition', contentDisposition('attachment', `${name}.md`))
+          .send(documentMarkdown(card.title, card.text));
+      }
+      return reply
+        .header(
+          'content-type',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        )
+        .header('content-disposition', contentDisposition('attachment', `${name}.docx`))
+        .send(await documentDocx(card.title, card.text));
+    },
+  );
+
+  /** Puts a template's cards in place of this board's cards; child boards stay as they are. */
+  app.post('/boards/:id/apply-template', { preHandler: signedIn }, async (request, reply) => {
+    const parsed = applyBoardTemplateRequestSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
+    const loaded = loadBoard(request, reply);
+    if (!loaded) return;
+    const cards = findTemplateCards(db, request.auth!, parsed.data.templateId);
+    if (!cards) return sendError(reply, 404, 'not_found', 'Template not found');
+    await changeBoard(loaded.row.id, (doc) => replaceCards(doc, cards));
+    return reply.code(204).send();
   });
 
   app.patch('/boards/:id', { preHandler: signedIn }, async (request, reply) => {

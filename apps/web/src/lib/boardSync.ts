@@ -83,3 +83,14 @@ export function colorFor(id: string): string {
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return `hsl(${hash % 360} 70% 45%)`;
 }
+
+/** Changes whenever the live document changes, so the screen can read it again. */
+export function useDocVersion(doc: Y.Doc): number {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    doc.on('update', bump);
+    return () => void doc.off('update', bump);
+  }, [doc]);
+  return version;
+}

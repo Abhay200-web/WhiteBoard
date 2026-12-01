@@ -107,6 +107,8 @@ export const createProjectRequestSchema = z
     budget: projectFields.budget.optional(),
     color: projectFields.color.optional(),
     coverFileId: projectFields.coverFileId.optional(),
+    /** The template the main board starts with; left out for a blank board. */
+    templateId: z.string().min(1).max(100).optional(),
   })
   .refine(
     (v) => v.startDate == null || v.deadline == null || v.deadline >= v.startDate,

@@ -30,6 +30,8 @@ interface Connected {
   actor: AuthContext;
 }
 
+export type ChangeBoard = (boardId: string, change: (doc: Y.Doc) => void) => Promise<void>;
+
 const boardIdOf = (documentName: string) =>
   documentName.startsWith(BOARD_DOC_PREFIX) ? documentName.slice(BOARD_DOC_PREFIX.length) : null;
 
@@ -79,11 +81,15 @@ export function createCollab(db: Db, opts: CollabOptions = {}) {
       for (const row of rows) Y.applyUpdate(document, new Uint8Array(row.data));
 
       // Child boards created through the REST API are added to the document if it is missing them.
+      // The change is stored too: later edits build on it, and a replay without it drops them.
       const items = document.getMap<ItemGeometry>('items');
       const children = db.select().from(boardItems).where(eq(boardItems.boardId, boardId)).all();
+      const before = Y.encodeStateVector(document);
+      let added = 0;
       document.transact(() => {
         for (const child of children) {
           if (!items.has(child.id)) {
+            added += 1;
             items.set(child.id, {
               childBoardId: child.childBoardId,
               x: child.x,
@@ -94,6 +100,15 @@ export function createCollab(db: Db, opts: CollabOptions = {}) {
           }
         }
       });
+      if (added > 0) {
+        db.insert(boardUpdates)
+          .values({
+            boardId,
+            data: Buffer.from(Y.encodeStateAsUpdate(document, before)),
+            createdAt: new Date(),
+          })
+          .run();
+      }
       return document;
     },
 
@@ -127,7 +142,22 @@ export function createCollab(db: Db, opts: CollabOptions = {}) {
       ws.on('pong', () => connection.touch());
     });
 
-  return { server, handleUpgrade };
+  /**
+   * Changes a board's live document as the server, with no editor open: people who have the board
+   * open see the change at once, and it is stored like any other edit.
+   */
+  const changeBoard: ChangeBoard = async (boardId, change) => {
+    const connection = await server.hocuspocus.openDirectConnection(
+      `${BOARD_DOC_PREFIX}${boardId}`,
+    );
+    try {
+      await connection.transact((doc) => change(doc));
+    } finally {
+      await connection.disconnect();
+    }
+  };
+
+  return { server, handleUpgrade, changeBoard };
 }
 
 /** Copies each child board's geometry from the document into `board_items`. */
