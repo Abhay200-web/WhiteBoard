@@ -303,7 +303,7 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
   - [~] Phase 1 polish (`docs/PHASE_C6_PLAN.md`, branch `feat/phase-c6-polish`)
     - [x] 1.1 Housekeeping: "Resume here" updated, document card marked committed, changelog rows for the table and comment cards — 2026-11-30
     - [x] 1.2 E2E for the double-click fix on notes, headings, colour, columns and tables (`smoke20-board-cards`) — 2026-11-30. Found while writing it: a second press opened the note editor, then the browser's focus change on the same press closed it at once, so the press now stops its default (`BoardCanvas.tsx`); the table's Escape blurred its wrapper instead of the focused cell (`CardBody.tsx`). E2E 24/24, checks green
-    - [ ] 1.3 Table card: browser check and E2E (`smoke21-table`)
+    - [x] 1.3 Table card: browser check and E2E (`smoke21-table`) — 2026-11-30. Covers Tab between cells, add row and column, Escape saves, reload keeps the values, the 20-row and 10-column limits (the buttons stop at the limit with no message). No bug found, no code change. E2E 25/25, checks green
     - [ ] 1.4 Comment mention edit: E2E (`smoke22-comments`)
     - [ ] 1.5 Colour card picker (native colour input beside the hex field)
     - [ ] 1.6 Server test: restore of a pre-incremental backup (full `files` copy)
