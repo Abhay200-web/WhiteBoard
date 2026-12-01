@@ -218,7 +218,8 @@ function TableEditor({
       className="flex h-full w-full flex-col gap-2 p-2"
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') e.currentTarget.blur();
+        // The focused cell is the target; the wrapper itself never has focus.
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
