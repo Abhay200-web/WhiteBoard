@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { projectDetailSchema, type FileInfo } from '@whiteboard/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { boardTemplateListSchema, projectDetailSchema, type FileInfo } from '@whiteboard/core';
 import type { RichTextDoc } from '@whiteboard/editor';
-import { Button, Card, FileUploader } from '@whiteboard/ui';
+import { Button, Card, Field, FileUploader, Select } from '@whiteboard/ui';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 
@@ -51,6 +51,12 @@ export function NewProjectPage() {
     },
   });
 
+  const [templateId, setTemplateId] = useState('');
+  const templates = useQuery({
+    queryKey: ['board-templates'],
+    queryFn: () => api('/board-templates', { schema: boardTemplateListSchema }),
+  });
+
   if (user?.role === 'guest') return <Navigate to="/projects" replace />;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +64,7 @@ export function NewProjectPage() {
     const parsed = readProjectForm(event.currentTarget, brief, instructions);
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check the form');
     setError(null);
-    create.mutate(parsed.data);
+    create.mutate({ ...parsed.data, ...(templateId && { templateId }) });
   }
 
   return (
@@ -78,6 +84,19 @@ export function NewProjectPage() {
 
         <Card className="flex flex-col gap-4">
           <ProjectTextFields onBrief={setBrief} onInstructions={setInstructions} />
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <Field label="Main board starts as">
+            <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+              <option value="">Blank board</option>
+              {templates.data?.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </Card>
 
         <Card>

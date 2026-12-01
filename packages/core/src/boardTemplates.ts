@@ -87,3 +87,15 @@ export const boardSettingsSchema = z.object({
   defaultTemplateId: z.string().min(1).max(100).nullable(),
 });
 export type BoardSettings = z.infer<typeof boardSettingsSchema>;
+
+/** Renaming a saved template: only the name changes. */
+export const renameBoardTemplateRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(80),
+});
+export type RenameBoardTemplateRequest = z.infer<typeof renameBoardTemplateRequestSchema>;
+
+/** Replaces every card on a board with a template's cards. Child boards are kept. */
+export const applyBoardTemplateRequestSchema = z.object({
+  templateId: z.string().min(1).max(100),
+});
+export type ApplyBoardTemplateRequest = z.infer<typeof applyBoardTemplateRequestSchema>;

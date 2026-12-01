@@ -10,7 +10,7 @@ import { Providers } from '../../App';
 import { setToken } from '../../lib/api';
 import { mockHost, OWNER } from '../../test/render';
 import { server } from '../../test/setup';
-import { NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
+import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 
 function renderSignedIn(ui: ReactNode, user = { ...OWNER, id: 'u2', role: 'member' as const }) {
   mockHost({}, user);
@@ -135,5 +135,95 @@ describe('save as template dialog', () => {
     renderSignedIn(<SaveTemplateDialog title="Pics" cards={cards.slice(2)} onClose={() => {}} />);
     expect(screen.getByText(/no notes, columns, lines or links/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save template' })).toBeDisabled();
+  });
+});
+
+describe('renaming and applying templates', () => {
+  it('renames a saved template I may rename, and sends the new name', async () => {
+    let renamed: unknown = null;
+    server.use(
+      http.get('*/board-templates', () =>
+        HttpResponse.json([
+          template({
+            id: 't1',
+            name: 'Pitch',
+            builtIn: false,
+            createdBy: 'u2',
+            createdByName: 'Mia',
+          }),
+          template({
+            id: 't2',
+            name: 'Theirs',
+            builtIn: false,
+            createdBy: 'u9',
+            createdByName: 'Bo',
+          }),
+        ]),
+      ),
+      http.get('*/me/board-settings', () => HttpResponse.json({ defaultTemplateId: null })),
+      http.patch('*/board-templates/t1', async ({ request }) => {
+        renamed = await request.json();
+        return HttpResponse.json(
+          template({
+            id: 't1',
+            name: 'Client pitch',
+            builtIn: false,
+            createdBy: 'u2',
+            createdByName: 'Mia',
+          }),
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderSignedIn(<NewBoardDialog boardId="b1" at={{ x: 0, y: 0 }} onClose={vi.fn()} />);
+
+    const list = await screen.findByRole('list', { name: 'Templates' });
+    expect(
+      await within(list).findByRole('button', { name: 'Rename template Pitch' }),
+    ).toBeVisible();
+    expect(within(list).queryByRole('button', { name: 'Rename template Theirs' })).toBeNull();
+
+    await user.click(within(list).getByRole('button', { name: 'Rename template Pitch' }));
+    const field = screen.getByRole('textbox', { name: 'New name for Pitch' });
+    await user.clear(field);
+    await user.type(field, 'Client pitch');
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+    await waitFor(() => expect(renamed).toEqual({ name: 'Client pitch' }));
+  });
+
+  it('applies a template to this board only after one is picked, and says the cards cannot come back', async () => {
+    let applied: unknown = null;
+    server.use(
+      http.get('*/board-templates', () =>
+        HttpResponse.json([
+          template({}),
+          template({
+            id: 't1',
+            name: 'Pitch',
+            builtIn: false,
+            createdBy: 'u2',
+            createdByName: 'Mia',
+          }),
+        ]),
+      ),
+      http.post('*/boards/b1/apply-template', async ({ request }) => {
+        applied = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    renderSignedIn(<ApplyTemplateDialog boardId="b1" onClose={onClose} />);
+
+    expect(screen.getByText(/cannot be brought back/)).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Templates' });
+    const apply = screen.getByRole('button', { name: 'Replace cards' });
+    expect(apply).toBeDisabled();
+
+    await user.click(await within(list).findByRole('radio', { name: /Pitch/ }));
+    expect(apply).toBeEnabled();
+    await user.click(apply);
+    await waitFor(() => expect(applied).toEqual({ templateId: 't1' }));
+    expect(onClose).toHaveBeenCalled();
   });
 });

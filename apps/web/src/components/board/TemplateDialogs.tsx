@@ -63,8 +63,21 @@ export function NewBoardDialog({
       return queryClient.invalidateQueries({ queryKey: TEMPLATES });
     },
   });
+  const rename = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api(`/board-templates/${id}`, {
+        method: 'PATCH',
+        body: { name },
+        schema: boardTemplateSchema,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TEMPLATES }),
+  });
+  // Deleting and renaming are for the same people: whoever saved a template, and admins.
   const canDelete = (t: BoardTemplate) =>
     !t.builtIn && (t.createdBy === user?.id || isAdminRole(user?.role));
+  const failure = [create, remove, rename, templates]
+    .map((q) => errorText(q.error))
+    .find((message) => message);
 
   return (
     <Modal title="New board" onClose={onClose}>
@@ -101,13 +114,14 @@ export function NewBoardDialog({
                 checked={templateId === t.id}
                 onPick={setPicked}
                 onDelete={canDelete(t) ? () => remove.mutate(t.id) : undefined}
+                onRename={canDelete(t) ? (name) => rename.mutate({ id: t.id, name }) : undefined}
               />
             ))}
           </ul>
         </fieldset>
-        {(errorText(create.error) || errorText(remove.error) || errorText(templates.error)) && (
+        {failure && (
           <p role="alert" className="text-sm text-danger">
-            {errorText(create.error) || errorText(remove.error) || errorText(templates.error)}
+            {failure}
           </p>
         )}
         <div className="flex justify-end">
@@ -127,6 +141,7 @@ function TemplateChoice({
   checked,
   onPick,
   onDelete,
+  onRename,
 }: {
   id: string;
   label: string;
@@ -134,14 +149,54 @@ function TemplateChoice({
   checked: boolean;
   onPick: (id: string) => void;
   onDelete?: () => void;
+  onRename?: (name: string) => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(label);
   return (
     <li className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2">
-      <label className="flex flex-1 items-center gap-2 text-sm">
-        <input type="radio" name="template" checked={checked} onChange={() => onPick(id)} />
-        <span>{label}</span>
-        {detail && <span className="text-xs text-muted">{detail}</span>}
-      </label>
+      {renaming ? (
+        <form
+          className="flex flex-1 items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onRename?.(name.trim());
+            setRenaming(false);
+          }}
+        >
+          <Input
+            aria-label={`New name for ${label}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+          />
+          <Button type="submit" variant="secondary" disabled={!name.trim()}>
+            Save name
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>
+            Cancel
+          </Button>
+        </form>
+      ) : (
+        <label className="flex flex-1 items-center gap-2 text-sm">
+          <input type="radio" name="template" checked={checked} onChange={() => onPick(id)} />
+          <span>{label}</span>
+          {detail && <span className="text-xs text-muted">{detail}</span>}
+        </label>
+      )}
+      {onRename && !renaming && (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`Rename template ${label}`}
+          onClick={() => {
+            setName(label);
+            setRenaming(true);
+          }}
+        >
+          Rename
+        </Button>
+      )}
       {onDelete && (
         <Button
           type="button"
@@ -153,6 +208,72 @@ function TemplateChoice({
         </Button>
       )}
     </li>
+  );
+}
+
+/**
+ * Replaces every card on a board with a template's cards. Child boards stay. Nothing can bring
+ * the replaced cards back, so the dialog says so before the button is pressed.
+ */
+export function ApplyTemplateDialog({
+  boardId,
+  onClose,
+}: {
+  boardId: string;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const templates = useQuery({
+    queryKey: TEMPLATES,
+    queryFn: () => api('/board-templates', { schema: boardTemplateListSchema }),
+  });
+  const apply = useMutation({
+    mutationFn: (templateId: string) =>
+      api(`/boards/${boardId}/apply-template`, { method: 'POST', body: { templateId } }),
+    onSuccess: onClose,
+  });
+
+  return (
+    <Modal title="Apply a template" onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (picked) apply.mutate(picked);
+        }}
+      >
+        <p className="text-sm text-muted">
+          This replaces every card on this board with the template's cards. Child boards stay. The
+          replaced cards cannot be brought back.
+        </p>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Template</legend>
+          {templates.isPending && <Spinner label="Loading templates" />}
+          <ul aria-label="Templates" className="flex flex-col gap-1">
+            {templates.data?.map((t) => (
+              <TemplateChoice
+                key={t.id}
+                id={t.id}
+                label={t.name}
+                detail={cardsLabel(t.cardCount)}
+                checked={picked === t.id}
+                onPick={setPicked}
+              />
+            ))}
+          </ul>
+        </fieldset>
+        {(errorText(apply.error) || errorText(templates.error)) && (
+          <p role="alert" className="text-sm text-danger">
+            {errorText(apply.error) || errorText(templates.error)}
+          </p>
+        )}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={!picked} loading={apply.isPending}>
+            Replace cards
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

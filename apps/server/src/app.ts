@@ -84,7 +84,9 @@ export function buildApp({
   app.register(backupRoutes, { db, dataDir });
   app.register(notificationRoutes, { db });
   app.register(projectRoutes, { db, hub });
-  app.register(boardRoutes, { db, hub });
+  // Live connections share the one port: /collab (boards) and /events (notifications).
+  const collab = createCollab(db, collabOptions);
+  app.register(boardRoutes, { db, hub, changeBoard: collab.changeBoard });
   app.register(boardTemplateRoutes, { db });
   app.register(searchRoutes, { db });
   app.register(savedFilterRoutes, { db });
@@ -98,8 +100,6 @@ export function buildApp({
   app.register(activityRoutes, { db, hub });
   app.register(hostSettingsRoutes, { db, dataDir });
 
-  // Live connections share the one port: /collab (boards) and /events (notifications).
-  const collab = createCollab(db, collabOptions);
   const closeEvents = routeUpgrades(app.server, {
     collab: collab.handleUpgrade,
     events: (socket) => onEventsConnection(socket, db, hub),
