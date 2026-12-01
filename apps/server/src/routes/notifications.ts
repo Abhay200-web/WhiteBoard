@@ -15,6 +15,7 @@ import {
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 
+import { DEFAULT_SUMMARY_HOUR } from '../jobs/dailySummary';
 import { ALL_ROLES, authenticate, badRequest, requireRole } from '../plugins/auth';
 import { isAdmin } from '../projects/access';
 
@@ -85,11 +86,14 @@ export const notificationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { 
       .select({
         muted: notificationSettings.muted,
         dailySummary: notificationSettings.dailySummary,
+        summaryHour: notificationSettings.summaryHour,
       })
       .from(notificationSettings)
       .where(eq(notificationSettings.userId, request.auth!.user.id))
       .get();
-    return notificationSettingsSchema.parse(row ?? { muted: [], dailySummary: false });
+    return notificationSettingsSchema.parse(
+      row ?? { muted: [], dailySummary: false, summaryHour: DEFAULT_SUMMARY_HOUR },
+    );
   });
 
   app.put('/me/notification-settings', { preHandler: signedIn }, async (request, reply) => {
@@ -98,6 +102,7 @@ export const notificationRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { 
     const settings = {
       muted: [...new Set(parsed.data.muted)],
       dailySummary: parsed.data.dailySummary,
+      summaryHour: parsed.data.summaryHour,
     };
     db.insert(notificationSettings)
       .values({ userId: request.auth!.user.id, ...settings })

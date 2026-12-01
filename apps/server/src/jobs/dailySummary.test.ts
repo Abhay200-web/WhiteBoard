@@ -43,7 +43,11 @@ function moveTo(taskId: string, kind: 'review' | 'done') {
 }
 
 const turnOn = (who: Person) =>
-  call('PUT', '/me/notification-settings', who.token, { muted: [], dailySummary: true });
+  call('PUT', '/me/notification-settings', who.token, {
+    muted: [],
+    dailySummary: true,
+    summaryHour: 8,
+  });
 
 async function summaries(who: Person): Promise<Notice[]> {
   const { items } = (await call('GET', '/notifications', who.token)).json() as { items: Notice[] };
@@ -92,6 +96,19 @@ describe('daily summary', () => {
     expect(await summaries(artist)).toHaveLength(1);
     sendDailySummaries(host.db, hub, at(28, 9));
     expect(await summaries(artist)).toHaveLength(2);
+  });
+
+  it('sends from the hour each person chose', async () => {
+    await createTask('Late', NOW.getTime() - 26 * HOUR);
+    await call('PUT', '/me/notification-settings', artist.token, {
+      muted: [],
+      dailySummary: true,
+      summaryHour: 9,
+    });
+    sendDailySummaries(host.db, hub, at(27, 8));
+    expect(await summaries(artist)).toEqual([]);
+    sendDailySummaries(host.db, hub, at(27, 9));
+    expect(await summaries(artist)).toHaveLength(1);
   });
 
   it('tells a manager how many tasks wait for review, and sends nothing to people who left it off', async () => {

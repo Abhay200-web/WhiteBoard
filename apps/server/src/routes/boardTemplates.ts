@@ -1,16 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  BUILT_IN_TEMPLATE_PREFIX,
+  boardSettingsSchema,
   boardTemplateListSchema,
   boardTemplateSchema,
   createBoardTemplateRequestSchema,
   templateCards,
   type BoardTemplate,
 } from '@whiteboard/core';
-import { boardTemplates, users, type Db } from '@whiteboard/db';
+import { boardTemplates, userBoardSettings, users, type Db } from '@whiteboard/db';
 import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 
+import type { AuthContext } from '../auth/sessions';
 import { BUILT_IN_TEMPLATES } from '../boards/templates';
 import { ALL_ROLES, authenticate, badRequest, requireRole, sendError } from '../plugins/auth';
 import { isAdmin } from '../projects/access';
@@ -58,6 +61,40 @@ export const boardTemplateRoutes: FastifyPluginAsync<{ db: Db }> = async (app, {
     const auth = request.auth!;
     const mine = auth.user.role === 'guest' ? [] : saved(auth.workspaceId);
     return boardTemplateListSchema.parse([...builtIns, ...mine]);
+  });
+
+  /** A template this person may start a board from: a built-in, or a saved one they can see. */
+  function usable(auth: AuthContext, templateId: string): boolean {
+    if (templateId.startsWith(BUILT_IN_TEMPLATE_PREFIX)) return true;
+    return auth.user.role !== 'guest' && saved(auth.workspaceId).some((t) => t.id === templateId);
+  }
+
+  app.get('/me/board-settings', { preHandler: signedIn }, async (request) => {
+    const auth = request.auth!;
+    const row = db
+      .select({ templateId: userBoardSettings.defaultTemplateId })
+      .from(userBoardSettings)
+      .where(eq(userBoardSettings.userId, auth.user.id))
+      .get();
+    // A template deleted since it was chosen reads as a blank board.
+    const id = row?.templateId && usable(auth, row.templateId) ? row.templateId : null;
+    return boardSettingsSchema.parse({ defaultTemplateId: id });
+  });
+
+  app.put('/me/board-settings', { preHandler: signedIn }, async (request, reply) => {
+    const parsed = boardSettingsSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
+    const auth = request.auth!;
+    const id = parsed.data.defaultTemplateId;
+    if (id && !usable(auth, id)) return sendError(reply, 404, 'not_found', 'Template not found');
+    db.insert(userBoardSettings)
+      .values({ userId: auth.user.id, defaultTemplateId: id })
+      .onConflictDoUpdate({
+        target: userBoardSettings.userId,
+        set: { defaultTemplateId: id },
+      })
+      .run();
+    return boardSettingsSchema.parse({ defaultTemplateId: id });
   });
 
   app.post('/board-templates', { preHandler: staff }, async (request, reply) => {

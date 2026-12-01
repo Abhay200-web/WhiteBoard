@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  boardSettingsSchema,
   boardTemplateListSchema,
   boardTemplateSchema,
   isAdminRole,
@@ -14,6 +15,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 
 const TEMPLATES = ['board-templates'];
+const BOARD_SETTINGS = ['board-settings'];
 const BLANK = '';
 
 const cardsLabel = (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`;
@@ -32,7 +34,13 @@ export function NewBoardDialog({
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [title, setTitle] = useState('New board');
-  const [templateId, setTemplateId] = useState(BLANK);
+  // The person's default template until they pick another one here.
+  const [picked, setPicked] = useState<string | null>(null);
+  const settings = useQuery({
+    queryKey: BOARD_SETTINGS,
+    queryFn: () => api('/me/board-settings', { schema: boardSettingsSchema }),
+  });
+  const templateId = picked ?? settings.data?.defaultTemplateId ?? BLANK;
   const templates = useQuery({
     queryKey: TEMPLATES,
     queryFn: () => api('/board-templates', { schema: boardTemplateListSchema }),
@@ -51,7 +59,7 @@ export function NewBoardDialog({
   const remove = useMutation({
     mutationFn: (id: string) => api(`/board-templates/${id}`, { method: 'DELETE' }),
     onSuccess: (_, id) => {
-      if (templateId === id) setTemplateId(BLANK);
+      if (templateId === id) setPicked(BLANK);
       return queryClient.invalidateQueries({ queryKey: TEMPLATES });
     },
   });
@@ -78,7 +86,7 @@ export function NewBoardDialog({
               id={BLANK}
               label="Blank board"
               checked={templateId === BLANK}
-              onPick={setTemplateId}
+              onPick={setPicked}
             />
             {templates.data?.map((t) => (
               <TemplateChoice
@@ -91,7 +99,7 @@ export function NewBoardDialog({
                     : `${cardsLabel(t.cardCount)}, saved by ${t.createdByName}`
                 }
                 checked={templateId === t.id}
-                onPick={setTemplateId}
+                onPick={setPicked}
                 onDelete={canDelete(t) ? () => remove.mutate(t.id) : undefined}
               />
             ))}

@@ -141,6 +141,13 @@
       "when": 1795930976602,
       "tag": "0019_smart_lady_bullseye",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796138796291,
+      "tag": "0020_settings_hour_and_board",
+      "breakpoints": true
     }
   ]
 }

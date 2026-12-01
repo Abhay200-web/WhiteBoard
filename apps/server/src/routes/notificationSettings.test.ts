@@ -27,33 +27,40 @@ beforeEach(async () => {
 afterEach(() => host.cleanup());
 
 describe('notification settings', () => {
-  it('starts with everything on and no summary, and keeps what is saved', async () => {
+  it('starts with everything on, no summary and the 08:00 summary hour, and keeps what is saved', async () => {
     expect((await call('GET', '/me/notification-settings', artist.token)).json()).toEqual({
       muted: [],
       dailySummary: false,
+      summaryHour: 8,
     });
     const saved = await call('PUT', '/me/notification-settings', artist.token, {
       muted: ['commented', 'commented', 'status'],
       dailySummary: true,
+      summaryHour: 7,
     });
     expect(saved.statusCode).toBe(200);
     expect((await call('GET', '/me/notification-settings', artist.token)).json()).toEqual({
       muted: ['commented', 'status'],
       dailySummary: true,
+      summaryHour: 7,
     });
     // Someone else's settings are their own.
     expect((await call('GET', '/me/notification-settings', manager.token)).json()).toEqual({
       muted: [],
       dailySummary: false,
+      summaryHour: 8,
     });
   });
 
-  it('refuses unknown kinds, the summary as a muted kind, and signed-out callers', async () => {
-    for (const muted of [['nope'], ['daily_summary']]) {
-      const res = await call('PUT', '/me/notification-settings', artist.token, {
-        muted,
-        dailySummary: false,
-      });
+  it('refuses unknown kinds, the summary as a muted kind, an hour outside 0-23, and signed-out callers', async () => {
+    const bodies = [
+      { muted: ['nope'], dailySummary: false, summaryHour: 8 },
+      { muted: ['daily_summary'], dailySummary: false, summaryHour: 8 },
+      { muted: [], dailySummary: true, summaryHour: 24 },
+      { muted: [], dailySummary: true, summaryHour: -1 },
+    ];
+    for (const body of bodies) {
+      const res = await call('PUT', '/me/notification-settings', artist.token, body);
       expect(res.statusCode).toBe(400);
     }
     expect((await call('GET', '/me/notification-settings')).statusCode).toBe(401);
@@ -63,6 +70,7 @@ describe('notification settings', () => {
     await call('PUT', '/me/notification-settings', artist.token, {
       muted: ['assigned'],
       dailySummary: false,
+      summaryHour: 8,
     });
     await call('POST', `/projects/${projectId}/members`, manager.token, {
       userId: artist.id,
