@@ -465,8 +465,21 @@ export const notificationSettings = sqliteTable('notification_settings', {
   /** JSON array of the notification kinds this person turned off. */
   muted: text('muted', { mode: 'json' }).$type<string[]>().notNull().default([]),
   dailySummary: integer('daily_summary', { mode: 'boolean' }).notNull().default(false),
+  /** The hour of the Host's day (0-23) the summary is sent from. */
+  summaryHour: integer('summary_hour').notNull().default(8),
   /** The Host's local date (YYYY-MM-DD) of the last summary run for this person, so it runs once a day. */
   lastSummaryDay: text('last_summary_day'),
+});
+
+/**
+ * Per-person board settings. The template id is not a foreign key: built-in templates are not rows,
+ * and a template deleted later is read as a blank board.
+ */
+export const userBoardSettings = sqliteTable('user_board_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  defaultTemplateId: text('default_template_id'),
 });
 
 /**
