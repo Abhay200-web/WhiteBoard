@@ -307,7 +307,7 @@ describe('members page', () => {
 });
 
 describe('account name', () => {
-  it('saves a new display name', async () => {
+  it('saves a new display name and sign-in email', async () => {
     mockHost({}, OWNER);
     let sent: unknown;
     server.use(
@@ -321,8 +321,10 @@ describe('account name', () => {
     const field = await screen.findByLabelText('Display name');
     await user.clear(field);
     await user.type(field, 'Renamed');
-    await user.click(screen.getByRole('button', { name: 'Save name' }));
-    expect(await screen.findByText('Name saved.')).toBeInTheDocument();
-    expect(sent).toEqual({ name: 'Renamed' });
+    await user.clear(await screen.findByLabelText('Email'));
+    await user.type(screen.getByLabelText('Email'), 'renamed@studio.test');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByText('Profile saved.')).toBeInTheDocument();
+    expect(sent).toEqual({ name: 'Renamed', email: 'renamed@studio.test' });
   });
 });

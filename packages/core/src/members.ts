@@ -104,5 +104,7 @@ export const removeMemberRequestSchema = z.object({
 /** `PATCH /auth/me` */
 export const updateProfileRequestSchema = z.object({
   name: z.string().trim().min(1).max(100),
+  /** Changing the sign-in email; left out to keep it. */
+  email: emailSchema.optional(),
 });
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;

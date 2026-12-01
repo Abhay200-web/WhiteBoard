@@ -47,6 +47,8 @@ export const notificationSettingsSchema = z.object({
   /** The kinds this person does not want in the bell (or as Windows notifications). */
   muted: z.array(z.enum(MUTABLE_NOTIFICATION_KINDS)).max(MUTABLE_NOTIFICATION_KINDS.length),
   dailySummary: z.boolean(),
+  /** The hour of the Host's day (0-23) the daily summary is sent from. */
+  summaryHour: z.number().int().min(0).max(23),
 });
 export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
 

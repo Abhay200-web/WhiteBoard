@@ -14,8 +14,8 @@ import { notify } from '../projects/notify';
 import { day } from '../projects/export';
 import type { Job } from '../scheduler';
 
-/** Summaries go out from this hour of the Host's day (08:00), or as soon as the Host is on after it. */
-export const SUMMARY_HOUR = 8;
+/** The summary hour a person starts with: 08:00 on the Host's clock. Each person may change it. */
+export const DEFAULT_SUMMARY_HOUR = 8;
 
 interface Counts {
   overdue: number;
@@ -84,18 +84,21 @@ function countsFor(db: Db, userId: string, now: Date): Map<string, Counts> {
 }
 
 /**
- * For everyone who turned the daily summary on: once per Host day, from 08:00, one bell line per
+ * For everyone who turned the daily summary on: once per Host day, from their summary hour, one bell line per
  * project with something to say. Nothing to say means no line, but the day still counts as done.
  */
 export function sendDailySummaries(db: Db, hub: EventHub, now: Date): void {
-  if (now.getHours() < SUMMARY_HOUR) return;
   const today = day(now.getTime());
   const people = db
-    .select({ userId: notificationSettings.userId, last: notificationSettings.lastSummaryDay })
+    .select({
+      userId: notificationSettings.userId,
+      last: notificationSettings.lastSummaryDay,
+      hour: notificationSettings.summaryHour,
+    })
     .from(notificationSettings)
     .where(eq(notificationSettings.dailySummary, true))
     .all()
-    .filter((p) => p.last !== today);
+    .filter((p) => p.last !== today && now.getHours() >= p.hour);
   for (const { userId } of people) {
     const byProject = countsFor(db, userId, now);
     db.transaction((tx) => {

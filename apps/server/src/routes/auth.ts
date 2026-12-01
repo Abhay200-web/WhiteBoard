@@ -68,8 +68,15 @@ export const authRoutes: FastifyPluginAsync<{ db: Db; rateLimit: RateLimitOption
     const parsed = updateProfileRequestSchema.safeParse(request.body);
     if (!parsed.success) return sendError(reply, 400, 'invalid_request', 'Name is required');
     const auth = request.auth!;
-    db.update(users).set({ name: parsed.data.name }).where(eq(users.id, auth.user.id)).run();
-    return { ...auth.user, name: parsed.data.name };
+    const { name, email } = parsed.data;
+    if (email && email !== auth.user.email) {
+      const taken = db.select({ id: users.id }).from(users).where(eq(users.email, email)).get();
+      if (taken)
+        return sendError(reply, 409, 'email_taken', 'Another person already uses that email');
+    }
+    const changes = { name, ...(email ? { email } : {}) };
+    db.update(users).set(changes).where(eq(users.id, auth.user.id)).run();
+    return { ...auth.user, ...changes };
   });
 
   app.post('/auth/sign-out', { preHandler: [authenticate(db)] }, async (request, reply) => {

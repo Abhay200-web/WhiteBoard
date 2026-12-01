@@ -5,12 +5,13 @@ import {
   notificationSettingsSchema,
   type NotificationSettings,
 } from '@whiteboard/core';
-import { Card, Spinner } from '@whiteboard/ui';
+import { Card, Field, Select, Spinner } from '@whiteboard/ui';
 
 import { FormError } from '../../components/AuthShell';
 import { api, errorText } from '../../lib/api';
 
 const KEY = ['notification-settings'];
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 /**
  * What lands in my bell (and, in the desktop app, as Windows notifications): one switch per kind,
@@ -78,9 +79,24 @@ export function NotificationsSection() {
             disabled={save.isPending}
             onChange={(e) => save.mutate({ ...current, dailySummary: e.target.checked })}
           />
-          Each morning from 08:00, one line per project: my overdue and due-today tasks, and the
-          tasks waiting for my review
+          Once a day, one line per project: my overdue and due-today tasks, and the tasks waiting
+          for my review
         </label>
+        <div className="mt-3">
+          <Field label="Send it from">
+            <Select
+              value={current.summaryHour}
+              disabled={save.isPending}
+              onChange={(e) => save.mutate({ ...current, summaryHour: Number(e.target.value) })}
+            >
+              {HOURS.map((hour) => (
+                <option key={hour} value={hour}>
+                  {`${String(hour).padStart(2, '0')}:00`}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
       </Card>
       <FormError message={errorText(save.error)} />
     </div>

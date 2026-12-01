@@ -78,3 +78,12 @@ export const createBoardTemplateRequestSchema = z.object({
     .max(MAX_TEMPLATE_CARDS, `A template holds at most ${MAX_TEMPLATE_CARDS} cards`),
 });
 export type CreateBoardTemplateRequest = z.infer<typeof createBoardTemplateRequestSchema>;
+
+/**
+ * The template a person's new boards start from (`null` = a blank board). Built-in templates have
+ * ids such as `builtin:...`, so any short id is allowed; the Host checks it when it is used.
+ */
+export const boardSettingsSchema = z.object({
+  defaultTemplateId: z.string().min(1).max(100).nullable(),
+});
+export type BoardSettings = z.infer<typeof boardSettingsSchema>;

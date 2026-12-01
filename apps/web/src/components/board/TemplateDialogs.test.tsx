@@ -39,6 +39,7 @@ describe('new board dialog', () => {
     let created: unknown = null;
     server.use(
       http.get('*/board-templates', () => HttpResponse.json(templates)),
+      http.get('*/me/board-settings', () => HttpResponse.json({ defaultTemplateId: null })),
       http.delete('*/board-templates/t1', () => {
         templates = templates.filter((t) => t.id !== 't1');
         return new HttpResponse(null, { status: 204 });
@@ -86,6 +87,24 @@ describe('save as template dialog', () => {
     { ...place, id: 'c', kind: 'image', fileId: 'f1', name: 'a.png' },
     { ...place, id: 'd', kind: 'task', taskId: 't1' },
   ];
+
+  it('starts on my default template, and a pick here still wins', async () => {
+    server.use(
+      http.get('*/board-templates', () => HttpResponse.json([template({})])),
+      http.get('*/me/board-settings', () =>
+        HttpResponse.json({ defaultTemplateId: 'builtin:moodboard' }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderSignedIn(<NewBoardDialog boardId="b1" at={{ x: 0, y: 0 }} onClose={vi.fn()} />);
+
+    const list = await screen.findByRole('list', { name: 'Templates' });
+    await waitFor(() =>
+      expect(within(list).getByRole('radio', { name: /Moodboard/ })).toBeChecked(),
+    );
+    await user.click(within(list).getByRole('radio', { name: /Blank board/ }));
+    expect(within(list).getByRole('radio', { name: /Blank board/ })).toBeChecked();
+  });
 
   it('keeps notes and columns, says what stays behind, and saves', async () => {
     let sent: { name: string; cards: Record<string, unknown>[] } | null = null;
