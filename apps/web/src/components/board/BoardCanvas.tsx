@@ -300,6 +300,8 @@ export function BoardCanvas({
       const now = Date.now();
       if (last?.id === id && now - last.at < DOUBLE_CLICK_MS) {
         lastPress.current = null;
+        // Stops the browser's mousedown focus change, which would blur the editor opened here.
+        e.preventDefault();
         openCard(id);
       } else {
         lastPress.current = { id, at: now };
