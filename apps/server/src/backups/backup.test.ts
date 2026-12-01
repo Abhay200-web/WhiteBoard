@@ -300,6 +300,22 @@ describe('restore', () => {
     await expect(restoreBackup(folder, tempDir())).rejects.toThrow(/file store has no copy/);
   });
 
+  it('restores a backup from before the shared store from its own full files copy', async () => {
+    const manifest = await make('manual', new Date());
+    const folder = path.join(backupDir, manifest.name);
+    // The older layout: a full `files` copy, no file list, and no shared store to fall back on.
+    await rm(path.join(folder, 'files.json'));
+    await mkdir(path.join(folder, 'files', 'old'), { recursive: true });
+    await writeFile(path.join(folder, 'files', 'old', 'brief.txt'), 'before the store');
+    await rm(path.join(backupDir, 'files-store'), { recursive: true, force: true });
+
+    const target = tempDir();
+    await restoreBackup(folder, target);
+    expect(await readFile(path.join(target, 'files', 'old', 'brief.txt'), 'utf8')).toBe(
+      'before the store',
+    );
+  });
+
   it('pruning deletes a store file once no kept backup lists it', async () => {
     const start = new Date('2026-09-01T03:00:00Z');
     await addUpload('gone.txt', Buffer.from('gone'));
