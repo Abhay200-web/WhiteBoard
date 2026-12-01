@@ -103,6 +103,27 @@ export function findTemplateCards(
   return parsed.success ? parsed.data : [];
 }
 
+/** Adds the cards to a board's live document, each with a new id. Call inside a transaction. */
+export function writeCards(doc: Y.Doc, cards: readonly TemplateCard[]) {
+  const map = doc.getMap<Y.Map<unknown>>('cards');
+  for (const card of cards) {
+    const entry = new Y.Map<unknown>();
+    const id = randomUUID();
+    map.set(id, entry);
+    for (const [key, value] of Object.entries({ ...card, id })) entry.set(key, value);
+  }
+}
+
+/**
+ * Puts a template's cards in place of every card on the board (its child boards are untouched).
+ * Call inside a transaction.
+ */
+export function replaceCards(doc: Y.Doc, cards: readonly TemplateCard[]) {
+  const map = doc.getMap<Y.Map<unknown>>('cards');
+  for (const id of [...map.keys()]) map.delete(id);
+  writeCards(doc, cards);
+}
+
 /**
  * Gives a new board its first cards: one stored update of its live document, so the board opens
  * with them. Every card gets a new id. The cards are added to search straight away.
@@ -110,15 +131,7 @@ export function findTemplateCards(
 export function seedBoard(db: Db, boardId: string, cards: readonly TemplateCard[]) {
   if (cards.length === 0) return;
   const doc = new Y.Doc();
-  const map = doc.getMap<Y.Map<unknown>>('cards');
-  doc.transact(() => {
-    for (const card of cards) {
-      const entry = new Y.Map<unknown>();
-      const id = randomUUID();
-      map.set(id, entry);
-      for (const [key, value] of Object.entries({ ...card, id })) entry.set(key, value);
-    }
-  });
+  doc.transact(() => writeCards(doc, cards));
   db.insert(boardUpdates)
     .values({ boardId, data: Buffer.from(Y.encodeStateAsUpdate(doc)), createdAt: new Date() })
     .run();

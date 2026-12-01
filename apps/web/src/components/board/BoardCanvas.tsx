@@ -52,7 +52,7 @@ import {
 } from '../../lib/cards';
 import { CardBody } from './CardBody';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
-import { NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
+import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 
@@ -164,7 +164,7 @@ export function BoardCanvas({
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
-    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template'
+    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply'
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -644,6 +644,9 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={() => setDialog('board')}>
           Board
         </Button>
+        <Button variant="ghost" onClick={() => setDialog('apply')}>
+          Apply template
+        </Button>
         <Button variant="ghost" disabled={undo.undoStack.length === 0} onClick={() => undo.undo()}>
           Undo
         </Button>
@@ -870,6 +873,9 @@ export function BoardCanvas({
       )}
       {dialog === 'template' && (
         <SaveTemplateDialog title={title} cards={cards} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'apply' && (
+        <ApplyTemplateDialog boardId={boardId} onClose={() => setDialog(null)} />
       )}
       {dialog === 'task' && (
         <TaskPickDialog

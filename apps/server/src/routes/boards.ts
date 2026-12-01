@@ -8,6 +8,7 @@ import {
   linkPreviewRequestSchema,
   linkPreviewSchema,
   boardSchema,
+  applyBoardTemplateRequestSchema,
   createBoardRequestSchema,
   updateBoardRequestSchema,
   type Board,
@@ -18,17 +19,19 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
 import { findViewableBoard, type BoardRow } from '../boards/tree';
 import { LinkPreviewError, previewLink } from '../boards/linkPreview';
-import { findTemplateCards, seedBoard } from '../boards/templates';
+import { findTemplateCards, replaceCards, seedBoard } from '../boards/templates';
 import type { EventHub } from '../events/hub';
+import type { ChangeBoard } from '../realtime/collab';
 import { authenticate, badRequest, requireRole, sendError, ALL_ROLES } from '../plugins/auth';
 import { canManageProject, canViewProject } from '../projects/access';
 import { excerpt, notify } from '../projects/notify';
 import { taskAccess } from '../projects/taskAccess';
 
-export const boardRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
-  app,
-  { db, hub },
-) => {
+export const boardRoutes: FastifyPluginAsync<{
+  db: Db;
+  hub: EventHub;
+  changeBoard: ChangeBoard;
+}> = async (app, { db, hub, changeBoard }) => {
   const signedIn = [authenticate(db), requireRole(ALL_ROLES)];
 
   function summary(row: BoardRow): Board {
@@ -206,6 +209,18 @@ export const boardRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async 
     seedBoard(db, child.id, startCards);
     const row = db.select().from(boards).where(eq(boards.id, child.id)).get()!;
     return reply.code(201).send(summary(row));
+  });
+
+  /** Puts a template's cards in place of this board's cards; child boards stay as they are. */
+  app.post('/boards/:id/apply-template', { preHandler: signedIn }, async (request, reply) => {
+    const parsed = applyBoardTemplateRequestSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
+    const loaded = loadBoard(request, reply);
+    if (!loaded) return;
+    const cards = findTemplateCards(db, request.auth!, parsed.data.templateId);
+    if (!cards) return sendError(reply, 404, 'not_found', 'Template not found');
+    await changeBoard(loaded.row.id, (doc) => replaceCards(doc, cards));
+    return reply.code(204).send();
   });
 
   app.patch('/boards/:id', { preHandler: signedIn }, async (request, reply) => {

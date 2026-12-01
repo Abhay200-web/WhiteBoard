@@ -6,6 +6,7 @@ import {
   boardTemplateListSchema,
   boardTemplateSchema,
   createBoardTemplateRequestSchema,
+  renameBoardTemplateRequestSchema,
   templateCards,
   type BoardTemplate,
 } from '@whiteboard/core';
@@ -114,6 +115,32 @@ export const boardTemplateRoutes: FastifyPluginAsync<{ db: Db }> = async (app, {
       .run();
     const created = saved(auth.workspaceId).find((t) => t.id === id)!;
     return reply.code(201).send(boardTemplateSchema.parse(created));
+  });
+
+  app.patch('/board-templates/:id', { preHandler: staff }, async (request, reply) => {
+    const parsed = renameBoardTemplateRequestSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
+    const { id } = request.params as { id: string };
+    const auth = request.auth!;
+    const row = db
+      .select({ createdBy: boardTemplates.createdBy })
+      .from(boardTemplates)
+      .where(and(eq(boardTemplates.id, id), eq(boardTemplates.workspaceId, auth.workspaceId)))
+      .get();
+    if (!row) return sendError(reply, 404, 'not_found', 'Template not found');
+    if (row.createdBy !== auth.user.id && !isAdmin(auth)) {
+      return sendError(
+        reply,
+        403,
+        'forbidden',
+        'Only whoever saved a template, or an admin, can rename it',
+      );
+    }
+    db.update(boardTemplates)
+      .set({ name: parsed.data.name })
+      .where(eq(boardTemplates.id, id))
+      .run();
+    return boardTemplateSchema.parse(saved(auth.workspaceId).find((t) => t.id === id)!);
   });
 
   app.delete('/board-templates/:id', { preHandler: staff }, async (request, reply) => {
