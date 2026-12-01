@@ -17,6 +17,7 @@ import { NewProjectPage } from './pages/projects/NewProjectPage';
 import { ProjectPage } from './pages/projects/ProjectPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { BoardRoute, ProjectCanvasRoute } from './pages/boards/BoardPage';
+import { DocumentRoute } from './pages/boards/DocumentPage';
 import { ProjectDashboardPage } from './pages/projects/dashboard/ProjectDashboardPage';
 import { SearchPage } from './pages/search/SearchPage';
 import { HostSection } from './pages/settings/HostSection';
@@ -43,6 +44,7 @@ const pages: RouteObject[] = [
           { path: '/projects/:id/canvas', element: <ProjectCanvasRoute /> },
           { path: '/projects/:id/dashboard', element: <ProjectDashboardPage /> },
           { path: '/boards/:boardId', element: <BoardRoute /> },
+          { path: '/e/:boardId/:cardId', element: <DocumentRoute /> },
           { path: '/search', element: <SearchPage /> },
           {
             path: '/my-tasks',

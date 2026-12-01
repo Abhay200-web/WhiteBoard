@@ -310,7 +310,12 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
       - [x] Found and fixed while testing: a board whose child boards were made over REST had them added to the live document on load without saving that change, so later edits built on an unsaved item and were dropped on the next load. The load now stores that change (`realtime/collab.ts`)
       - [x] Tests: `templateStart.test.ts` (6 server cases: start from template, unknown template creates no project, apply keeps child boards, refusals for unknown/hidden templates and outsiders, rename rules); web `TemplateDialogs.test.tsx` (rename, apply after a pick); E2E `smoke24-templates-more` (start from Brief, replace with Retrospective, survives reload). Server 225, web 156, E2E 28/28 green
       - [ ] Not done: rename has no E2E (covered by the server and web tests); the apply dialog offers no "clear the board" choice
-    - [ ] 2.3 Document card: own URL `/e/:id`, more toolbar buttons, export one document
+    - [x] 2.3 Document card — 2026-11-30, branch `feat/phase-c6-scope2-documents` (from `feat/phase-c6-scope2-templates`), not committed yet
+      - [x] Own page at `/e/:boardId/:cardId` (`pages/boards/DocumentPage.tsx`): edits the board's live document, so changes show for everyone on the board. The address includes the board id because a document is a card inside a board; no new Host endpoint was needed
+      - [x] Toolbar: link (web addresses only), "@ Mention" (inserts "@Name" for a project member; plain text, nobody is told), emoji buttons. Shown on documents only; the link button is on every rich-text box
+      - [x] Export one document: `GET /boards/:id/documents/:cardId/export?format=markdown|docx` (`boards/documents.ts`), read from the stored board; "Download Markdown", "Download Word" and "Open as a page" in the document dialog and on the page
+      - [ ] Not done: comments in the document and alignment (both need a TipTap package that is not installed; to ask first); a mention does not notify the person
+      - [x] Tests: `documentExport.test.ts` (4 server cases); `DocumentDialog.test.tsx` (4 web cases: @mention, emoji, link only for web addresses, downloads and page link); E2E `smoke25-document-page` (dialog → toolbar → own page → reload → downloads). Server 229, web 160, E2E 29/29 green
     - [ ] 2.4 Custom statuses: a colour per status, move tasks when deleting (migration numbers move on: `0020` is taken, so the colour migration is `0021`)
     - [ ] 2.5 Cover picture: crop position
     - [-] 2.6 Comment thread race: dropped (D2 accepted last-write-wins)

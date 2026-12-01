@@ -35,6 +35,7 @@ import type * as Y from 'yjs';
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { boardPng, type PictureTask } from '../../lib/boardPicture';
+import { useDocVersion } from '../../lib/boardSync';
 import { fetchFileBlob } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
@@ -79,17 +80,6 @@ const DUPLICATE_OFFSET = 24;
 
 /** Two presses on one card this close together count as a double-click. */
 const DOUBLE_CLICK_MS = 500;
-
-/** Changes whenever the live document changes, so the screen can read it again. */
-function useDocVersion(doc: Y.Doc): number {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const bump = () => setVersion((v) => v + 1);
-    doc.on('update', bump);
-    return () => void doc.off('update', bump);
-  }, [doc]);
-  return version;
-}
 
 function useElementSize(ref: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ width: 800, height: 600 });
@@ -860,6 +850,8 @@ export function BoardCanvas({
       {openedDocument?.kind === 'document' && (
         <DocumentDialog
           card={openedDocument}
+          boardId={boardId}
+          projectId={projectId}
           onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
           onClose={() => setOpenDocument(null)}
         />
