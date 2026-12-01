@@ -304,7 +304,7 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
     - [x] 1.1 Housekeeping: "Resume here" updated, document card marked committed, changelog rows for the table and comment cards — 2026-11-30
     - [x] 1.2 E2E for the double-click fix on notes, headings, colour, columns and tables (`smoke20-board-cards`) — 2026-11-30. Found while writing it: a second press opened the note editor, then the browser's focus change on the same press closed it at once, so the press now stops its default (`BoardCanvas.tsx`); the table's Escape blurred its wrapper instead of the focused cell (`CardBody.tsx`). E2E 24/24, checks green
     - [x] 1.3 Table card: browser check and E2E (`smoke21-table`) — 2026-11-30. Covers Tab between cells, add row and column, Escape saves, reload keeps the values, the 20-row and 10-column limits (the buttons stop at the limit with no message). No bug found, no code change. E2E 25/25, checks green
-    - [ ] 1.4 Comment mention edit: E2E (`smoke22-comments`)
+    - [x] 1.4 Comment mention edit: E2E (`smoke22-comments`) — 2026-11-30. Owner posts a reply, edits it to @-mention Lev; Lev's bell gets "mentioned you on a board" and opens the board with the edited reply. No bug found. Its freelancer uses its own email (`lev@free.test`): `oto@free.test` belongs to smoke7 and a clash broke it. E2E 26/26, checks green
     - [ ] 1.5 Colour card picker (native colour input beside the hex field)
     - [ ] 1.6 Server test: restore of a pre-incremental backup (full `files` copy)
     - [ ] 1.7 Record the accepted limits (table, comment and document: last write wins)
