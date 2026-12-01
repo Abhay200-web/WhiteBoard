@@ -1,6 +1,7 @@
 import {
   colourName,
   documentWordCount,
+  HEX_COLOUR,
   wordsLabel,
   type Card,
   type CardReply,
@@ -110,9 +111,8 @@ export function CardBody({
     case 'swatch':
       if (editing) {
         return (
-          <TextEditor
-            label="Colour code"
-            value={card.color}
+          <SwatchEditor
+            color={card.color}
             onCommit={(value) => {
               onText(value);
               onDoneEditing();
@@ -251,6 +251,43 @@ function TableEditor({
           Add column
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Edits a colour's hex code: typed, or picked with the native colour input. Both show the same
+ * value. Saves when focus leaves both, so opening the picker does not close the editor. A typed
+ * code that is not a hex colour is refused when it is saved (`editField` in `lib/cards.ts`).
+ */
+function SwatchEditor({ color, onCommit }: { color: string; onCommit: (value: string) => void }) {
+  const [draft, setDraft] = useState(color);
+  return (
+    <div
+      className="flex h-full w-full items-center gap-2 p-2"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        // The focused input is the target; the wrapper itself never has focus.
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
+      }}
+    >
+      <input
+        type="color"
+        aria-label="Pick colour"
+        value={HEX_COLOUR.test(draft) ? draft : color}
+        onChange={(e) => setDraft(e.target.value)}
+        className="h-9 w-10 shrink-0 cursor-pointer rounded border border-line bg-transparent"
+      />
+      <input
+        aria-label="Colour code"
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="w-full bg-transparent px-1 py-2 text-sm font-semibold outline-none"
+      />
     </div>
   );
 }
