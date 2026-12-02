@@ -25,6 +25,11 @@ export interface DesktopBridge {
    * The first pin is kept; a different certificate for the same address is refused.
    */
   pinHost(origin: string, fingerprint: string): Promise<void>;
+  /**
+   * Starts the installer of a new release, after checking its SHA-256 against `sha256`, then
+   * closes the app so the installer can replace it. Windows asks for administrator rights.
+   */
+  installUpdate(installer: ArrayBuffer, version: string, sha256: string): Promise<void>;
 }
 
 /** The desktop bridge, or `undefined` in a plain browser (dev, E2E). */

@@ -24,3 +24,4 @@ export * from './roles';
 export * from './savedFilters';
 export * from './search';
 export * from './tasks';
+export * from './update';

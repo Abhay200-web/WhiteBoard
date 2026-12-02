@@ -12,6 +12,7 @@ import { createCollab, type CollabOptions } from './realtime/collab';
 import { routeUpgrades } from './realtime/router';
 import { fileRoutes } from './routes/files';
 import { hostRoutes } from './routes/host';
+import { updateRoutes } from './routes/update';
 import { hostSettingsRoutes } from './routes/host-settings';
 import { inviteRoutes } from './routes/invites';
 import { memberRoutes } from './routes/members';
@@ -83,6 +84,7 @@ export function buildApp({
   });
   // `global: false`: only routes that set `config.rateLimit` are limited.
   app.register(rateLimit, { global: false });
+  app.register(updateRoutes, { db, dataDir });
   app.register(hostRoutes, {
     db,
     https: tls && httpsPort ? { port: httpsPort, fingerprint: fingerprintOf(tls.cert) } : null,

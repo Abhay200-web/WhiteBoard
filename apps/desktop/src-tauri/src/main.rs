@@ -9,6 +9,7 @@ mod pins;
 #[cfg(windows)]
 mod service;
 mod trust;
+mod updates;
 
 use std::fs;
 use std::path::PathBuf;
@@ -38,6 +39,10 @@ window.whiteboardDesktop = Object.freeze({
   notify: (title, body) => window.__TAURI__.core.invoke('show_notification', { title, body }),
   pinHost: (origin, fingerprint) =>
     window.__TAURI__.core.invoke('pin_host', { origin, fingerprint }),
+  installUpdate: (installer, version, sha256) =>
+    window.__TAURI__.core.invoke('install_update', installer, {
+      headers: { 'x-version': version, 'x-sha256': sha256 },
+    }),
 });
 "#;
 
@@ -125,6 +130,37 @@ async fn start_host(app: AppHandle) -> Result<String, String> {
             log.display()
         ))
     }
+}
+
+/// Starts the installer of a new release the Host published. The bytes are checked against the
+/// version and hash in the headers; then the app stops its own server and closes, so the installer
+/// can replace the program files. Windows asks for administrator rights.
+#[tauri::command]
+fn install_update(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_string()
+    };
+    let (version, sha256) = (header("x-version"), header("x-sha256"));
+    let tauri::ipc::InvokeBody::Raw(installer) = request.body() else {
+        return Err("The installer was not sent as raw bytes.".into());
+    };
+    updates::verify(&version, &sha256, installer)?;
+    let path = updates::installer_path(&version);
+    fs::write(&path, installer).map_err(|e| e.to_string())?;
+    app.state::<Arc<HostServer>>().stop();
+    std::process::Command::new("msiexec")
+        .arg("/i")
+        .arg(&path)
+        .arg("/qb")
+        .spawn()
+        .map_err(|e| format!("Could not start the installer: {e}"))?;
+    app.exit(0);
+    Ok(())
 }
 
 /// Pins the certificate of a Host this PC connects to (the web app calls this after it read the
@@ -261,6 +297,7 @@ fn main() {
             set_mode,
             start_host,
             pin_host,
+            install_update,
             discover_hosts,
             restore_backup,
             show_notification
