@@ -44,6 +44,8 @@ describe('setup wizard', () => {
           workspaceName: setupDone ? 'Studio' : null,
           serverVersion: '0.1.0',
           setupDone,
+          httpsPort: null,
+          certFingerprint: null,
         }),
       ),
       http.get('*/auth/me', () => HttpResponse.json(OWNER)),
@@ -132,7 +134,13 @@ describe('login', () => {
     let current: SessionUser = temp;
     server.use(
       http.get('*/host/info', () =>
-        HttpResponse.json({ workspaceName: 'Studio', serverVersion: '0.1.0', setupDone: true }),
+        HttpResponse.json({
+          workspaceName: 'Studio',
+          serverVersion: '0.1.0',
+          setupDone: true,
+          httpsPort: null,
+          certFingerprint: null,
+        }),
       ),
       http.get('*/auth/me', () => HttpResponse.json(current)),
       http.post('*/auth/sign-in', () => HttpResponse.json(authBody(temp))),

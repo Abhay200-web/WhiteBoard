@@ -72,8 +72,8 @@ describe('My tasks page', () => {
       // What the drawer loads for the task's project.
       http.get('*/projects/p1/statuses', () =>
         HttpResponse.json([
-          { id: 's-todo', name: 'To do', kind: 'todo', sortKey: 1000 },
-          { id: 's-doing', name: 'In progress', kind: 'doing', sortKey: 2000 },
+          { id: 's-todo', name: 'To do', kind: 'todo', sortKey: 1000, color: null },
+          { id: 's-doing', name: 'In progress', kind: 'doing', sortKey: 2000, color: null },
         ]),
       ),
       http.get('*/projects/p1/tasks', () => HttpResponse.json([overdue])),
@@ -88,6 +88,8 @@ describe('My tasks page', () => {
           budget: null,
           color: null,
           coverFileId: null,
+          coverX: 50,
+          coverY: 50,
           createdBy: 'u2',
           createdAt: 1,
           memberCount: 2,

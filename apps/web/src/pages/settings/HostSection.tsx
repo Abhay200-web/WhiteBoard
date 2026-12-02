@@ -12,6 +12,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 
 import { useAuth } from '../../auth/AuthProvider';
+import { UpdateCard } from './UpdateCard';
 import { FormError } from '../../components/AuthShell';
 import { api, ApiError } from '../../lib/api';
 import { desktopBridge, desktopErrorText, useDesktopMode } from '../../lib/desktop';
@@ -289,6 +290,7 @@ export function HostSection() {
       <BackupCard status={backups.data} />
       <StorageForm settings={settings.data} />
       <RestoreCard status={backups.data} />
+      <UpdateCard />
     </div>
   );
 }

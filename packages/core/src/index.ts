@@ -4,6 +4,9 @@ export const APP_NAME = 'Whiteboard';
 /** Port the Host server listens on (spec §5). */
 export const HOST_PORT = 47800;
 
+/** Port of the Host's encrypted (HTTPS) listener; plain HTTP stays on HOST_PORT for browsers. */
+export const HOST_HTTPS_PORT = 47443;
+
 export * from './auth';
 export * from './backups';
 export * from './boards';
@@ -20,4 +23,6 @@ export * from './report';
 export * from './roles';
 export * from './savedFilters';
 export * from './search';
+export * from './ics';
 export * from './tasks';
+export * from './update';

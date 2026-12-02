@@ -1,12 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { myTaskListSchema, type MyTask } from '@whiteboard/core';
-import { Card, Spinner } from '@whiteboard/ui';
+import { Button, Card, Spinner } from '@whiteboard/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthProvider';
 import { FormError } from '../../components/AuthShell';
-import { api } from '../../lib/api';
+import { api, downloadFile } from '../../lib/api';
 import { useStatuses, useTasks } from '../projects/tasks/queries';
 import { TaskDrawer } from '../projects/tasks/TaskDrawer';
 import { TaskMeta } from '../projects/tasks/TaskMeta';
@@ -95,15 +95,21 @@ export function TaskInbox({
   empty,
   grouped,
   reviewLinks = false,
+  calendarPath,
 }: {
   title: string;
   path: string;
   empty: string;
   grouped: boolean;
+  /** Shows a button that downloads these tasks as a calendar file (.ics). */
+  calendarPath?: string;
   /** Each row links to its review page (the review queue). */
   reviewLinks?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const download = useMutation({
+    mutationFn: () => downloadFile(calendarPath ?? ''),
+  });
   const tasks = useQuery({
     queryKey: ['me', path],
     queryFn: () => api(path, { schema: myTaskListSchema }),
@@ -114,9 +120,24 @@ export function TaskInbox({
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        {calendarPath && (
+          <Button variant="ghost" loading={download.isPending} onClick={() => download.mutate()}>
+            Calendar file
+          </Button>
+        )}
+      </div>
       {tasks.isPending && <Spinner />}
-      <FormError message={tasks.isError ? 'Could not load the tasks.' : null} />
+      <FormError
+        message={
+          tasks.isError
+            ? 'Could not load the tasks.'
+            : download.isError
+              ? 'Could not download the calendar file.'
+              : null
+        }
+      />
       {tasks.data?.length === 0 && <p className="text-sm text-muted">{empty}</p>}
       {sorted.length > 0 && !grouped && (
         <Card>

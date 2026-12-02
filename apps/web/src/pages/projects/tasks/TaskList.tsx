@@ -12,10 +12,11 @@ import { useSearchParams } from 'react-router';
 
 import { useAuth } from '../../../auth/AuthProvider';
 import { FormError } from '../../../components/AuthShell';
-import { api, errorText } from '../../../lib/api';
+import { api, downloadFile, errorText } from '../../../lib/api';
 import { AddTitleForm } from './AddTitleForm';
 import { applyTaskFilter } from './filters';
 import { tasksKey, useStatuses, useTasks, useUpdateTask } from './queries';
+import { StatusDot } from './StatusDot';
 import { TaskBoard } from './TaskBoard';
 import { TaskCalendar } from './TaskCalendar';
 import { TaskDrawer } from './TaskDrawer';
@@ -79,6 +80,9 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
   const statuses = useStatuses(project.id);
   const tasks = useTasks(project.id);
   const update = useUpdateTask(project.id);
+  const download = useMutation({
+    mutationFn: () => downloadFile(`/projects/${project.id}/tasks.ics`),
+  });
   const [view, setView] = useState<View>('list');
   const [sortBy, setSortBy] = useState<SortBy>('board');
   const [filter, setFilter] = useState<TaskFilter>({});
@@ -116,6 +120,9 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
               {VIEW_LABEL[v]}
             </Button>
           ))}
+          <Button variant="ghost" loading={download.isPending} onClick={() => download.mutate()}>
+            Calendar file
+          </Button>
         </div>
       </div>
       {canManage && <NewTask projectId={project.id} />}
@@ -164,7 +171,8 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
           if (column.length === 0) return null;
           return (
             <section key={status.id} aria-label={status.name} className="mt-4">
-              <h3 className="text-sm font-medium text-muted">
+              <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted">
+                <StatusDot color={status.color} />
                 {status.name} ({column.length})
               </h3>
               <ul className="divide-y divide-line">

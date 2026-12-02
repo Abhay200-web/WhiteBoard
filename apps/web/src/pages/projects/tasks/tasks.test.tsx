@@ -35,7 +35,8 @@ const STATUSES: TaskStatus[] = [
   ['approved', 'Approved'],
   ['done', 'Done'],
 ].map(
-  ([kind, name], i) => ({ id: `s-${kind}`, kind, name, sortKey: (i + 1) * 1000 }) as TaskStatus,
+  ([kind, name], i) =>
+    ({ id: `s-${kind}`, kind, name, sortKey: (i + 1) * 1000, color: null }) as TaskStatus,
 );
 
 const task = (over: Partial<Task> = {}): Task => ({
@@ -92,6 +93,8 @@ function mockProject(
         budget: null,
         color: null,
         coverFileId: null,
+        coverX: 50,
+        coverY: 50,
         createdBy: 'u2',
         createdAt: 1,
         memberCount: 2,

@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { AuthShell, FormError } from '../components/AuthShell';
 import { getHostUrl, setHostUrl, setToken } from '../lib/api';
 import { desktopBridge } from '../lib/desktop';
-import { discoverHosts, normalizeHostAddress, probeHost } from '../lib/hostAddress';
+import { discoverHosts, normalizeHostAddress, probeHost, secureAddress } from '../lib/hostAddress';
 
 /** Choose which Host this PC talks to: discovered on the LAN, or typed by hand. */
 export function ConnectPage() {
@@ -17,14 +17,15 @@ export function ConnectPage() {
 
   const connect = useMutation({
     mutationFn: async (url: string) => {
+      let info;
       try {
-        await probeHost(url);
+        info = await probeHost(url);
       } catch {
         throw new Error(
           `Could not find a Whiteboard Host at ${url}. Check the address and that the Host PC is on.`,
         );
       }
-      return url;
+      return secureAddress(url, info);
     },
     onSuccess: async (url) => {
       if (url !== getHostUrl()) setToken(null); // a session belongs to one Host

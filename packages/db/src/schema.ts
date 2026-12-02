@@ -156,6 +156,9 @@ export const projects = sqliteTable(
     color: text('color'),
     /** A picture shown on the project card and page; its project's members may read it. */
     coverFileId: text('cover_file_id').references(() => files.id),
+    /** Where the cover picture is centred, 0-100 per cent across and down (50 = middle). */
+    coverX: integer('cover_x').notNull().default(50),
+    coverY: integer('cover_y').notNull().default(50),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),
@@ -194,6 +197,8 @@ export const taskStatuses = sqliteTable(
     name: text('name').notNull(),
     kind: text('kind', { enum: TASK_STATUS_KINDS }).notNull(),
     sortKey: integer('sort_key').notNull(),
+    /** `#rrggbb`, or null for no colour. */
+    color: text('color'),
   },
   (t) => [index('task_statuses_project_idx').on(t.projectId)],
 );

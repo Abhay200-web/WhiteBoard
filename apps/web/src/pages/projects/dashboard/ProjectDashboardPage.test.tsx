@@ -29,6 +29,8 @@ const PROJECT = {
   budget: null,
   color: null,
   coverFileId: null,
+  coverX: 50,
+  coverY: 50,
   createdBy: 'u1',
   createdAt: 1,
   memberCount: 1,

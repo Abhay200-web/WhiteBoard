@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { HEX_COLOUR } from './colour';
 import {
   projectFileSchema,
   richTextSchema,
@@ -37,22 +38,34 @@ export const taskStatusSchema = z.object({
   name: z.string(),
   kind: z.enum(TASK_STATUS_KINDS),
   sortKey: z.number().int(),
+  color: z.string().regex(HEX_COLOUR).nullable(),
 });
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export const taskStatusListSchema = z.array(taskStatusSchema);
 
 /**
- * Managers shape a project's statuses: add, rename, reorder, delete. Each status keeps a kind,
- * which decides how it behaves (who may move tasks there, what review does), so a project
+ * Managers shape a project's statuses: add, rename, colour, reorder, delete. Each status keeps a
+ * kind, which decides how it behaves (who may move tasks there, what review does), so a project
  * always keeps at least one status of every kind.
  */
 const statusName = z.string().trim().min(1, 'Name is required').max(60);
+const statusColour = z.string().regex(HEX_COLOUR, 'Colour must be a hex code like #3366cc');
 export const createTaskStatusRequestSchema = z.object({
   name: statusName,
   kind: z.enum(TASK_STATUS_KINDS),
+  color: statusColour.nullable().optional(),
 });
 export type CreateTaskStatusRequest = z.infer<typeof createTaskStatusRequestSchema>;
-export const updateTaskStatusRequestSchema = z.object({ name: statusName });
+/** A colour of `null` clears it; leaving `color` out keeps the current one. */
+export const updateTaskStatusRequestSchema = z.object({
+  name: statusName,
+  color: statusColour.nullable().optional(),
+});
+/**
+ * Deleting a status with tasks in it needs `moveTo`: the status their tasks go to. It is a query
+ * parameter, because a DELETE has no body in the web client.
+ */
+export const deleteTaskStatusQuerySchema = z.object({ moveTo: z.string().min(1).optional() });
 /** Every status of the project, in the new order. */
 export const reorderTaskStatusesRequestSchema = z.object({
   ids: z.array(z.string().min(1)).min(1),

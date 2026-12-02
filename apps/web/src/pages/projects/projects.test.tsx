@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Person, ProjectDetail, SessionUser } from '@whiteboard/core';
 import { http, HttpResponse } from 'msw';
@@ -37,6 +37,8 @@ const summary = (over: Record<string, unknown> = {}) => ({
   budget: null,
   color: null,
   coverFileId: null,
+  coverX: 50,
+  coverY: 50,
   createdBy: 'u2',
   createdAt: 1,
   memberCount: 1,
@@ -493,6 +495,40 @@ describe('project covers', () => {
     await user.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/p1'));
     expect(created).toMatchObject({ name: 'Covered', coverFileId: 'cover', color: '#1f9fa6' });
+  });
+
+  it('centres the cover picture where the two sliders say, and sends that position', async () => {
+    mockHost({}, MEMBER);
+    let created: Record<string, unknown> | null = null;
+    server.use(
+      http.get('*/files/cover/thumbnail', () => new HttpResponse('x', { headers: IMAGE })),
+      http.post('*/files', () => HttpResponse.json(fileInfo('cover', true), { status: 201 })),
+      http.post('*/projects', async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(detail(), { status: 201 });
+      }),
+      http.get('*/projects/p1', () => HttpResponse.json(detail())),
+      http.get('*/projects/p1/files', () => HttpResponse.json([])),
+      http.get('*/people', () => HttpResponse.json([])),
+      http.get('*/projects', () => HttpResponse.json([])),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/projects/new', 'tok');
+
+    await user.type(await screen.findByLabelText('Project name'), 'Framed');
+    await user.upload(
+      screen.getByLabelText(/Choose a file/),
+      new File(['x'], 'cover.png', { type: 'image/png' }),
+    );
+    const preview = await screen.findByRole('img', { name: 'Cover picture' });
+    expect(preview).toHaveStyle({ objectPosition: '50% 50%' });
+    fireEvent.change(screen.getByLabelText('Cover position across'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Cover position down'), { target: { value: '80' } });
+    expect(preview).toHaveStyle({ objectPosition: '20% 80%' });
+
+    await user.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/p1'));
+    expect(created).toMatchObject({ coverFileId: 'cover', coverX: 20, coverY: 80 });
   });
 
   it('shows the cover on the project card', async () => {

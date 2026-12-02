@@ -48,7 +48,13 @@ describe('connect to a Host', () => {
     setHostUrl('http://old-host:47800');
     server.use(
       http.get('http://192.168.1.20:47800/host/info', () =>
-        HttpResponse.json({ workspaceName: 'Studio', serverVersion: '0.1.0', setupDone: true }),
+        HttpResponse.json({
+          workspaceName: 'Studio',
+          serverVersion: '0.1.0',
+          setupDone: true,
+          httpsPort: null,
+          certFingerprint: null,
+        }),
       ),
     );
     mockHost();

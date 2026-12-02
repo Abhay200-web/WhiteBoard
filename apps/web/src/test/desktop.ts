@@ -19,6 +19,8 @@ export function fakeDesktop(mode: DesktopMode | null, overrides: Partial<Desktop
     discoverHosts: vi.fn(async () => []),
     restoreBackup: vi.fn(async () => 'Restored'),
     notify: vi.fn(async () => {}),
+    pinHost: vi.fn(async () => {}),
+    installUpdate: vi.fn(async () => {}),
     ...overrides,
   };
   (window as unknown as { whiteboardDesktop?: DesktopBridge }).whiteboardDesktop = bridge;
