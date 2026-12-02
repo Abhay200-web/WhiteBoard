@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 /// The port the Host listens on (`HOST_PORT` in packages/core).
 pub const PORT: u16 = 47800;
+/// The encrypted listener, which the desktop apps pin (`HOST_HTTPS_PORT` in packages/core).
+pub const HTTPS_PORT: u16 = 47443;
 /// The log is moved to `server.log.1` when it grows past this.
 const LOG_LIMIT: u64 = 10 * 1024 * 1024;
 
@@ -180,6 +182,7 @@ fn spawn(paths: &Paths, log: &Path) -> std::io::Result<Child> {
         .current_dir(&paths.server_dir)
         .env("WB_DATA_DIR", &paths.data_dir)
         .env("WB_PORT", PORT.to_string())
+        .env("WB_HTTPS_PORT", HTTPS_PORT.to_string())
         .env_remove("NODE_OPTIONS")
         .stdin(Stdio::null())
         .stdout(out.try_clone()?)

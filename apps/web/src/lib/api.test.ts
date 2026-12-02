@@ -12,7 +12,13 @@ describe('api()', () => {
     server.use(
       http.get('*/host/info', ({ request }) => {
         auth = request.headers.get('authorization');
-        return HttpResponse.json({ workspaceName: null, serverVersion: '1', setupDone: false });
+        return HttpResponse.json({
+          workspaceName: null,
+          serverVersion: '1',
+          setupDone: false,
+          httpsPort: null,
+          certFingerprint: null,
+        });
       }),
     );
     const info = await api('/host/info', { schema: hostInfoSchema });

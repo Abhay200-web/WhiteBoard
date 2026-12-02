@@ -26,6 +26,7 @@ import { projectRoutes } from './routes/projects';
 import { setupRoutes, type RateLimitOptions } from './routes/setup';
 import { deliverableRoutes } from './routes/deliverables';
 import { pinRoutes } from './routes/pins';
+import { fingerprintOf } from './tls';
 import { statusRoutes } from './routes/statuses';
 import { taskRoutes } from './routes/tasks';
 
@@ -45,6 +46,8 @@ export interface AppOptions {
   collab?: CollabOptions;
   /** The Host certificate: serve HTTPS instead of plain HTTP (see tls.ts). */
   tls?: { cert: string; key: string };
+  /** The port the HTTPS listener is on (shown in `/host/info` so desktop apps can pin it). */
+  httpsPort?: number;
 }
 
 export function buildApp({
@@ -55,6 +58,7 @@ export function buildApp({
   hub = new EventHub(),
   collab: collabOptions,
   tls,
+  httpsPort,
 }: AppOptions): FastifyInstance {
   const app = Fastify({
     https: tls ?? null,
@@ -79,7 +83,10 @@ export function buildApp({
   });
   // `global: false`: only routes that set `config.rateLimit` are limited.
   app.register(rateLimit, { global: false });
-  app.register(hostRoutes, { db });
+  app.register(hostRoutes, {
+    db,
+    https: tls && httpsPort ? { port: httpsPort, fingerprint: fingerprintOf(tls.cert) } : null,
+  });
   app.register(setupRoutes, { db, rateLimit: authRateLimit });
   app.register(authRoutes, { db, rateLimit: authRateLimit });
   app.register(inviteRoutes, { db, rateLimit: authRateLimit });

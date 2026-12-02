@@ -38,30 +38,37 @@ describe('the Host certificate', () => {
     expect(first.key).toContain('PRIVATE KEY');
   });
 
-  it('pins the public key, so the fingerprint is the same as Node reads it', () => {
+  it('pins the whole certificate: its fingerprint is the SHA-256 of the DER bytes', () => {
     const { cert, fingerprint } = loadOrCreateHostCertificate(freshDir());
-    const spki = new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' });
-    expect(fingerprint).toBe(`sha256:${createHash('sha256').update(spki).digest('hex')}`);
+    const der = new X509Certificate(cert).raw;
+    expect(fingerprint).toBe(`sha256:${createHash('sha256').update(der).digest('hex')}`);
     expect(fingerprintOf(cert)).toBe(fingerprint);
   });
 
-  it('serves the API over HTTPS, and the certificate it shows is the pinned one', async () => {
+  it('serves the API over HTTPS with the pinned certificate, and reports the pin in /host/info', async () => {
     const pinned = loadOrCreateHostCertificate(freshDir());
-    host = createTestHost({ tls: { cert: pinned.cert, key: pinned.key } });
+    host = createTestHost({
+      tls: { cert: pinned.cert, key: pinned.key },
+      httpsPort: 47443,
+    });
     await host.app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = host.app.server.address() as AddressInfo;
 
-    const shownKey = await new Promise<Buffer>((resolve, reject) => {
+    const der = await new Promise<Buffer>((resolve, reject) => {
       https
         .get({ host: '127.0.0.1', port, path: '/host/info', rejectUnauthorized: false }, (res) => {
-          const der = (res.socket as TLSSocket).getPeerCertificate().raw;
+          const shown = (res.socket as TLSSocket).getPeerCertificate().raw;
           res.resume();
-          resolve(new X509Certificate(der).publicKey.export({ type: 'spki', format: 'der' }));
+          resolve(shown);
         })
         .on('error', reject);
     });
-    expect(`sha256:${createHash('sha256').update(shownKey).digest('hex')}`).toBe(
-      pinned.fingerprint,
-    );
+    expect(`sha256:${createHash('sha256').update(der).digest('hex')}`).toBe(pinned.fingerprint);
+
+    const info = await host.app.inject({ method: 'GET', url: '/host/info' });
+    expect(info.json()).toMatchObject({
+      httpsPort: 47443,
+      certFingerprint: pinned.fingerprint,
+    });
   });
 });

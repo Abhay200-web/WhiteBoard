@@ -45,6 +45,7 @@ const app = buildApp({
   hub,
   authRateLimit: { max: config.authRateMax, timeWindow: '1 minute' },
   tls,
+  httpsPort: config.httpsPort,
 });
 
 const plain = createServer();

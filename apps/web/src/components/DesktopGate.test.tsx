@@ -12,7 +12,13 @@ describe('desktop app first run', () => {
   it('sets this PC up as the Host, starts its server and opens workspace setup', async () => {
     server.use(
       http.get(`${LOCAL_HOST}/host/info`, () =>
-        HttpResponse.json({ workspaceName: null, serverVersion: '0.1.0', setupDone: false }),
+        HttpResponse.json({
+          workspaceName: null,
+          serverVersion: '0.1.0',
+          setupDone: false,
+          httpsPort: null,
+          certFingerprint: null,
+        }),
       ),
     );
     const bridge = fakeDesktop(null);
@@ -44,7 +50,13 @@ describe('desktop app first run', () => {
     let meCalls = 0;
     server.use(
       http.get(`${LOCAL_HOST}/host/info`, () =>
-        HttpResponse.json({ workspaceName: 'Studio', serverVersion: '0.1.0', setupDone: true }),
+        HttpResponse.json({
+          workspaceName: 'Studio',
+          serverVersion: '0.1.0',
+          setupDone: true,
+          httpsPort: null,
+          certFingerprint: null,
+        }),
       ),
       http.get(`${LOCAL_HOST}/notifications`, () => HttpResponse.json({ items: [], unread: 0 })),
       // The first check runs while the server is still starting.
@@ -80,7 +92,13 @@ describe('desktop app: finding the Host on the network', () => {
     const OFFICE = 'http://192.168.1.20:47800';
     server.use(
       http.get(`${OFFICE}/host/info`, () =>
-        HttpResponse.json({ workspaceName: 'Studio', serverVersion: '0.1.0', setupDone: true }),
+        HttpResponse.json({
+          workspaceName: 'Studio',
+          serverVersion: '0.1.0',
+          setupDone: true,
+          httpsPort: null,
+          certFingerprint: null,
+        }),
       ),
       http.get(`${OFFICE}/auth/me`, () =>
         HttpResponse.json({ error: 'unauthorized', message: 'Sign in required' }, { status: 401 }),

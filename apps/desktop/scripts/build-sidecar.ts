@@ -64,9 +64,11 @@ await build({
   target: `node${NODE_VERSION.split('.')[0]}`,
   format: 'esm',
   external: EXTERNAL,
-  // Bundled CommonJS dependencies call require(); ESM output has none unless we make one.
+  // Bundled CommonJS dependencies call require(); ESM output has none unless we make one. The
+  // import gets its own name: an ESM dependency (fflate) imports createRequire too, and two
+  // top-level declarations of one name stop the bundle from loading.
   banner: {
-    js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+    js: "import { createRequire as wbCreateRequire } from 'node:module'; const require = wbCreateRequire(import.meta.url);",
   },
   logLevel: 'warning',
 });

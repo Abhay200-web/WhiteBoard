@@ -5,6 +5,8 @@
 
 mod discovery;
 mod host;
+mod pins;
+mod trust;
 
 use std::fs;
 use std::path::PathBuf;
@@ -32,6 +34,8 @@ window.whiteboardDesktop = Object.freeze({
   restoreBackup: (backupDir, name) =>
     window.__TAURI__.core.invoke('restore_backup', { backupDir, name }),
   notify: (title, body) => window.__TAURI__.core.invoke('show_notification', { title, body }),
+  pinHost: (origin, fingerprint) =>
+    window.__TAURI__.core.invoke('pin_host', { origin, fingerprint }),
 });
 "#;
 
@@ -89,19 +93,43 @@ async fn start_host(app: AppHandle) -> Result<String, String> {
     }
     let paths = server_paths(&app)?;
     let log = paths.log_file();
+    let cert_file = paths.data_dir.join("tls").join("host-cert.pem");
     app.state::<Arc<HostServer>>().start(paths);
     let ready =
         tauri::async_runtime::spawn_blocking(|| host::wait_until_ready(Duration::from_secs(120)))
             .await
             .map_err(|e| e.to_string())?;
     if ready {
-        Ok(format!("http://127.0.0.1:{}", host::PORT))
+        // This PC's own Host made the certificate, so its pin follows the file it wrote.
+        let origin = format!("https://127.0.0.1:{}", host::HTTPS_PORT);
+        let pem = fs::read_to_string(&cert_file).map_err(|e| e.to_string())?;
+        let fingerprint = pins::fingerprint_of_pem(&pem)?;
+        app.state::<Arc<pins::Store>>()
+            .pin_own(&origin, &fingerprint)?;
+        Ok(origin)
     } else {
         Err(format!(
             "The Host server did not start. Details: {}",
             log.display()
         ))
     }
+}
+
+/// Pins the certificate of a Host this PC connects to (the web app calls this after it read the
+/// fingerprint from `/host/info`). The first pin is kept; a different certificate is refused.
+#[tauri::command]
+fn pin_host(
+    store: tauri::State<'_, Arc<pins::Store>>,
+    origin: String,
+    fingerprint: String,
+) -> Result<(), String> {
+    if pins::origin_of(&origin).as_deref() != Some(origin.as_str()) {
+        return Err("The Host address must start with https://".into());
+    }
+    if !pins::is_fingerprint(&fingerprint) {
+        return Err("The Host's certificate fingerprint is not valid.".into());
+    }
+    store.pin(&origin, &fingerprint)
 }
 
 /// Host mode only: stops the server, restores backup `name` from `backup_dir` (the current data is
@@ -198,19 +226,25 @@ fn main() {
             get_mode,
             set_mode,
             start_host,
+            pin_host,
             discover_hosts,
             restore_backup,
             show_notification
         ])
         .setup(|app| {
             let started_minimized = std::env::args().any(|arg| arg == MINIMIZED_ARG);
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let pins = Arc::new(pins::Store::open(
+                app.path().app_config_dir()?.join("pins.json"),
+            ));
+            app.manage(Arc::clone(&pins));
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Whiteboard")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(900.0, 600.0)
                 .visible(!started_minimized)
                 .initialization_script(BRIDGE)
                 .build()?;
+            trust::install(&window, pins)?;
 
             let open = MenuItem::with_id(app, "open", "Open Whiteboard", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Whiteboard", true, None::<&str>)?;

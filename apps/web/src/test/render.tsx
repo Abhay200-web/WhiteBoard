@@ -25,6 +25,8 @@ export function mockHost(info: Partial<HostInfo> = {}, user: SessionUser | null 
         workspaceName: 'Studio',
         serverVersion: '0.1.0',
         setupDone: true,
+        httpsPort: null,
+        certFingerprint: null,
         ...info,
       }),
     ),

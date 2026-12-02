@@ -20,6 +20,11 @@ export interface DesktopBridge {
   restoreBackup(backupDir: string, name: string): Promise<string>;
   /** Shows a Windows notification (it stays in the Action Center). */
   notify(title: string, body: string): Promise<void>;
+  /**
+   * Pins the certificate of an encrypted Host (`https://host:port`, fingerprint `sha256:<hex>`).
+   * The first pin is kept; a different certificate for the same address is refused.
+   */
+  pinHost(origin: string, fingerprint: string): Promise<void>;
 }
 
 /** The desktop bridge, or `undefined` in a plain browser (dev, E2E). */

@@ -4646,14 +4646,18 @@ dependencies = [
 name = "whiteboard-desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "mdns-sd",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
+ "webview2-com",
  "win32job",
+ "windows",
 ]
 
 [[package]]

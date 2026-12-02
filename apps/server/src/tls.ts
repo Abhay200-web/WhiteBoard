@@ -1,6 +1,6 @@
 // The Host's own certificate (spec §12): made once on first run, kept in the data folder, and
 // pinned by the desktop apps through its public-key fingerprint. Browsers see it as untrusted.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -11,18 +11,15 @@ export interface HostCertificate {
   cert: string;
   /** PEM private key. */
   key: string;
-  /** `sha256:<hex>` of the public key, the value the desktop apps pin. */
+  /** `sha256:<hex>` of the DER certificate, the value the desktop apps pin. */
   fingerprint: string;
 }
 
 /**
- * The fingerprint of a certificate's public key, not of the whole certificate, so a renewed
- * certificate with the same key still matches what the clients pinned.
+ * SHA-256 of the whole certificate (DER). Desktop apps compare this with the value they pinned.
  */
 export function fingerprintOf(certPem: string): string {
-  const cert = forge.pki.certificateFromPem(certPem);
-  const spki = forge.asn1.toDer(forge.pki.publicKeyToAsn1(cert.publicKey)).getBytes();
-  return `sha256:${createHash('sha256').update(Buffer.from(spki, 'binary')).digest('hex')}`;
+  return `sha256:${createHash('sha256').update(new X509Certificate(certPem).raw).digest('hex')}`;
 }
 
 /** A new self-signed certificate for the Host, valid for twenty years. */
