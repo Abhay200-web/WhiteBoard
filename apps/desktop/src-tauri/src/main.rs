@@ -6,6 +6,8 @@
 mod discovery;
 mod host;
 mod pins;
+#[cfg(windows)]
+mod service;
 mod trust;
 
 use std::fs;
@@ -91,10 +93,20 @@ async fn start_host(app: AppHandle) -> Result<String, String> {
     if read_mode(&app).as_deref() != Some("host") {
         return Err("This PC is not set up as the Host.".into());
     }
-    let paths = server_paths(&app)?;
-    let log = paths.log_file();
-    let cert_file = paths.data_dir.join("tls").join("host-cert.pem");
-    app.state::<Arc<HostServer>>().start(paths);
+    let server = Arc::clone(app.state::<Arc<HostServer>>().inner());
+    // The Windows service may already run the Host (it keeps its data in ProgramData); then this
+    // app does not start a second server, and reads the certificate from the service's folder.
+    let served_by_service = !server.is_running() && host::is_answering();
+    let data_dir = if served_by_service {
+        service::data_dir()
+    } else {
+        let paths = server_paths(&app)?;
+        let data_dir = paths.data_dir.clone();
+        server.start(paths);
+        data_dir
+    };
+    let log = data_dir.join("logs").join("server.log");
+    let cert_file = data_dir.join("tls").join("host-cert.pem");
     let ready =
         tauri::async_runtime::spawn_blocking(|| host::wait_until_ready(Duration::from_secs(120)))
             .await
@@ -146,9 +158,14 @@ async fn restore_backup(
     if name.is_empty() || name.contains(['/', '\\']) || name.contains("..") {
         return Err(format!("Not a backup name: {name}"));
     }
+    let server = Arc::clone(app.state::<Arc<HostServer>>().inner());
+    if !server.is_running() && host::is_answering() {
+        return Err(
+            "The Host runs as a Windows service. Stop the service before restoring.".into(),
+        );
+    }
     let paths = server_paths(&app)?;
     let backup = PathBuf::from(backup_dir).join(name);
-    let server = Arc::clone(app.state::<Arc<HostServer>>().inner());
     tauri::async_runtime::spawn_blocking(move || {
         server.stop();
         let result = host::run_restore(&paths, &backup);
@@ -190,7 +207,7 @@ fn show_main(app: &AppHandle) {
 /// Puts this app in a Windows job that ends its child processes when the app ends, even after a
 /// crash, so the Host server never outlives it (it would keep the port and the database open).
 #[cfg(windows)]
-fn end_children_with_app() -> Option<win32job::Job> {
+pub(crate) fn end_children_with_app() -> Option<win32job::Job> {
     let job = win32job::Job::create().ok()?;
     let mut info = job.query_extended_limit_info().ok()?;
     info.limit_kill_on_job_close();
@@ -200,6 +217,23 @@ fn end_children_with_app() -> Option<win32job::Job> {
 }
 
 fn main() {
+    #[cfg(windows)]
+    {
+        // Started by the Service Control Manager, or from a console for testing: no window.
+        let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|arg| arg == "--service") {
+            if let Err(err) = service::run() {
+                eprintln!("the service could not run: {err}");
+            }
+            return;
+        }
+        if args.iter().any(|arg| arg == "--service-console") {
+            if let Err(err) = service::run_console() {
+                eprintln!("{err}");
+            }
+            return;
+        }
+    }
     #[cfg(windows)]
     let _job = end_children_with_app();
 

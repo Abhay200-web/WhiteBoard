@@ -26,6 +26,7 @@ base64 = "0.23"
 [target.'cfg(windows)'.dependencies]
 win32job = "2"
 webview2-com = "0.39"
+windows-service = "0.8"
 windows = "0.62"
 
 [profile.release]

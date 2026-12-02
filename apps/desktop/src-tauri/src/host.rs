@@ -59,6 +59,11 @@ impl HostServer {
         thread::spawn(move || server.supervise(paths, generation));
     }
 
+    /// Whether this app started a server that is still supposed to run.
+    pub fn is_running(&self) -> bool {
+        self.state.lock().unwrap().running
+    }
+
     /// Stops the server and waits until it has exited, so the database is closed.
     pub fn stop(&self) {
         let mut state = self.state.lock().unwrap();
@@ -195,6 +200,12 @@ fn note(log: &Path, message: &str) {
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
         let _ = writeln!(file, "[desktop] {message}");
     }
+}
+
+/// Whether something already answers on the Host port, for example the Windows service.
+pub fn is_answering() -> bool {
+    let address = SocketAddr::from(([127, 0, 0, 1], PORT));
+    TcpStream::connect_timeout(&address, Duration::from_millis(500)).is_ok()
 }
 
 /// Waits until the server accepts connections (it listens only after its migrations ran).
