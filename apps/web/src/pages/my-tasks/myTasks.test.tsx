@@ -88,6 +88,8 @@ describe('My tasks page', () => {
           budget: null,
           color: null,
           coverFileId: null,
+          coverX: 50,
+          coverY: 50,
           createdBy: 'u2',
           createdAt: 1,
           memberCount: 2,

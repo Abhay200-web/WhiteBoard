@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { fileLinkSchema } from '@whiteboard/core';
 import { Button, Spinner } from '@whiteboard/ui';
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 
 import { api, ApiError, getHostUrl } from '../lib/api';
 import { fetchFileBlob } from '../lib/files';
@@ -147,10 +147,12 @@ export function FileThumbnail({
   fileId,
   name,
   className = 'size-16 rounded object-cover',
+  style,
 }: {
   fileId: string;
   name: string;
   className?: string;
+  style?: CSSProperties;
 }) {
   const thumb = useQuery({
     queryKey: ['file-thumbnail', fileId],
@@ -159,5 +161,5 @@ export function FileThumbnail({
     gcTime: 60_000,
   });
   const url = useObjectUrl(thumb.data);
-  return url ? <img src={url} alt={name} className={className} /> : null;
+  return url ? <img src={url} alt={name} className={className} style={style} /> : null;
 }
