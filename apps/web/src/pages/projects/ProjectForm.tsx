@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { FormError } from '../../components/AuthShell';
 import { FileThumbnail } from '../../components/FilePreview';
 import { uploadFile } from '../../lib/files';
+import { coverPosition } from './ProjectCover';
 import { endOfDay, startOfDay, toDateInput } from './format';
 
 // Shared by the create page and the edit dialog, so both send the same fields the same way.
@@ -55,6 +56,7 @@ const COVER_TYPES = 'image/png,image/jpeg,image/gif,image/webp,image/avif';
  */
 export function ProjectLookFields({ project }: { project?: ProjectDetail }) {
   const [cover, setCover] = useState(project?.coverFileId ?? null);
+  const [position, setPosition] = useState({ x: project?.coverX ?? 50, y: project?.coverY ?? 50 });
   const [problem, setProblem] = useState<string | null>(null);
   const colors =
     project?.color && !PROJECT_COLORS.some((c) => c.value === project.color)
@@ -66,16 +68,54 @@ export function ProjectLookFields({ project }: { project?: ProjectDetail }) {
       <div>
         <h2 className="mb-1.5 text-sm font-medium">Cover picture</h2>
         <input type="hidden" name="coverFileId" value={cover ?? ''} />
+        <input type="hidden" name="coverX" value={position.x} />
+        <input type="hidden" name="coverY" value={position.y} />
         {cover && (
           <div className="mb-3 flex items-end gap-3">
             <FileThumbnail
               fileId={cover}
               name="Cover picture"
               className="h-24 w-40 rounded-md object-cover"
+              style={coverPosition(position)}
             />
-            <Button type="button" variant="ghost" onClick={() => setCover(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setCover(null);
+                setPosition({ x: 50, y: 50 });
+              }}
+            >
               Remove cover
             </Button>
+          </div>
+        )}
+        {cover && (
+          <div className="mb-3 grid gap-2 text-sm">
+            <label className="flex items-center gap-3">
+              <span className="w-28 text-muted">Across</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                aria-label="Cover position across"
+                value={position.x}
+                onChange={(e) => setPosition({ ...position, x: Number(e.target.value) })}
+                className="flex-1"
+              />
+            </label>
+            <label className="flex items-center gap-3">
+              <span className="w-28 text-muted">Down</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                aria-label="Cover position down"
+                value={position.y}
+                onChange={(e) => setPosition({ ...position, y: Number(e.target.value) })}
+                className="flex-1"
+              />
+            </label>
           </div>
         )}
         <FileUploader
@@ -175,5 +215,7 @@ export function readProjectForm(
     budget: budget ? Number(budget) : null,
     color: text('color') || null,
     coverFileId: text('coverFileId') || null,
+    coverX: Number(text('coverX') || 50),
+    coverY: Number(text('coverY') || 50),
   });
 }

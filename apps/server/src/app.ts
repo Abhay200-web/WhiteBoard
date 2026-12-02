@@ -12,6 +12,7 @@ import { createCollab, type CollabOptions } from './realtime/collab';
 import { routeUpgrades } from './realtime/router';
 import { fileRoutes } from './routes/files';
 import { hostRoutes } from './routes/host';
+import { updateRoutes } from './routes/update';
 import { hostSettingsRoutes } from './routes/host-settings';
 import { inviteRoutes } from './routes/invites';
 import { memberRoutes } from './routes/members';
@@ -26,6 +27,7 @@ import { projectRoutes } from './routes/projects';
 import { setupRoutes, type RateLimitOptions } from './routes/setup';
 import { deliverableRoutes } from './routes/deliverables';
 import { pinRoutes } from './routes/pins';
+import { fingerprintOf } from './tls';
 import { statusRoutes } from './routes/statuses';
 import { taskRoutes } from './routes/tasks';
 
@@ -43,6 +45,10 @@ export interface AppOptions {
   hub?: EventHub;
   /** Live board editing settings (tests shorten the storing delay). */
   collab?: CollabOptions;
+  /** The Host certificate: serve HTTPS instead of plain HTTP (see tls.ts). */
+  tls?: { cert: string; key: string };
+  /** The port the HTTPS listener is on (shown in `/host/info` so desktop apps can pin it). */
+  httpsPort?: number;
 }
 
 export function buildApp({
@@ -52,8 +58,11 @@ export function buildApp({
   authRateLimit = { max: 10, timeWindow: '1 minute' },
   hub = new EventHub(),
   collab: collabOptions,
+  tls,
+  httpsPort,
 }: AppOptions): FastifyInstance {
   const app = Fastify({
+    https: tls ?? null,
     logger: logger && {
       serializers: {
         // File links carry their signature in the URL (routes/files.ts); keep it out of the log.
@@ -75,7 +84,11 @@ export function buildApp({
   });
   // `global: false`: only routes that set `config.rateLimit` are limited.
   app.register(rateLimit, { global: false });
-  app.register(hostRoutes, { db });
+  app.register(updateRoutes, { db, dataDir });
+  app.register(hostRoutes, {
+    db,
+    https: tls && httpsPort ? { port: httpsPort, fingerprint: fingerprintOf(tls.cert) } : null,
+  });
   app.register(setupRoutes, { db, rateLimit: authRateLimit });
   app.register(authRoutes, { db, rateLimit: authRateLimit });
   app.register(inviteRoutes, { db, rateLimit: authRateLimit });

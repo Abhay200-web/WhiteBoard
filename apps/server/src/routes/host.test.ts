@@ -37,6 +37,8 @@ describe('GET /host/info', () => {
       workspaceName: null,
       serverVersion: SERVER_VERSION,
       setupDone: false,
+      httpsPort: null,
+      certFingerprint: null,
     });
   });
 

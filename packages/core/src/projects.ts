@@ -57,6 +57,9 @@ export const projectMemberSchema = z.object({
 });
 export type ProjectMember = z.infer<typeof projectMemberSchema>;
 
+/** Where a cover picture is centred: per cent across or down. */
+const coverPercent = z.number().int().min(0).max(100);
+
 export const projectSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -67,6 +70,8 @@ export const projectSchema = z.object({
   budget: z.number().int().nullable(),
   color: z.string().nullable(),
   coverFileId: z.string().nullable(),
+  coverX: coverPercent,
+  coverY: coverPercent,
   createdBy: z.string(),
   createdAt: z.number().int(),
   memberCount: z.number().int(),
@@ -94,6 +99,8 @@ const projectFields = {
   budget: z.number().int().nonnegative().nullable(),
   color: z.string().regex(COLOR, 'Use a colour like #3366cc').nullable(),
   coverFileId: z.string().min(1).nullable(),
+  coverX: coverPercent,
+  coverY: coverPercent,
 };
 
 export const createProjectRequestSchema = z
@@ -107,6 +114,8 @@ export const createProjectRequestSchema = z
     budget: projectFields.budget.optional(),
     color: projectFields.color.optional(),
     coverFileId: projectFields.coverFileId.optional(),
+    coverX: projectFields.coverX.optional(),
+    coverY: projectFields.coverY.optional(),
     /** The template the main board starts with; left out for a blank board. */
     templateId: z.string().min(1).max(100).optional(),
   })
@@ -127,6 +136,8 @@ export const updateProjectRequestSchema = z
     budget: projectFields.budget,
     color: projectFields.color,
     coverFileId: projectFields.coverFileId,
+    coverX: projectFields.coverX,
+    coverY: projectFields.coverY,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');

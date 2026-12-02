@@ -1,7 +1,13 @@
 import type { Project } from '@whiteboard/core';
+import type { CSSProperties } from 'react';
 
 import { FileThumbnail, useFileLink } from '../../components/FilePreview';
 import { getHostUrl } from '../../lib/api';
+
+/** The point a cover picture is centred on (`object-position`), from its saved position. */
+export function coverPosition({ x, y }: { x: number; y: number }): CSSProperties {
+  return { objectPosition: `${x}% ${y}%` };
+}
 
 /**
  * Top of a project card (a `Card` with `p-4 overflow-hidden`): the cover's thumbnail, edge to
@@ -14,6 +20,7 @@ export function CardCover({ project }: { project: Project }) {
         fileId={project.coverFileId}
         name={`${project.name} cover`}
         className="-mx-4 -mt-4 mb-3 h-28 w-[calc(100%+2rem)] max-w-none object-cover"
+        style={coverPosition({ x: project.coverX, y: project.coverY })}
       />
     );
   }
@@ -30,6 +37,7 @@ export function PageCover({ project }: { project: Project }) {
         src={`${getHostUrl()}${link.data.url}`}
         alt={`${project.name} cover`}
         className="mb-4 h-44 w-full rounded-lg object-cover"
+        style={coverPosition({ x: project.coverX, y: project.coverY })}
       />
     ) : null;
   }

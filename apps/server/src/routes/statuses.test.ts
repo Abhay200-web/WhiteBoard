@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bearer, createTestHost, seedUser, setupOwner, type TestHost } from '../test-helpers';
 
 type Person = Awaited<ReturnType<typeof seedUser>>;
-type Status = { id: string; name: string; kind: string; sortKey: number };
+type Status = { id: string; name: string; kind: string; sortKey: number; color: string | null };
 
 let host: TestHost;
 let manager: Person;
@@ -99,6 +99,84 @@ describe('custom task statuses', () => {
     const empty = await call('DELETE', `${statusesUrl()}/${todo.id}`, manager.token);
     expect(empty.statusCode).toBe(200);
     expect((empty.json() as Status[]).some((s) => s.id === todo.id)).toBe(false);
+  });
+
+  it('sets, changes and clears a colour, and refuses a value that is not a hex colour', async () => {
+    const added = await call('POST', statusesUrl(), manager.token, {
+      name: 'Client review',
+      kind: 'doing',
+      color: '#3366cc',
+    });
+    expect(added.statusCode).toBe(201);
+    const status = (added.json() as Status[]).at(-1)!;
+    expect(status.color).toBe('#3366cc');
+
+    const bad = await call('PATCH', `${statusesUrl()}/${status.id}`, manager.token, {
+      name: 'Client review',
+      color: 'blue',
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const cleared = await call('PATCH', `${statusesUrl()}/${status.id}`, manager.token, {
+      name: 'Client review',
+      color: null,
+    });
+    expect((cleared.json() as Status[]).at(-1)!.color).toBeNull();
+    expect((await statuses()).find((s) => s.id === status.id)!.color).toBeNull();
+  });
+
+  it('moves the tasks of a deleted status to the chosen status, in their order', async () => {
+    const todo = await byKind('todo');
+    const extra = (
+      (
+        await call('POST', statusesUrl(), manager.token, { name: 'Backlog', kind: 'todo' })
+      ).json() as Status[]
+    ).at(-1)!;
+    for (const title of ['First', 'Second']) {
+      await call('POST', `/projects/${projectId}/tasks`, manager.token, {
+        title,
+        statusId: extra.id,
+      });
+    }
+
+    const unknown = await call('DELETE', `${statusesUrl()}/${extra.id}?moveTo=nope`, manager.token);
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json().message).toBe('Unknown status');
+
+    const moved = await call(
+      'DELETE',
+      `${statusesUrl()}/${extra.id}?moveTo=${todo.id}`,
+      manager.token,
+    );
+    expect(moved.statusCode).toBe(200);
+    expect((moved.json() as Status[]).some((s) => s.id === extra.id)).toBe(false);
+
+    const tasks = (await call('GET', `/projects/${projectId}/tasks`, manager.token)).json() as {
+      title: string;
+      statusId: string;
+    }[];
+    const inTodo = tasks.filter((t) => t.statusId === todo.id).map((t) => t.title);
+    expect(inTodo).toEqual(['First', 'Second']);
+  });
+
+  it('refuses to move the tasks of a deleted status into review by hand', async () => {
+    const review = await byKind('review');
+    const extra = (
+      (
+        await call('POST', statusesUrl(), manager.token, { name: 'Waiting', kind: 'doing' })
+      ).json() as Status[]
+    ).at(-1)!;
+    await call('POST', `/projects/${projectId}/tasks`, manager.token, {
+      title: 'Logo',
+      statusId: extra.id,
+    });
+    const res = await call(
+      'DELETE',
+      `${statusesUrl()}/${extra.id}?moveTo=${review.id}`,
+      manager.token,
+    );
+    expect(res.statusCode).toBe(403);
+    expect(res.json().message).toBe(`You cannot move this task to ${review.name}`);
   });
 
   it('puts new tasks in the first To do status, in the order managers set', async () => {

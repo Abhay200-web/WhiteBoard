@@ -70,6 +70,8 @@ export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = asyn
       budget: row.budget,
       color: row.color,
       coverFileId: row.coverFileId,
+      coverX: row.coverX,
+      coverY: row.coverY,
       createdBy: row.createdBy,
       createdAt: row.createdAt.getTime(),
       memberCount: count,
@@ -162,6 +164,8 @@ export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = asyn
             budget: body.budget ?? null,
             color: body.color ?? null,
             coverFileId: body.coverFileId ?? null,
+            coverX: body.coverX ?? 50,
+            coverY: body.coverY ?? 50,
             createdBy: auth.user.id,
             createdAt: new Date(),
           })
@@ -248,6 +252,10 @@ export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = asyn
         ...(b.budget !== undefined && { budget: b.budget }),
         ...(b.color !== undefined && { color: b.color }),
         ...(b.coverFileId !== undefined && { coverFileId: b.coverFileId }),
+        // A cleared cover goes back to the middle.
+        ...(b.coverFileId === null && { coverX: 50, coverY: 50 }),
+        ...(b.coverX !== undefined && { coverX: b.coverX }),
+        ...(b.coverY !== undefined && { coverY: b.coverY }),
       })
       .where(eq(projects.id, row.id))
       .run();

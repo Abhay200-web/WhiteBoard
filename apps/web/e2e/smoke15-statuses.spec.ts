@@ -37,10 +37,12 @@ test('a manager adds, moves, renames and deletes a task status', async ({ page }
   await expect(page.getByRole('region', { name: 'With client' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Delete With client' }).click();
+  await page.getByRole('button', { name: 'Confirm delete With client' }).click();
   await expect(statuses.getByRole('listitem')).toHaveCount(6);
   await expect(page.getByRole('region', { name: 'With client' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Delete To do' }).click();
+  await page.getByRole('button', { name: 'Confirm delete To do' }).click();
   await expect(
     page.getByText('The project needs at least one status that behaves like To do'),
   ).toBeVisible();

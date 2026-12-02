@@ -391,6 +391,30 @@ describe('project covers', () => {
     expect(cleared.json()).toMatchObject({ coverFileId: null });
   });
 
+  it('keeps the cover position within 0-100, and centres it again when the cover is cleared', async () => {
+    const manager = await staff();
+    const cover = await uploadTestFile(host, manager.token, 'cover.png', await png());
+    const project = await createProject(manager, {
+      name: 'Framed',
+      coverFileId: cover,
+      coverX: 20,
+      coverY: 80,
+    });
+    expect(project).toMatchObject({ coverX: 20, coverY: 80 });
+
+    const moved = await call('PATCH', `/projects/${project.id}`, manager.token, { coverY: 100 });
+    expect(moved.json()).toMatchObject({ coverX: 20, coverY: 100 });
+    const outside = await call('PATCH', `/projects/${project.id}`, manager.token, { coverX: 101 });
+    expect(outside.statusCode).toBe(400);
+    const negative = await call('POST', '/projects', manager.token, { name: 'Off', coverY: -1 });
+    expect(negative.statusCode).toBe(400);
+
+    const cleared = await call('PATCH', `/projects/${project.id}`, manager.token, {
+      coverFileId: null,
+    });
+    expect(cleared.json()).toMatchObject({ coverFileId: null, coverX: 50, coverY: 50 });
+  });
+
   it('takes only pictures the manager can read', async () => {
     const manager = await staff();
     const stranger = await staff();

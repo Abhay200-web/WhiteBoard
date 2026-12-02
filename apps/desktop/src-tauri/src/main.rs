@@ -5,6 +5,11 @@
 
 mod discovery;
 mod host;
+mod pins;
+#[cfg(windows)]
+mod service;
+mod trust;
+mod updates;
 
 use std::fs;
 use std::path::PathBuf;
@@ -32,6 +37,12 @@ window.whiteboardDesktop = Object.freeze({
   restoreBackup: (backupDir, name) =>
     window.__TAURI__.core.invoke('restore_backup', { backupDir, name }),
   notify: (title, body) => window.__TAURI__.core.invoke('show_notification', { title, body }),
+  pinHost: (origin, fingerprint) =>
+    window.__TAURI__.core.invoke('pin_host', { origin, fingerprint }),
+  installUpdate: (installer, version, sha256) =>
+    window.__TAURI__.core.invoke('install_update', installer, {
+      headers: { 'x-version': version, 'x-sha256': sha256 },
+    }),
 });
 "#;
 
@@ -87,21 +98,86 @@ async fn start_host(app: AppHandle) -> Result<String, String> {
     if read_mode(&app).as_deref() != Some("host") {
         return Err("This PC is not set up as the Host.".into());
     }
-    let paths = server_paths(&app)?;
-    let log = paths.log_file();
-    app.state::<Arc<HostServer>>().start(paths);
+    let server = Arc::clone(app.state::<Arc<HostServer>>().inner());
+    // The Windows service may already run the Host (it keeps its data in ProgramData); then this
+    // app does not start a second server, and reads the certificate from the service's folder.
+    let served_by_service = !server.is_running() && host::is_answering();
+    let data_dir = if served_by_service {
+        service::data_dir()
+    } else {
+        let paths = server_paths(&app)?;
+        let data_dir = paths.data_dir.clone();
+        server.start(paths);
+        data_dir
+    };
+    let log = data_dir.join("logs").join("server.log");
+    let cert_file = data_dir.join("tls").join("host-cert.pem");
     let ready =
         tauri::async_runtime::spawn_blocking(|| host::wait_until_ready(Duration::from_secs(120)))
             .await
             .map_err(|e| e.to_string())?;
     if ready {
-        Ok(format!("http://127.0.0.1:{}", host::PORT))
+        // This PC's own Host made the certificate, so its pin follows the file it wrote.
+        let origin = format!("https://127.0.0.1:{}", host::HTTPS_PORT);
+        let pem = fs::read_to_string(&cert_file).map_err(|e| e.to_string())?;
+        let fingerprint = pins::fingerprint_of_pem(&pem)?;
+        app.state::<Arc<pins::Store>>()
+            .pin_own(&origin, &fingerprint)?;
+        Ok(origin)
     } else {
         Err(format!(
             "The Host server did not start. Details: {}",
             log.display()
         ))
     }
+}
+
+/// Starts the installer of a new release the Host published. The bytes are checked against the
+/// version and hash in the headers; then the app stops its own server and closes, so the installer
+/// can replace the program files. Windows asks for administrator rights.
+#[tauri::command]
+fn install_update(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_string()
+    };
+    let (version, sha256) = (header("x-version"), header("x-sha256"));
+    let tauri::ipc::InvokeBody::Raw(installer) = request.body() else {
+        return Err("The installer was not sent as raw bytes.".into());
+    };
+    updates::verify(&version, &sha256, installer)?;
+    let path = updates::installer_path(&version);
+    fs::write(&path, installer).map_err(|e| e.to_string())?;
+    app.state::<Arc<HostServer>>().stop();
+    std::process::Command::new("msiexec")
+        .arg("/i")
+        .arg(&path)
+        .arg("/qb")
+        .spawn()
+        .map_err(|e| format!("Could not start the installer: {e}"))?;
+    app.exit(0);
+    Ok(())
+}
+
+/// Pins the certificate of a Host this PC connects to (the web app calls this after it read the
+/// fingerprint from `/host/info`). The first pin is kept; a different certificate is refused.
+#[tauri::command]
+fn pin_host(
+    store: tauri::State<'_, Arc<pins::Store>>,
+    origin: String,
+    fingerprint: String,
+) -> Result<(), String> {
+    if pins::origin_of(&origin).as_deref() != Some(origin.as_str()) {
+        return Err("The Host address must start with https://".into());
+    }
+    if !pins::is_fingerprint(&fingerprint) {
+        return Err("The Host's certificate fingerprint is not valid.".into());
+    }
+    store.pin(&origin, &fingerprint)
 }
 
 /// Host mode only: stops the server, restores backup `name` from `backup_dir` (the current data is
@@ -118,9 +194,14 @@ async fn restore_backup(
     if name.is_empty() || name.contains(['/', '\\']) || name.contains("..") {
         return Err(format!("Not a backup name: {name}"));
     }
+    let server = Arc::clone(app.state::<Arc<HostServer>>().inner());
+    if !server.is_running() && host::is_answering() {
+        return Err(
+            "The Host runs as a Windows service. Stop the service before restoring.".into(),
+        );
+    }
     let paths = server_paths(&app)?;
     let backup = PathBuf::from(backup_dir).join(name);
-    let server = Arc::clone(app.state::<Arc<HostServer>>().inner());
     tauri::async_runtime::spawn_blocking(move || {
         server.stop();
         let result = host::run_restore(&paths, &backup);
@@ -162,7 +243,7 @@ fn show_main(app: &AppHandle) {
 /// Puts this app in a Windows job that ends its child processes when the app ends, even after a
 /// crash, so the Host server never outlives it (it would keep the port and the database open).
 #[cfg(windows)]
-fn end_children_with_app() -> Option<win32job::Job> {
+pub(crate) fn end_children_with_app() -> Option<win32job::Job> {
     let job = win32job::Job::create().ok()?;
     let mut info = job.query_extended_limit_info().ok()?;
     info.limit_kill_on_job_close();
@@ -172,6 +253,23 @@ fn end_children_with_app() -> Option<win32job::Job> {
 }
 
 fn main() {
+    #[cfg(windows)]
+    {
+        // Started by the Service Control Manager, or from a console for testing: no window.
+        let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|arg| arg == "--service") {
+            if let Err(err) = service::run() {
+                eprintln!("the service could not run: {err}");
+            }
+            return;
+        }
+        if args.iter().any(|arg| arg == "--service-console") {
+            if let Err(err) = service::run_console() {
+                eprintln!("{err}");
+            }
+            return;
+        }
+    }
     #[cfg(windows)]
     let _job = end_children_with_app();
 
@@ -198,19 +296,26 @@ fn main() {
             get_mode,
             set_mode,
             start_host,
+            pin_host,
+            install_update,
             discover_hosts,
             restore_backup,
             show_notification
         ])
         .setup(|app| {
             let started_minimized = std::env::args().any(|arg| arg == MINIMIZED_ARG);
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let pins = Arc::new(pins::Store::open(
+                app.path().app_config_dir()?.join("pins.json"),
+            ));
+            app.manage(Arc::clone(&pins));
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Whiteboard")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(900.0, 600.0)
                 .visible(!started_minimized)
                 .initialization_script(BRIDGE)
                 .build()?;
+            trust::install(&window, pins)?;
 
             let open = MenuItem::with_id(app, "open", "Open Whiteboard", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Whiteboard", true, None::<&str>)?;
