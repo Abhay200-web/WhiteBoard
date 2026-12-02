@@ -16,6 +16,7 @@ import { api, errorText } from '../../../lib/api';
 import { AddTitleForm } from './AddTitleForm';
 import { applyTaskFilter } from './filters';
 import { tasksKey, useStatuses, useTasks, useUpdateTask } from './queries';
+import { StatusDot } from './StatusDot';
 import { TaskBoard } from './TaskBoard';
 import { TaskCalendar } from './TaskCalendar';
 import { TaskDrawer } from './TaskDrawer';
@@ -164,7 +165,8 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
           if (column.length === 0) return null;
           return (
             <section key={status.id} aria-label={status.name} className="mt-4">
-              <h3 className="text-sm font-medium text-muted">
+              <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted">
+                <StatusDot color={status.color} />
                 {status.name} ({column.length})
               </h3>
               <ul className="divide-y divide-line">

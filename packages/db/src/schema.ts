@@ -194,6 +194,8 @@ export const taskStatuses = sqliteTable(
     name: text('name').notNull(),
     kind: text('kind', { enum: TASK_STATUS_KINDS }).notNull(),
     sortKey: integer('sort_key').notNull(),
+    /** `#rrggbb`, or null for no colour. */
+    color: text('color'),
   },
   (t) => [index('task_statuses_project_idx').on(t.projectId)],
 );

@@ -2,6 +2,7 @@ import { canMoveTask, SORT_STEP as STEP, type Task, type TaskStatus } from '@whi
 import { cn } from '@whiteboard/ui';
 import { useState, type DragEvent } from 'react';
 
+import { StatusDot } from './StatusDot';
 import { TaskMeta } from './TaskMeta';
 
 const bySortKey = (a: Task, b: Task) => a.sortKey - b.sortKey;
@@ -68,7 +69,8 @@ export function TaskBoard({
             }}
             onDrop={(e) => drop(e, status)}
           >
-            <h3 className="px-1 text-sm font-medium text-muted">
+            <h3 className="flex items-center gap-1.5 px-1 text-sm font-medium text-muted">
+              <StatusDot color={status.color} />
               {status.name} ({column.length})
             </h3>
             {column.map((task) => (

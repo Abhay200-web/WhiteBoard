@@ -33,7 +33,9 @@ function mockProjectPage(tasks: Task[]) {
   let listFetches = 0;
   server.use(
     http.get('*/projects/p1/statuses', () =>
-      HttpResponse.json([{ id: 's-todo', name: 'To do', kind: 'todo', sortKey: 1000 }]),
+      HttpResponse.json([
+        { id: 's-todo', name: 'To do', kind: 'todo', sortKey: 1000, color: null },
+      ]),
     ),
     http.get('*/projects/p1/tasks', () => {
       listFetches++;

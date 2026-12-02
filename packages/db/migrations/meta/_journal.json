@@ -148,6 +148,13 @@
       "when": 1796138796291,
       "tag": "0020_settings_hour_and_board",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796220546420,
+      "tag": "0021_status_colour",
+      "breakpoints": true
     }
   ]
 }
