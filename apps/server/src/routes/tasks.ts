@@ -10,10 +10,13 @@ import {
   setAssigneesRequestSchema,
   SORT_STEP,
   subtaskListSchema,
+  taskCalendar,
   taskListSchema,
   taskSchema,
   updateSubtaskRequestSchema,
+  type CalendarTask,
   updateTaskRequestSchema,
+  type MyTask,
   type TaskEvent,
 } from '@whiteboard/core';
 import {
@@ -42,6 +45,26 @@ import { canAccessFile } from './files';
 
 type TaskRow = typeof tasks.$inferSelect;
 type Tx = DbTx;
+
+/** A calendar file (.ics) of these tasks; tasks without a due date are left out. */
+function sendCalendar(reply: FastifyReply, name: string, rows: MyTask[], fileName: string) {
+  const events: CalendarTask[] = rows.map((t) => ({
+    id: t.id,
+    title: t.title,
+    startAt: t.startAt,
+    dueAt: t.dueAt,
+    priority: t.priority,
+    statusName: t.statusName,
+    projectName: t.projectName,
+    assignees: t.assignees.map((a) => a.name),
+  }));
+  reply.type('text/calendar; charset=utf-8');
+  reply.header('content-disposition', `attachment; filename="${fileName}"`);
+  return reply.send(taskCalendar(name, events, Date.now()));
+}
+
+/** A file name from a project name: letters, digits, spaces and a few marks only. */
+const fileSafe = (name: string) => name.replace(/[^\w .-]+/g, '_').trim() || 'project';
 
 export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
   app,
@@ -175,6 +198,31 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
     return taskListSchema.parse(serialize(rows.map((r) => r.task)));
   });
 
+  /** Every task of the project as a calendar file, for the people who may view the project. */
+  app.get('/projects/:id/tasks.ics', { preHandler: signedIn }, async (request, reply) => {
+    const projectId = loadProjectId(request, reply, 'view');
+    if (!projectId) return;
+    const rows = db
+      .select({ task: tasks, projectName: projects.name, statusName: taskStatuses.name })
+      .from(tasks)
+      .innerJoin(projects, eq(projects.id, tasks.projectId))
+      .innerJoin(taskStatuses, eq(taskStatuses.id, tasks.statusId))
+      .where(eq(tasks.projectId, projectId))
+      .orderBy(asc(taskStatuses.sortKey), asc(tasks.sortKey))
+      .all();
+    const serialized = serialize(rows.map((r) => r.task));
+    const named: MyTask[] = rows.map((row, i) => ({
+      ...serialized[i]!,
+      projectName: row.projectName,
+      statusName: row.statusName,
+    }));
+    const project =
+      rows[0]?.projectName ??
+      db.select({ name: projects.name }).from(projects).where(eq(projects.id, projectId)).get()!
+        .name;
+    return sendCalendar(reply, project, named, `${fileSafe(project)}-tasks.ics`);
+  });
+
   // --- across projects ("My tasks", review queue) ------------------------------------------
 
   /** Tasks matching `where` in projects that are not archived, with project and status names. */
@@ -197,15 +245,25 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
   }
 
   /** My open work everywhere: assigned to me, not approved or done. The web groups it by date. */
-  app.get('/me/tasks', { preHandler: signedIn }, async (request) => {
+  /** My open tasks, in every project (the work I still have to do). */
+  const myOpenTasks = (userId: string) => {
     const mine = db
       .select({ id: taskAssignees.taskId })
       .from(taskAssignees)
-      .where(eq(taskAssignees.userId, request.auth!.user.id));
+      .where(eq(taskAssignees.userId, userId));
     return listAcrossProjects(
       and(inArray(tasks.id, mine), notInArray(taskStatuses.kind, ['approved', 'done'])),
     );
-  });
+  };
+
+  app.get('/me/tasks', { preHandler: signedIn }, async (request) =>
+    myOpenTasks(request.auth!.user.id),
+  );
+
+  /** My open tasks as a calendar file (.ics), for Outlook, Google or Apple Calendar. */
+  app.get('/me/tasks.ics', { preHandler: signedIn }, async (request, reply) =>
+    sendCalendar(reply, 'My tasks', myOpenTasks(request.auth!.user.id), 'whiteboard-my-tasks.ics'),
+  );
 
   /** Tasks waiting for review in the projects I manage (admins: all). Artists get an empty list. */
   app.get('/me/review-queue', { preHandler: signedIn }, async (request) => {

@@ -23,5 +23,6 @@ export * from './report';
 export * from './roles';
 export * from './savedFilters';
 export * from './search';
+export * from './ics';
 export * from './tasks';
 export * from './update';

@@ -52,6 +52,7 @@ const pages: RouteObject[] = [
               <TaskInbox
                 title="My tasks"
                 path="/me/tasks"
+                calendarPath="/me/tasks.ics"
                 empty="Nothing is assigned to you right now."
                 grouped
               />
