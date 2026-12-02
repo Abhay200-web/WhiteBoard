@@ -43,6 +43,8 @@ export interface AppOptions {
   hub?: EventHub;
   /** Live board editing settings (tests shorten the storing delay). */
   collab?: CollabOptions;
+  /** The Host certificate: serve HTTPS instead of plain HTTP (see tls.ts). */
+  tls?: { cert: string; key: string };
 }
 
 export function buildApp({
@@ -52,8 +54,10 @@ export function buildApp({
   authRateLimit = { max: 10, timeWindow: '1 minute' },
   hub = new EventHub(),
   collab: collabOptions,
+  tls,
 }: AppOptions): FastifyInstance {
   const app = Fastify({
+    https: tls ?? null,
     logger: logger && {
       serializers: {
         // File links carry their signature in the URL (routes/files.ts); keep it out of the log.

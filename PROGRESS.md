@@ -287,7 +287,11 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
   - [x] Dashboard page at `/projects/:id/dashboard`, linked from the project page; refreshed when a task changes (`ProjectDashboardPage.tsx`)
   - [x] Tests: 4 server builder tests (counts, workload, unassigned, turnaround), 2 server route tests (counts, outsiders and signed-out refused), 1 web component test; E2E `smoke12-dashboard`; server 181, web 131, E2E 16/16
   - [ ] Not done: a dashboard across all projects; trends over time; median turnaround (only the average); exporting the numbers (C5)
-- [ ] C4 Host hardening: run as a Windows service, encrypted LAN traffic, in-app updates served by the Host
+- [~] C4 Host hardening: run as a Windows service, encrypted LAN traffic, in-app updates served by the Host — started 2026-12-02. Decisions (owner): HTTPS with a Host certificate that the desktop apps pin; the service runs as a dedicated account; plain HTTP stays for browsers
+  - [~] C4.1 Encrypted LAN: server half done, NOT committed: the Host makes its certificate on first run (`apps/server/src/tls.ts`, `node-forge` added), serves HTTPS on port 47443 (`WB_HTTPS_PORT`, 0 turns it off) and plain HTTP on 47800 from one app (one database, one hub, shared live boards). Tests: `tls.test.ts` (3); E2E 31/31; checked live on both ports
+    - [ ] Not done: desktop app pinning (check the certificate against the pinned fingerprint, trust it on first connect, WebView2 certificate hook), discovery to announce the HTTPS port, the Windows firewall rule for 47443, a pinned-fingerprint test from the desktop shell
+  - [ ] C4.2 Run as a Windows service (dedicated account; data folder readable only by it)
+  - [ ] C4.3 In-app updates served by the Host, one-click update
 - [x] C5 Export (PDF, PNG, Word, Markdown, zip) — 2026-11-27, branch `feat/phase-c5-export` (stacked on C3); PNG on `feat/phase-c5-board-png` (stacked on it)
   - [x] `GET /projects/:id/export?format=markdown|pdf`: project header, progress numbers, and tasks grouped by status (done tasks ticked, with priority, due date and assignees); a file download named `<project> - export.<ext>`; visible only to people on the project (404 otherwise), 400 for any other format (`projects/export.ts`, `routes/export.ts`)
   - [x] PDF built with `pdf-lib` (new dependency of the Host): A4 pages, wrapped lines, new page when full; text is limited to ASCII because the standard PDF fonts cannot draw other characters (other characters print as `?`)
