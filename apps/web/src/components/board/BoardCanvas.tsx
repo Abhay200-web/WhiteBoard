@@ -57,6 +57,7 @@ import { CardBody } from './CardBody';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
 import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 
 /** Positions snap to this grid, in board units. */
@@ -157,7 +158,7 @@ export function BoardCanvas({
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
-    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply'
+    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply' | 'shortcuts'
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -224,9 +225,10 @@ export function BoardCanvas({
   // Keys: Delete removes the selected cards; Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) undo and redo.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editing || (e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName))) {
-        return;
-      }
+      // Quiet while something else has the keys: a card or a document being written, or a dialog.
+      const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
+      if (editing || openDocument || dialog || typing) return;
+      if (e.key === '?') setDialog('shortcuts');
       if (e.key === 'Escape') {
         setSelected(new Set());
         setMenu(null);
@@ -245,7 +247,7 @@ export function BoardCanvas({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doc, undo, editing, selected, cardsById]);
+  }, [doc, undo, editing, openDocument, dialog, selected, cardsById]);
 
   function pointIn(e: { clientX: number; clientY: number }) {
     const rect = surface.current!.getBoundingClientRect();
@@ -668,6 +670,9 @@ export function BoardCanvas({
         <Button variant="ghost" disabled={undo.redoStack.length === 0} onClick={() => undo.redo()}>
           Redo
         </Button>
+        <Button variant="ghost" onClick={() => setDialog('shortcuts')}>
+          Shortcuts
+        </Button>
         <Button variant="ghost" loading={picture.isPending} onClick={() => picture.mutate()}>
           Download PNG
         </Button>
@@ -919,6 +924,7 @@ export function BoardCanvas({
       {dialog === 'apply' && (
         <ApplyTemplateDialog boardId={boardId} onClose={() => setDialog(null)} />
       )}
+      {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === 'task' && (
         <TaskPickDialog
           projectId={projectId}

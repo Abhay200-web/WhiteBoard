@@ -1,0 +1,56 @@
+import { Modal } from '@whiteboard/ui';
+
+/** Only what the board really does today; add a row here with each new key. */
+const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
+  {
+    title: 'Board',
+    rows: [
+      ['Drag the background', 'Move around'],
+      ['Mouse wheel', 'Zoom'],
+      ['?', 'Show this list'],
+    ],
+  },
+  {
+    title: 'Cards',
+    rows: [
+      ['Click', 'Select'],
+      ['Shift + click', 'Select several'],
+      ['Double-click', 'Write in a card, or open a board or document'],
+      ['Right-click', 'More actions'],
+      ['Delete or Backspace', 'Delete the selected cards'],
+      ['Ctrl + Z', 'Undo'],
+      ['Ctrl + Y or Ctrl + Shift + Z', 'Redo'],
+      ['Esc', 'Leave a card, or clear the selection'],
+    ],
+  },
+  {
+    title: 'To-do lists and tables',
+    rows: [
+      ['Enter', 'To-do: add an item'],
+      ['Backspace in an empty item', 'To-do: remove it'],
+      ['Tab', 'Table: next cell'],
+    ],
+  },
+];
+
+export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Keyboard and mouse shortcuts" onClose={onClose}>
+      <div className="flex flex-col gap-4 text-sm">
+        {GROUPS.map((group) => (
+          <section key={group.title}>
+            <h3 className="mb-2 font-semibold">{group.title}</h3>
+            <dl className="flex flex-col gap-1">
+              {group.rows.map(([keys, does]) => (
+                <div key={keys} className="flex justify-between gap-4">
+                  <dt className="text-muted">{does}</dt>
+                  <dd className="shrink-0 font-medium">{keys}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </Modal>
+  );
+}
