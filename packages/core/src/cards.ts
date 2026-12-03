@@ -45,6 +45,8 @@ const place = {
   /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
   z: z.number().finite().optional(),
   reactions: z.array(reactionSchema).max(300).optional(),
+  /** Parked in the board's Unsorted inbox: not drawn on the canvas until it is placed. */
+  unsorted: z.boolean().optional(),
 };
 
 export const noteCardSchema = z.object({
