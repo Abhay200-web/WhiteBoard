@@ -7,6 +7,7 @@ const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
     rows: [
       ['Drag the background', 'Move around'],
       ['Mouse wheel', 'Zoom'],
+      ['Ctrl + Alt + P', 'Start or stop presenting (Esc also stops)'],
       ['?', 'Show this list'],
     ],
   },

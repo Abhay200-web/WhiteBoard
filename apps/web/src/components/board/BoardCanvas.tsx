@@ -13,6 +13,7 @@ import {
   panBy,
   resizeItem,
   screenToBoard,
+  fitRect,
   selectIds,
   visibleRect,
   zoomAt,
@@ -34,7 +35,7 @@ import type * as Y from 'yjs';
 
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
-import { boardPng, type PictureTask } from '../../lib/boardPicture';
+import { boardPng, pictureBounds, type PictureTask } from '../../lib/boardPicture';
 import { useDocVersion } from '../../lib/boardSync';
 import { fetchFileBlob } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
@@ -57,6 +58,7 @@ import { CardBody } from './CardBody';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
 import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
+import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from './PresentationBar';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 
@@ -162,6 +164,13 @@ export function BoardCanvas({
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
+  /** Set while the board is presented: the view to return to, and the cards selected at the start. */
+  const [presenting, setPresenting] = useState<null | {
+    previous: Viewport;
+    focus: ReadonlySet<string>;
+    options: PresentationOptions;
+  }>(null);
+  const locked = presenting?.options.preventEditing ?? false;
   const drag = useRef<Drag | null>(null);
   const lastPress = useRef<{ id: string; at: number } | null>(null);
   const previewRef = useRef(preview);
@@ -201,7 +210,41 @@ export function BoardCanvas({
     () => everything.map((shape) => preview.get(shape.id) ?? shape),
     [everything, preview],
   );
-  const onScreen = itemsInRect(shown, visibleRect(view, size));
+  const onScreen = itemsInRect(shown, visibleRect(view, size)).filter(
+    (s) => !(presenting?.options.hideComments && cardsById.get(s.id)?.kind === 'comment'),
+  );
+
+  /** Fits the whole window to the focused cards, or to the whole board; never past actual size. */
+  function frame(focus: ReadonlySet<string>, options: PresentationOptions) {
+    const chosen = options.focusSelected ? everything.filter((s) => focus.has(s.id)) : [];
+    const window_ = { width: window.innerWidth, height: window.innerHeight };
+    const fitted = fitRect(pictureBounds(chosen.length > 0 ? chosen : everything), window_);
+    // Card text does not grow with the zoom, so zooming past actual size would only add space.
+    const middle = { x: window_.width / 2, y: window_.height / 2 };
+    setView(fitted.zoom > 1 ? zoomAt(fitted, middle, 1 / fitted.zoom) : fitted);
+  }
+
+  function startPresenting() {
+    setPresenting({ previous: view, focus: selected, options: DEFAULT_PRESENTATION });
+    setSelected(new Set());
+    setMenu(null);
+    frame(selected, DEFAULT_PRESENTATION);
+  }
+
+  function changePresentation(options: PresentationOptions) {
+    if (!presenting) return;
+    if (options.focusSelected !== presenting.options.focusSelected)
+      frame(presenting.focus, options);
+    if (options.preventEditing) setSelected(new Set());
+    setPresenting({ ...presenting, options });
+  }
+
+  function stopPresenting() {
+    if (!presenting) return;
+    setView(presenting.previous);
+    setSelected(presenting.focus);
+    setPresenting(null);
+  }
 
   function setPreviewBoth(next: Map<string, CanvasItem>) {
     previewRef.current = next;
@@ -226,8 +269,21 @@ export function BoardCanvas({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Quiet while something else has the keys: a card or a document being written, or a dialog.
-      const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
+      const typing =
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox');
       if (editing || openDocument || dialog || typing) return;
+      if (e.ctrlKey && e.altKey && e.code === 'KeyP') {
+        e.preventDefault();
+        if (presenting) stopPresenting();
+        else startPresenting();
+        return;
+      }
+      if (e.key === 'Escape' && presenting) {
+        stopPresenting();
+        return;
+      }
+      if (locked) return;
       if (e.key === '?') setDialog('shortcuts');
       if (e.key === 'Escape') {
         setSelected(new Set());
@@ -247,7 +303,7 @@ export function BoardCanvas({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doc, undo, editing, openDocument, dialog, selected, cardsById]);
+  });
 
   function pointIn(e: { clientX: number; clientY: number }) {
     const rect = surface.current!.getBoundingClientRect();
@@ -614,8 +670,17 @@ export function BoardCanvas({
   const menuPlacement = menu ? placementsById.get(menu.id) : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div role="toolbar" aria-label="Add to board" className="flex flex-wrap gap-2">
+    <div
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-2',
+        presenting && 'fixed inset-0 z-40 bg-surface',
+      )}
+    >
+      <div
+        role="toolbar"
+        aria-label="Add to board"
+        className={cn('flex flex-wrap gap-2', presenting && 'hidden')}
+      >
         <Button variant="secondary" onClick={addNote}>
           Note
         </Button>
@@ -670,6 +735,9 @@ export function BoardCanvas({
         <Button variant="ghost" disabled={undo.redoStack.length === 0} onClick={() => undo.redo()}>
           Redo
         </Button>
+        <Button variant="ghost" onClick={startPresenting}>
+          Present
+        </Button>
         <Button variant="ghost" onClick={() => setDialog('shortcuts')}>
           Shortcuts
         </Button>
@@ -720,6 +788,8 @@ export function BoardCanvas({
             <div
               key={shape.id}
               data-item={shape.id}
+              // Presented with editing prevented: nothing on the card can be pressed or focused.
+              inert={locked}
               onContextMenu={(e) => {
                 e.preventDefault();
                 setSelected(selectIds(selected, [shape.id], 'replace'));
@@ -780,6 +850,14 @@ export function BoardCanvas({
             </div>
           );
         })}
+
+        {presenting && (
+          <PresentationBar
+            options={presenting.options}
+            onChange={changePresentation}
+            onStop={stopPresenting}
+          />
+        )}
 
         {selectedShape && (
           <div
