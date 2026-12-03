@@ -7,6 +7,7 @@ import {
   MAX_TODO_ITEMS,
   type Card,
   type ItemGeometry,
+  type Reaction,
   type TodoItem,
 } from '@whiteboard/core';
 import * as Y from 'yjs';
@@ -66,6 +67,22 @@ export function orderCard(doc: Y.Doc, id: string, to: 'front' | 'back'): void {
   patchCard(doc, id, {
     z: to === 'front' ? Math.max(0, ...others) + 1 : Math.min(0, ...others) - 1,
   });
+}
+
+/** Adds a person's reaction to a card, or takes it back if it is already there. */
+export function toggleReaction(doc: Y.Doc, id: string, reaction: Reaction): void {
+  const card = readCards(doc).find((c) => c.id === id);
+  if (!card) return;
+  const all = card.reactions ?? [];
+  const rest = all.filter((r) => r.userId !== reaction.userId || r.emoji !== reaction.emoji);
+  patchCard(doc, id, { reactions: rest.length < all.length ? rest : [...all, reaction] });
+}
+
+/** Reactions gathered by emoji, in the order each emoji first appeared. */
+export function reactionGroups(reactions: readonly Reaction[]) {
+  const groups = new Map<string, Reaction[]>();
+  for (const r of reactions) groups.set(r.emoji, [...(groups.get(r.emoji) ?? []), r]);
+  return [...groups].map(([emoji, people]) => ({ emoji, people }));
 }
 
 export function removeCard(doc: Y.Doc, id: string): void {
