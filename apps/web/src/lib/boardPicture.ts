@@ -213,6 +213,17 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
         const next = textBlock(ctx, c.title || c.url, { ...c, height: 46 }, PAD, BOLD, COLOR.text);
         if (c.description) textBlock(ctx, c.description, c, next + 2, FONT, COLOR.muted);
       });
+    case 'todo':
+      return box(ctx, c, COLOR.card, () => {
+        let top = PAD;
+        if (c.title) top = textBlock(ctx, c.title, { ...c, height: 34 }, top, BOLD, COLOR.text) + 6;
+        for (const item of c.items) {
+          if (top > c.height - PAD) break;
+          const color = item.done ? COLOR.muted : COLOR.text;
+          const mark = item.done ? '☑' : '☐';
+          top = textBlock(ctx, `${mark} ${item.text}`, c, top, FONT, color) + 6;
+        }
+      });
     case 'document':
       return box(ctx, c, COLOR.card, () => {
         const next = textBlock(

@@ -45,6 +45,7 @@ import {
   createUndoManager,
   editField,
   patchCard,
+  todoHeight,
   readCards,
   readPlacement,
   removeCard,
@@ -73,6 +74,7 @@ const SIZE = {
   task: { width: 220, height: 110 },
   table: { width: 360, height: 160 },
   document: { width: 260, height: 160 },
+  todo: { width: 260, height: 120 },
 } as const;
 
 /** How far a duplicate is offset from its original, in board units. */
@@ -260,7 +262,8 @@ export function BoardCanvas({
       card?.kind === 'column' ||
       card?.kind === 'heading' ||
       card?.kind === 'swatch' ||
-      card?.kind === 'table'
+      card?.kind === 'table' ||
+      card?.kind === 'todo'
     )
       setEditing(id);
   }
@@ -434,6 +437,22 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addTodo() {
+    const { width, height } = SIZE.todo;
+    const id = crypto.randomUUID();
+    writeCard(doc, {
+      id,
+      kind: 'todo',
+      ...centreFor(width, height),
+      width,
+      height,
+      title: '',
+      items: [],
+    });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
   function addDocument() {
     const { width, height } = SIZE.document;
     const id = crypto.randomUUID();
@@ -601,6 +620,9 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addSwatch}>
           Colour
         </Button>
+        <Button variant="secondary" onClick={addTodo}>
+          To-do
+        </Button>
         <Button variant="secondary" onClick={addComment}>
           Comment
         </Button>
@@ -731,6 +753,13 @@ export function BoardCanvas({
                   }}
                   onThread={(thread) => patchCard(doc, card.id, { thread })}
                   onCells={(cells) => patchCard(doc, card.id, { cells })}
+                  onTodo={(title, items) => {
+                    // Each save or tick is its own undo step, however quickly it follows the last one.
+                    undo.stopCapturing();
+                    // The card grows to show every item; it never shrinks by itself.
+                    const height = Math.max(card.height, todoHeight(title, items.length));
+                    patchCard(doc, card.id, { title, items, height });
+                  }}
                   onDoneEditing={() => setEditing(null)}
                 />
               )}

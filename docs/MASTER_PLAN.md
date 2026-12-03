@@ -107,7 +107,7 @@ All of this is merged into `develop`. Details, tests and per-step gaps are in `P
 | **Phase A** Part 4 | Tasks (list, kanban, drawer), My tasks, review queue, comments and @mentions, history, notifications, live updates |
 | **Step T** | Tauri app with Host / Client mode, server sidecar, tray, Host discovery, restore button, signed file links |
 | **Phase A** Part 5 | Deliverables and versions, reviews, version compare, pins, deadline alerts, Windows notifications, autostart, release workflow, automated acceptance test |
-| **Phase B** | Canvas engine, boards and nesting, live editing, note / picture / file / link / column / line / task cards, undo and redo, right-click menus |
+| **Phase B** | Canvas engine, boards and nesting, live editing, note / picture / file / link / column / line / task / to-do cards, undo and redo, right-click menus |
 | **Phase C** | Search, calendar and saved views, project dashboard, export, custom statuses, settings, board templates, heading / colour / comment / table / document cards, incremental backups, project covers, encrypted LAN, Windows service, client updates from the Host |
 | **Phase D** | Calendar export (`.ics`) |
 
@@ -120,7 +120,7 @@ All of this is merged into `develop`. Details, tests and per-step gaps are in `P
 | Item | Notes |
 |---|---|
 | Phase D | Gantt with dependencies, recurring tasks, time tracking, sketch / map / video / audio cards, optional SMTP email. Needs a step plan |
-| Spec items without a step | To-do card (P0), Unsorted inbox, reactions, bring to front / send to back, presentation mode, shortcut help. See `PROGRESS.md` |
+| Spec items without a step | Unsorted inbox, reactions, bring to front / send to back, presentation mode, shortcut help. See `PROGRESS.md` |
 | Milanote-style interface | Owner request (2026-11-15). Needs a step plan |
 | Host upgrade | The installer must stop the Windows service before replacing the app |
 | Content Security Policy | Still off for the desktop window |

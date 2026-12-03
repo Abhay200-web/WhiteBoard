@@ -4,8 +4,10 @@ import {
   itemGeometrySchema,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
+  MAX_TODO_ITEMS,
   type Card,
   type ItemGeometry,
+  type TodoItem,
 } from '@whiteboard/core';
 import * as Y from 'yjs';
 
@@ -118,6 +120,17 @@ export function addTableColumn(cells: readonly string[][]): string[][] | null {
   const columns = tableColumns(cells);
   if (columns >= MAX_TABLE_COLUMNS) return null;
   return padRows(cells, columns).map((r) => [...r, '']);
+}
+
+/** The list with an empty item added after `index`, or null when it is full. */
+export function addTodoItem(items: readonly TodoItem[], index: number): TodoItem[] | null {
+  if (items.length >= MAX_TODO_ITEMS) return null;
+  return items.toSpliced(index + 1, 0, { text: '', done: false });
+}
+
+/** The height a to-do card needs to show its title and items, in board units (on the grid). */
+export function todoHeight(title: string, items: number): number {
+  return Math.ceil((24 + (title ? 28 : 0) + Math.max(1, items) * 28) / 8) * 8;
 }
 
 /**

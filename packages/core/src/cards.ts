@@ -21,6 +21,7 @@ export const CARD_KINDS = [
   'task',
   'table',
   'document',
+  'todo',
 ] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
@@ -135,6 +136,19 @@ export const documentCardSchema = z.object({
   doc: richTextDocSchema,
 });
 
+/** A to-do card's size limits. */
+export const MAX_TODO_ITEMS = 100;
+export const MAX_TODO_TITLE = 120;
+
+/** A checklist with an optional title (empty = none). */
+export const todoCardSchema = z.object({
+  ...place,
+  kind: z.literal('todo'),
+  title: z.string().max(MAX_TODO_TITLE),
+  items: z.array(z.object({ text: z.string().max(500), done: z.boolean() })).max(MAX_TODO_ITEMS),
+});
+export type TodoItem = z.infer<typeof todoCardSchema>['items'][number];
+
 /** A straight line across its box. `reversed` draws it from the bottom-left corner; `arrow` adds a head at the end. */
 export const lineCardSchema = z.object({
   ...place,
@@ -156,6 +170,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
   taskCardSchema,
   tableCardSchema,
   documentCardSchema,
+  todoCardSchema,
 ]);
 export type Card = z.infer<typeof cardSchema>;
 
