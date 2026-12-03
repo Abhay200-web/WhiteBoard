@@ -44,6 +44,7 @@ import {
   columnAt,
   createUndoManager,
   editField,
+  orderCard,
   patchCard,
   todoHeight,
   readCards,
@@ -532,7 +533,9 @@ export function BoardCanvas({
 
   function duplicate(card: Card) {
     const id = crypto.randomUUID();
-    writeCard(doc, { ...card, id, x: card.x + DUPLICATE_OFFSET, y: card.y + DUPLICATE_OFFSET });
+    // Without its place in the stack, the copy goes on top like any new card.
+    const { z: _z, ...copy } = card;
+    writeCard(doc, { ...copy, id, x: card.x + DUPLICATE_OFFSET, y: card.y + DUPLICATE_OFFSET });
     setSelected(new Set([id]));
   }
 
@@ -823,13 +826,31 @@ export function BoardCanvas({
               />
             )}
             {menuCard && (
-              <MenuItem
-                label="Duplicate"
-                onSelect={() => {
-                  duplicate(menuCard);
-                  setMenu(null);
-                }}
-              />
+              <>
+                <MenuItem
+                  label="Duplicate"
+                  onSelect={() => {
+                    duplicate(menuCard);
+                    setMenu(null);
+                  }}
+                />
+                <MenuItem
+                  label="Bring to front"
+                  onSelect={() => {
+                    undo.stopCapturing();
+                    orderCard(doc, menuCard.id, 'front');
+                    setMenu(null);
+                  }}
+                />
+                <MenuItem
+                  label="Send to back"
+                  onSelect={() => {
+                    undo.stopCapturing();
+                    orderCard(doc, menuCard.id, 'back');
+                    setMenu(null);
+                  }}
+                />
+              </>
             )}
             {menuCard && (
               <MenuItem

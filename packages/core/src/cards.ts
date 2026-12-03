@@ -31,6 +31,8 @@ const place = {
   y: z.number().finite(),
   width: z.number().finite().positive(),
   height: z.number().finite().positive(),
+  /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
+  z: z.number().finite().optional(),
 };
 
 export const noteCardSchema = z.object({

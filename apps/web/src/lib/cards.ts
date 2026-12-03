@@ -20,14 +20,17 @@ import * as Y from 'yjs';
 const cardsOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>('cards');
 const placementsOf = (doc: Y.Doc) => doc.getMap<ItemGeometry>('items');
 
-/** Every card that matches its kind. Anything else in the document is skipped, not shown broken. */
+/**
+ * Every card that matches its kind, bottom-most first. Anything else in the document is skipped,
+ * not shown broken.
+ */
 export function readCards(doc: Y.Doc): Card[] {
   const cards: Card[] = [];
   for (const entry of cardsOf(doc).values()) {
     const parsed = cardSchema.safeParse(entry.toJSON());
     if (parsed.success) cards.push(parsed.data);
   }
-  return cards;
+  return cards.sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
 }
 
 /** Adds a card, or replaces every field of an existing one with the same id. */
@@ -36,8 +39,11 @@ export function writeCard(doc: Y.Doc, card: Card): void {
     const cards = cardsOf(doc);
     let entry = cards.get(card.id);
     if (!entry) {
+      // A new card goes on top, also when others have been brought to the front.
+      const top = Math.max(0, ...readCards(doc).map((c) => c.z ?? 0));
       entry = new Y.Map();
       cards.set(card.id, entry);
+      if (top > 0) entry.set('z', top);
     }
     for (const [key, value] of Object.entries(card)) entry.set(key, value);
   });
@@ -49,6 +55,16 @@ export function patchCard(doc: Y.Doc, id: string, patch: Partial<Card>): void {
     const entry = cardsOf(doc).get(id);
     if (!entry) return;
     for (const [key, value] of Object.entries(patch)) entry.set(key, value);
+  });
+}
+
+/** Puts a card above, or below, every other card on the board. */
+export function orderCard(doc: Y.Doc, id: string, to: 'front' | 'back'): void {
+  const others = readCards(doc)
+    .filter((c) => c.id !== id)
+    .map((c) => c.z ?? 0);
+  patchCard(doc, id, {
+    z: to === 'front' ? Math.max(0, ...others) + 1 : Math.min(0, ...others) - 1,
   });
 }
 
