@@ -49,10 +49,15 @@ const place = {
   unsorted: z.boolean().optional(),
 };
 
+export const MAX_NOTE_TEXT = 5000;
+
 export const noteCardSchema = z.object({
   ...place,
   kind: z.literal('note'),
-  text: z.string().max(5000),
+  /** The note's plain words, one block per line: what search, the picture and old notes use. */
+  text: z.string().max(MAX_NOTE_TEXT),
+  /** The formatted text, once the note has been written in the rich-text box. */
+  doc: richTextDocSchema.nullish(),
 });
 
 /** Large text with no box: a section title on a board. */

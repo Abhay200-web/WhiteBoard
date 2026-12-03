@@ -2,12 +2,14 @@ import {
   colourName,
   documentWordCount,
   HEX_COLOUR,
+  textToDocument,
   MAX_TODO_TITLE,
   wordsLabel,
   type Card,
   type CardReply,
   type TodoItem,
 } from '@whiteboard/core';
+import { RichTextEditor, RichTextView, type RichTextDoc } from '@whiteboard/editor';
 import { Button } from '@whiteboard/ui';
 import { useEffect, useRef, useState } from 'react';
 
@@ -34,6 +36,7 @@ export function CardBody({
   onThread,
   onCells,
   onTodo,
+  onNote,
   onDoneEditing,
 }: {
   card: Card;
@@ -42,7 +45,9 @@ export function CardBody({
   editing: boolean;
   /** The name of the task status a column is linked to, if any. */
   linkedStatus?: string;
-  /** The new text of a note, or the new title of a column. */
+  /** The new formatted text of a note. */
+  onNote: (doc: RichTextDoc) => void;
+  /** The new text of a heading or colour, or the new title of a column. */
   onText: (text: string) => void;
   /** The new thread of a comment card. */
   onThread: (thread: CardReply[]) => void;
@@ -101,25 +106,29 @@ export function CardBody({
       return (
         <CommentBody card={card} boardId={boardId} projectId={projectId} onThread={onThread} />
       );
-    case 'note':
+    case 'note': {
+      const written = card.doc ?? textToDocument(card.text);
       if (editing) {
         return (
-          <TextEditor
-            label="Note text"
-            value={card.text}
-            multiline
-            onCommit={(value) => {
-              onText(value);
+          <NoteEditor
+            doc={written}
+            onCommit={(doc) => {
+              if (doc) onNote(doc);
               onDoneEditing();
             }}
           />
         );
       }
       return (
-        <p className="h-full w-full overflow-hidden whitespace-pre-wrap p-2 text-sm">
-          {card.text || <span className="text-muted">Double-click to write</span>}
-        </p>
+        <div className="h-full w-full overflow-hidden text-sm [&_.tiptap]:px-2">
+          {card.text ? (
+            <RichTextView value={written} />
+          ) : (
+            <p className="p-2 text-muted">Double-click to write</p>
+          )}
+        </div>
       );
+    }
     case 'heading':
       if (editing) {
         return (
@@ -341,6 +350,31 @@ function TodoEditor({
   );
 }
 
+/** A note's rich-text box. Saved once, when focus leaves it (and only if changed); Escape leaves it. */
+function NoteEditor({
+  doc,
+  onCommit,
+}: {
+  doc: RichTextDoc;
+  onCommit: (doc: RichTextDoc | null) => void;
+}) {
+  const [draft, setDraft] = useState<RichTextDoc | null>(null);
+  return (
+    <div
+      className="h-full w-full overflow-y-auto"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
+      }}
+    >
+      <RichTextEditor label="Note text" value={doc} onChange={setDraft} autoFocus />
+    </div>
+  );
+}
+
 function TableView({ cells }: { cells: string[][] }) {
   const columns = tableColumns(cells);
   return (
@@ -459,13 +493,11 @@ function SwatchEditor({ color, onCommit }: { color: string; onCommit: (value: st
 function TextEditor({
   label,
   value,
-  multiline = false,
   heading = false,
   onCommit,
 }: {
   label: string;
   value: string;
-  multiline?: boolean;
   heading?: boolean;
   onCommit: (value: string) => void;
 }) {
@@ -479,12 +511,7 @@ function TextEditor({
     },
     onPointerDown: (e: { stopPropagation: () => void }) => e.stopPropagation(),
   };
-  return multiline ? (
-    <textarea
-      {...common}
-      className="h-full w-full resize-none bg-transparent p-2 text-sm outline-none"
-    />
-  ) : (
+  return (
     <input
       {...common}
       className={

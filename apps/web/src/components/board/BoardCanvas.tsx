@@ -2,6 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BOARD_ITEM_SIZE,
   EMPTY_RICH_TEXT_DOC,
+  MAX_NOTE_TEXT,
+  documentLines,
+  richTextDocSchema,
   type BoardItem,
   type Card,
   type LinkPreview,
@@ -442,6 +445,8 @@ export function BoardCanvas({
       surface.current.releasePointerCapture(e.pointerId);
     }
     if (!d || d.mode === 'pan') return;
+    // A press that turned into a drag is not the first half of a double-click.
+    if (previewRef.current.size > 0) lastPress.current = null;
     // Cards let go over the open Unsorted panel are parked instead of moved.
     const panel = inbox.current?.getBoundingClientRect();
     if (
@@ -903,6 +908,7 @@ export function BoardCanvas({
             const card = cardsById.get(shape.id);
             const placement = placementsById.get(shape.id);
             const isSelected = selected.has(shape.id);
+            const writing = card?.kind === 'note' && editing === card.id;
             return (
               <Fragment key={shape.id}>
                 <div
@@ -918,8 +924,10 @@ export function BoardCanvas({
                   style={{
                     left: at.x,
                     top: at.y,
-                    width: shape.width * view.zoom,
-                    height: shape.height * view.zoom,
+                    // A note being written is given room for its formatting buttons.
+                    width: Math.max(shape.width * view.zoom, writing ? 340 : 0),
+                    height: Math.max(shape.height * view.zoom, writing ? 240 : 0),
+                    zIndex: writing ? 10 : undefined,
                   }}
                   className={cn(
                     'absolute select-none overflow-hidden rounded-lg',
@@ -950,6 +958,14 @@ export function BoardCanvas({
                         if (patch) patchCard(doc, card.id, patch);
                       }}
                       onThread={(thread) => patchCard(doc, card.id, { thread })}
+                      onNote={(written) => {
+                        // Too long to keep formatted: the words are kept rather than the card lost.
+                        const fits = richTextDocSchema.safeParse(written).success;
+                        patchCard(doc, card.id, {
+                          text: documentLines(written).slice(0, MAX_NOTE_TEXT),
+                          doc: fits ? written : null,
+                        });
+                      }}
                       onCells={(cells) => patchCard(doc, card.id, { cells })}
                       onTodo={(title, items) => {
                         // Each save or tick is its own undo step, however quickly it follows the last one.
@@ -1169,6 +1185,7 @@ export function BoardCanvas({
                 onThread={() => {}}
                 onCells={() => {}}
                 onTodo={() => {}}
+                onNote={() => {}}
                 onDoneEditing={() => {}}
               />
             )}

@@ -1,6 +1,6 @@
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 /** A ProseMirror document as stored on the Host (JSON). */
 export type RichTextDoc = Record<string, unknown>;
@@ -192,15 +192,19 @@ export function RichTextEditor({
   value,
   onChange,
   mentionNames,
+  autoFocus = false,
 }: {
   label: string;
   value?: RichTextDoc | null;
   onChange: (doc: RichTextDoc) => void;
   mentionNames?: string[];
+  /** Puts the cursor at the end of the text when the box appears. */
+  autoFocus?: boolean;
 }) {
   const id = useId();
   const editor = useEditor({
     extensions,
+    autofocus: autoFocus ? 'end' : false,
     content: (value as object | null | undefined) ?? undefined,
     editorProps: {
       attributes: {
@@ -229,5 +233,12 @@ export function RichTextView({ value }: { value: RichTextDoc }) {
     editable: false,
     editorProps: { attributes: { class: PROSE.replace('min-h-32 ', '') } },
   });
+  // The text can change while it is on screen, when someone else edits it.
+  const json = JSON.stringify(value);
+  useEffect(() => {
+    if (editor && JSON.stringify(editor.getJSON()) !== json) {
+      editor.commands.setContent(JSON.parse(json) as object);
+    }
+  }, [editor, json]);
   return <EditorContent editor={editor} />;
 }
