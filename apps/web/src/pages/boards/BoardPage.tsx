@@ -84,6 +84,7 @@ export function BoardPage({ boardId }: { boardId: string }) {
         title={board.title}
         doc={live.doc}
         items={board.items}
+        parent={board.breadcrumbs.at(-2)}
       />
     </div>
   );

@@ -133,6 +133,7 @@ export function BoardCanvas({
   title,
   doc,
   items,
+  parent,
 }: {
   boardId: string;
   projectId: string;
@@ -140,6 +141,8 @@ export function BoardCanvas({
   title: string;
   doc: Y.Doc;
   items: BoardItem[];
+  /** The board this one sits on, if any. */
+  parent?: { id: string; title: string };
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -187,6 +190,8 @@ export function BoardCanvas({
   const unsorted = useMemo(() => allCards.filter((c) => c.unsorted), [allCards]);
   const [inboxOpen, setInboxOpen] = useState(false);
   const inbox = useRef<HTMLElement>(null);
+  /** The child board a dragged card is over, which it would move into. */
+  const [dropBoard, setDropBoard] = useState<string | null>(null);
   const placements = useMemo(
     () =>
       items.map((item) => ({
@@ -293,6 +298,11 @@ export function BoardCanvas({
         return;
       }
       if (locked) return;
+      if (e.altKey && !e.ctrlKey && e.code === 'KeyU') {
+        e.preventDefault();
+        park(selected);
+        return;
+      }
       if (e.key === '?') setDialog('shortcuts');
       if (e.key === 'Escape') {
         setSelected(new Set());
@@ -407,11 +417,27 @@ export function BoardCanvas({
       next.set(shape.id, shape);
     }
     setPreviewBoth(next);
+    const holdsCards = d.mode === 'move' && [...d.ids].some((id) => cardsById.has(id));
+    setDropBoard(holdsCards ? (boardUnder(e, d.ids)?.item.id ?? null) : null);
+  }
+
+  /** The child board under the pointer that is not itself being dragged. */
+  function boardUnder(e: ReactPointerEvent, dragged: ReadonlySet<string>) {
+    const at = screenToBoard(viewRef.current, pointIn(e));
+    return placements.find(
+      ({ item, geometry: g }) =>
+        !dragged.has(item.id) &&
+        at.x >= g.x &&
+        at.x <= g.x + g.width &&
+        at.y >= g.y &&
+        at.y <= g.y + g.height,
+    );
   }
 
   function onPointerUp(e: ReactPointerEvent<HTMLDivElement>) {
     const d = drag.current;
     drag.current = null;
+    setDropBoard(null);
     if (surface.current?.hasPointerCapture(e.pointerId)) {
       surface.current.releasePointerCapture(e.pointerId);
     }
@@ -428,6 +454,14 @@ export function BoardCanvas({
       e.clientY <= panel.bottom
     ) {
       park(d.ids);
+      setPreviewBoth(new Map());
+      return;
+    }
+    // Cards let go over a child board move into that board's Unsorted inbox.
+    const into = d.mode === 'move' && previewRef.current.size > 0 && boardUnder(e, d.ids);
+    const moving = [...d.ids].filter((id) => cardsById.has(id));
+    if (into && moving.length > 0) {
+      moveCards.mutate({ ids: moving, to: into.item.childBoardId });
       setPreviewBoth(new Map());
       return;
     }
@@ -655,6 +689,17 @@ export function BoardCanvas({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['board', boardId] }),
   });
 
+  // Done by the Host, which saves the card on the other board before removing it here. It is not
+  // part of this board's undo history.
+  const moveCards = useMutation({
+    mutationFn: async ({ ids, to }: { ids: string[]; to: string }) => {
+      for (const id of ids) {
+        await api(`/boards/${boardId}/cards/${id}/move`, { method: 'POST', body: { boardId: to } });
+      }
+    },
+    onSuccess: () => setSelected(new Set()),
+  });
+
   const statuses = useStatuses(projectId);
   const statusName = new Map((statuses.data ?? []).map((s) => [s.id, s.name]));
 
@@ -817,6 +862,11 @@ export function BoardCanvas({
           {errorText(moveTask.error)}
         </p>
       )}
+      {errorText(moveCards.error) && (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(moveCards.error)}
+        </p>
+      )}
       {picture.error && (
         <p role="alert" className="text-sm text-danger">
           {picture.error.message}
@@ -881,6 +931,7 @@ export function BoardCanvas({
                     card?.kind !== 'heading' && !isSelected && 'border-line',
                     card?.kind === 'column' && 'bg-surface-2',
                     placement && 'bg-accent/5 font-medium',
+                    dropBoard === shape.id && 'ring-4 ring-accent',
                   )}
                 >
                   {card && (
@@ -1011,6 +1062,19 @@ export function BoardCanvas({
                       setMenu(null);
                     }}
                   />
+                  {[
+                    ...placements.map((p) => ({ id: p.item.childBoardId, title: p.item.title })),
+                    ...(parent ? [parent] : []),
+                  ].map((target) => (
+                    <MenuItem
+                      key={target.id}
+                      label={`Move to ${target.title}`}
+                      onSelect={() => {
+                        moveCards.mutate({ ids: [menuCard.id], to: target.id });
+                        setMenu(null);
+                      }}
+                    />
+                  ))}
                   <MenuItem
                     label="Duplicate"
                     onSelect={() => {

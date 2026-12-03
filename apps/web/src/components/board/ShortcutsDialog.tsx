@@ -19,6 +19,8 @@ const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
       ['Double-click', 'Write in a card, or open a board or document'],
       ['Right-click', 'More actions'],
       ['Delete or Backspace', 'Delete the selected cards'],
+      ['Alt + U', 'Move the selected cards to Unsorted'],
+      ['Drag onto a board card', 'Move into that board'],
       ['Ctrl + Z', 'Undo'],
       ['Ctrl + Y or Ctrl + Shift + Z', 'Redo'],
       ['Esc', 'Leave a card, or clear the selection'],
