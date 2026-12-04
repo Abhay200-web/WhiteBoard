@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { templateCards } from './boardTemplates';
 import { cardSchema } from './cards';
 import { colourName } from './colour';
 
@@ -74,5 +75,16 @@ describe('card shapes', () => {
 
   it('refuses a line without its direction flags', () => {
     expect(cardSchema.safeParse({ ...place, kind: 'line' }).success).toBe(false);
+  });
+});
+
+describe('to-do card', () => {
+  const todo = { id: 't', kind: 'todo', x: 0, y: 0, width: 260, height: 120, title: '' };
+  const item = { text: 'a', done: false };
+
+  it('holds a checklist within its limits, and a board template keeps it', () => {
+    const card = cardSchema.parse({ ...todo, items: [item] });
+    expect(templateCards([card])).toEqual([card]);
+    expect(cardSchema.safeParse({ ...todo, items: Array(101).fill(item) }).success).toBe(false);
   });
 });

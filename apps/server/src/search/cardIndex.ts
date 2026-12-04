@@ -21,6 +21,8 @@ export function cardWords(card: Card): { title: string; body: string } | null {
       return { title: card.name, body: '' };
     case 'table':
       return { title: '', body: card.cells.flat().join(' ') };
+    case 'todo':
+      return { title: card.title, body: card.items.map((item) => item.text).join(' ') };
     case 'document':
       return { title: card.title, body: documentPlainText(card.doc) };
     case 'line':
