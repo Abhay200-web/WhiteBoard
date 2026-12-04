@@ -21,8 +21,20 @@ export const CARD_KINDS = [
   'task',
   'table',
   'document',
+  'todo',
 ] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
+
+/** The emoji offered on a card. Any short text is read back, so the list can grow later. */
+export const REACTION_EMOJI = ['👍', '❤️', '😄', '🎉', '👀', '✅'] as const;
+
+/** One person's reaction to a card. The name is kept as written at the time. */
+export const reactionSchema = z.object({
+  emoji: z.string().min(1).max(16),
+  userId: z.string().min(1),
+  name: z.string().max(200),
+});
+export type Reaction = z.infer<typeof reactionSchema>;
 
 const place = {
   id: z.string().min(1),
@@ -30,12 +42,22 @@ const place = {
   y: z.number().finite(),
   width: z.number().finite().positive(),
   height: z.number().finite().positive(),
+  /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
+  z: z.number().finite().optional(),
+  reactions: z.array(reactionSchema).max(300).optional(),
+  /** Parked in the board's Unsorted inbox: not drawn on the canvas until it is placed. */
+  unsorted: z.boolean().optional(),
 };
+
+export const MAX_NOTE_TEXT = 5000;
 
 export const noteCardSchema = z.object({
   ...place,
   kind: z.literal('note'),
-  text: z.string().max(5000),
+  /** The note's plain words, one block per line: what search, the picture and old notes use. */
+  text: z.string().max(MAX_NOTE_TEXT),
+  /** The formatted text, once the note has been written in the rich-text box. */
+  doc: richTextDocSchema.nullish(),
 });
 
 /** Large text with no box: a section title on a board. */
@@ -135,6 +157,19 @@ export const documentCardSchema = z.object({
   doc: richTextDocSchema,
 });
 
+/** A to-do card's size limits. */
+export const MAX_TODO_ITEMS = 100;
+export const MAX_TODO_TITLE = 120;
+
+/** A checklist with an optional title (empty = none). */
+export const todoCardSchema = z.object({
+  ...place,
+  kind: z.literal('todo'),
+  title: z.string().max(MAX_TODO_TITLE),
+  items: z.array(z.object({ text: z.string().max(500), done: z.boolean() })).max(MAX_TODO_ITEMS),
+});
+export type TodoItem = z.infer<typeof todoCardSchema>['items'][number];
+
 /** A straight line across its box. `reversed` draws it from the bottom-left corner; `arrow` adds a head at the end. */
 export const lineCardSchema = z.object({
   ...place,
@@ -156,6 +191,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
   taskCardSchema,
   tableCardSchema,
   documentCardSchema,
+  todoCardSchema,
 ]);
 export type Card = z.infer<typeof cardSchema>;
 

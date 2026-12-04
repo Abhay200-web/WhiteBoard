@@ -13,6 +13,8 @@ import {
   readCards,
   removeCard,
   writeCard,
+  orderCard,
+  toggleReaction,
 } from './cards';
 
 const note: Card = { id: 'n1', kind: 'note', x: 10, y: 20, width: 200, height: 120, text: 'Hi' };
@@ -134,5 +136,36 @@ describe('finding the column under a point', () => {
     expect(editField(heading, 'Phase 2')).toEqual({ text: 'Phase 2' });
     expect(editField(swatch, ' #1E88E5 ')).toEqual({ color: '#1e88e5' });
     expect(editField(swatch, 'blue')).toBeNull();
+  });
+});
+
+describe('card order', () => {
+  it('brings to front and sends to back, and a new card still goes on top', () => {
+    const doc = new Y.Doc();
+    const add = (id: string) =>
+      writeCard(doc, { id, kind: 'note', x: 0, y: 0, width: 10, height: 10, text: '' });
+    const order = () => readCards(doc).map((c) => c.id);
+    add('a');
+    add('b');
+    orderCard(doc, 'a', 'front');
+    expect(order()).toEqual(['b', 'a']);
+    add('c');
+    expect(order()).toEqual(['b', 'a', 'c']);
+    orderCard(doc, 'c', 'back');
+    expect(order()).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('reactions', () => {
+  it('adds a reaction per person and emoji, and takes it back on a second press', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, { id: 'a', kind: 'note', x: 0, y: 0, width: 10, height: 10, text: '' });
+    const ana = { emoji: '👍', userId: 'u1', name: 'Ana' };
+    const ben = { emoji: '👍', userId: 'u2', name: 'Ben' };
+    toggleReaction(doc, 'a', ana);
+    toggleReaction(doc, 'a', ben);
+    expect(readCards(doc)[0]!.reactions).toEqual([ana, ben]);
+    toggleReaction(doc, 'a', ana);
+    expect(readCards(doc)[0]!.reactions).toEqual([ben]);
   });
 });

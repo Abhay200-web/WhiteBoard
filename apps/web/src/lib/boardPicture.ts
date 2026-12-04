@@ -1,6 +1,6 @@
 import { colourName, documentWordCount, wordsLabel, type Card } from '@whiteboard/core';
 
-import { tableColumns } from './cards';
+import { reactionGroups, tableColumns } from './cards';
 
 /**
  * A board as a PNG picture, drawn from its live document onto a canvas in the browser, so the
@@ -213,6 +213,17 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
         const next = textBlock(ctx, c.title || c.url, { ...c, height: 46 }, PAD, BOLD, COLOR.text);
         if (c.description) textBlock(ctx, c.description, c, next + 2, FONT, COLOR.muted);
       });
+    case 'todo':
+      return box(ctx, c, COLOR.card, () => {
+        let top = PAD;
+        if (c.title) top = textBlock(ctx, c.title, { ...c, height: 34 }, top, BOLD, COLOR.text) + 6;
+        for (const item of c.items) {
+          if (top > c.height - PAD) break;
+          const color = item.done ? COLOR.muted : COLOR.text;
+          const mark = item.done ? '☑' : '☐';
+          top = textBlock(ctx, `${mark} ${item.text}`, c, top, FONT, color) + 6;
+        }
+      });
     case 'document':
       return box(ctx, c, COLOR.card, () => {
         const next = textBlock(
@@ -252,7 +263,18 @@ export function drawBoard(ctx: Ctx, input: PictureInput, bounds: Rect, scale: nu
   ctx.setTransform(scale, 0, 0, scale, -bounds.x * scale, -bounds.y * scale);
   ctx.fillStyle = COLOR.background;
   ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
-  for (const c of input.cards) card(ctx, c, input);
+  for (const c of input.cards) {
+    card(ctx, c, input);
+    if (c.reactions?.length) {
+      const text = reactionGroups(c.reactions)
+        .map((g) => `${g.emoji} ${g.people.length}`)
+        .join('   ');
+      ctx.textBaseline = 'top';
+      ctx.font = SMALL;
+      ctx.fillStyle = COLOR.text;
+      ctx.fillText(text, c.x, c.y + c.height + 4);
+    }
+  }
   for (const b of input.boards) {
     box(ctx, b, COLOR.board, () => {
       ctx.textBaseline = 'top';

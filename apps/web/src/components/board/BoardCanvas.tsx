@@ -2,6 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BOARD_ITEM_SIZE,
   EMPTY_RICH_TEXT_DOC,
+  MAX_NOTE_TEXT,
+  documentLines,
+  richTextDocSchema,
   type BoardItem,
   type Card,
   type LinkPreview,
@@ -13,6 +16,7 @@ import {
   panBy,
   resizeItem,
   screenToBoard,
+  fitRect,
   selectIds,
   visibleRect,
   zoomAt,
@@ -22,6 +26,7 @@ import {
 } from '@whiteboard/canvas';
 import { Button, cn } from '@whiteboard/ui';
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -34,7 +39,7 @@ import type * as Y from 'yjs';
 
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
-import { boardPng, type PictureTask } from '../../lib/boardPicture';
+import { boardPng, pictureBounds, type PictureTask } from '../../lib/boardPicture';
 import { useDocVersion } from '../../lib/boardSync';
 import { fetchFileBlob } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
@@ -44,7 +49,10 @@ import {
   columnAt,
   createUndoManager,
   editField,
+  orderCard,
+  toggleReaction,
   patchCard,
+  todoHeight,
   readCards,
   readPlacement,
   removeCard,
@@ -55,7 +63,11 @@ import { CardBody } from './CardBody';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
 import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
+import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from './PresentationBar';
+import { ReactionChips, ReactionPicker } from './Reactions';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
+import { UNSORTED_DRAG_TYPE, UnsortedPanel } from './UnsortedPanel';
 
 /** Positions snap to this grid, in board units. */
 const GRID = 8;
@@ -73,6 +85,7 @@ const SIZE = {
   task: { width: 220, height: 110 },
   table: { width: 360, height: 160 },
   document: { width: 260, height: 160 },
+  todo: { width: 260, height: 120 },
 } as const;
 
 /** How far a duplicate is offset from its original, in board units. */
@@ -123,6 +136,7 @@ export function BoardCanvas({
   title,
   doc,
   items,
+  parent,
 }: {
   boardId: string;
   projectId: string;
@@ -130,6 +144,8 @@ export function BoardCanvas({
   title: string;
   doc: Y.Doc;
   items: BoardItem[];
+  /** The board this one sits on, if any. */
+  parent?: { id: string; title: string };
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -154,17 +170,31 @@ export function BoardCanvas({
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
-    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply'
+    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply' | 'shortcuts'
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
+  /** Set while the board is presented: the view to return to, and the cards selected at the start. */
+  const [presenting, setPresenting] = useState<null | {
+    previous: Viewport;
+    focus: ReadonlySet<string>;
+    options: PresentationOptions;
+  }>(null);
+  const locked = presenting?.options.preventEditing ?? false;
   const drag = useRef<Drag | null>(null);
   const lastPress = useRef<{ id: string; at: number } | null>(null);
   const previewRef = useRef(preview);
   const viewRef = useRef(view);
   viewRef.current = view;
 
-  const cards = useMemo(() => readCards(doc), [doc, version]);
+  const allCards = useMemo(() => readCards(doc), [doc, version]);
+  /** The cards on the canvas; the others wait in the Unsorted inbox. */
+  const cards = useMemo(() => allCards.filter((c) => !c.unsorted), [allCards]);
+  const unsorted = useMemo(() => allCards.filter((c) => c.unsorted), [allCards]);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const inbox = useRef<HTMLElement>(null);
+  /** The child board a dragged card is over, which it would move into. */
+  const [dropBoard, setDropBoard] = useState<string | null>(null);
   const placements = useMemo(
     () =>
       items.map((item) => ({
@@ -197,7 +227,41 @@ export function BoardCanvas({
     () => everything.map((shape) => preview.get(shape.id) ?? shape),
     [everything, preview],
   );
-  const onScreen = itemsInRect(shown, visibleRect(view, size));
+  const onScreen = itemsInRect(shown, visibleRect(view, size)).filter(
+    (s) => !(presenting?.options.hideComments && cardsById.get(s.id)?.kind === 'comment'),
+  );
+
+  /** Fits the whole window to the focused cards, or to the whole board; never past actual size. */
+  function frame(focus: ReadonlySet<string>, options: PresentationOptions) {
+    const chosen = options.focusSelected ? everything.filter((s) => focus.has(s.id)) : [];
+    const window_ = { width: window.innerWidth, height: window.innerHeight };
+    const fitted = fitRect(pictureBounds(chosen.length > 0 ? chosen : everything), window_);
+    // Card text does not grow with the zoom, so zooming past actual size would only add space.
+    const middle = { x: window_.width / 2, y: window_.height / 2 };
+    setView(fitted.zoom > 1 ? zoomAt(fitted, middle, 1 / fitted.zoom) : fitted);
+  }
+
+  function startPresenting() {
+    setPresenting({ previous: view, focus: selected, options: DEFAULT_PRESENTATION });
+    setSelected(new Set());
+    setMenu(null);
+    frame(selected, DEFAULT_PRESENTATION);
+  }
+
+  function changePresentation(options: PresentationOptions) {
+    if (!presenting) return;
+    if (options.focusSelected !== presenting.options.focusSelected)
+      frame(presenting.focus, options);
+    if (options.preventEditing) setSelected(new Set());
+    setPresenting({ ...presenting, options });
+  }
+
+  function stopPresenting() {
+    if (!presenting) return;
+    setView(presenting.previous);
+    setSelected(presenting.focus);
+    setPresenting(null);
+  }
 
   function setPreviewBoth(next: Map<string, CanvasItem>) {
     previewRef.current = next;
@@ -221,9 +285,28 @@ export function BoardCanvas({
   // Keys: Delete removes the selected cards; Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) undo and redo.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editing || (e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName))) {
+      // Quiet while something else has the keys: a card or a document being written, or a dialog.
+      const typing =
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox');
+      if (editing || openDocument || dialog || typing) return;
+      if (e.ctrlKey && e.altKey && e.code === 'KeyP') {
+        e.preventDefault();
+        if (presenting) stopPresenting();
+        else startPresenting();
         return;
       }
+      if (e.key === 'Escape' && presenting) {
+        stopPresenting();
+        return;
+      }
+      if (locked) return;
+      if (e.altKey && !e.ctrlKey && e.code === 'KeyU') {
+        e.preventDefault();
+        park(selected);
+        return;
+      }
+      if (e.key === '?') setDialog('shortcuts');
       if (e.key === 'Escape') {
         setSelected(new Set());
         setMenu(null);
@@ -242,7 +325,7 @@ export function BoardCanvas({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doc, undo, editing, selected, cardsById]);
+  });
 
   function pointIn(e: { clientX: number; clientY: number }) {
     const rect = surface.current!.getBoundingClientRect();
@@ -260,7 +343,8 @@ export function BoardCanvas({
       card?.kind === 'column' ||
       card?.kind === 'heading' ||
       card?.kind === 'swatch' ||
-      card?.kind === 'table'
+      card?.kind === 'table' ||
+      card?.kind === 'todo'
     )
       setEditing(id);
   }
@@ -336,15 +420,56 @@ export function BoardCanvas({
       next.set(shape.id, shape);
     }
     setPreviewBoth(next);
+    const holdsCards = d.mode === 'move' && [...d.ids].some((id) => cardsById.has(id));
+    setDropBoard(holdsCards ? (boardUnder(e, d.ids)?.item.id ?? null) : null);
+  }
+
+  /** The child board under the pointer that is not itself being dragged. */
+  function boardUnder(e: ReactPointerEvent, dragged: ReadonlySet<string>) {
+    const at = screenToBoard(viewRef.current, pointIn(e));
+    return placements.find(
+      ({ item, geometry: g }) =>
+        !dragged.has(item.id) &&
+        at.x >= g.x &&
+        at.x <= g.x + g.width &&
+        at.y >= g.y &&
+        at.y <= g.y + g.height,
+    );
   }
 
   function onPointerUp(e: ReactPointerEvent<HTMLDivElement>) {
     const d = drag.current;
     drag.current = null;
+    setDropBoard(null);
     if (surface.current?.hasPointerCapture(e.pointerId)) {
       surface.current.releasePointerCapture(e.pointerId);
     }
     if (!d || d.mode === 'pan') return;
+    // A press that turned into a drag is not the first half of a double-click.
+    if (previewRef.current.size > 0) lastPress.current = null;
+    // Cards let go over the open Unsorted panel are parked instead of moved.
+    const panel = inbox.current?.getBoundingClientRect();
+    if (
+      d.mode === 'move' &&
+      previewRef.current.size > 0 &&
+      panel &&
+      e.clientX >= panel.left &&
+      e.clientX <= panel.right &&
+      e.clientY >= panel.top &&
+      e.clientY <= panel.bottom
+    ) {
+      park(d.ids);
+      setPreviewBoth(new Map());
+      return;
+    }
+    // Cards let go over a child board move into that board's Unsorted inbox.
+    const into = d.mode === 'move' && previewRef.current.size > 0 && boardUnder(e, d.ids);
+    const moving = [...d.ids].filter((id) => cardsById.has(id));
+    if (into && moving.length > 0) {
+      moveCards.mutate({ ids: moving, to: into.item.childBoardId });
+      setPreviewBoth(new Map());
+      return;
+    }
     // Commit what the drag changed, then drop the preview. The drag is one undo step.
     for (const [id, shape] of previewRef.current) {
       const geometry = { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
@@ -434,6 +559,22 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addTodo() {
+    const { width, height } = SIZE.todo;
+    const id = crypto.randomUUID();
+    writeCard(doc, {
+      id,
+      kind: 'todo',
+      ...centreFor(width, height),
+      width,
+      height,
+      title: '',
+      items: [],
+    });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
   function addDocument() {
     const { width, height } = SIZE.document;
     const id = crypto.randomUUID();
@@ -511,9 +652,39 @@ export function BoardCanvas({
     setDialog(null);
   }
 
+  function react(cardId: string, emoji: string) {
+    if (!user) return;
+    undo.stopCapturing();
+    toggleReaction(doc, cardId, { emoji, userId: user.id, name: user.name });
+  }
+
+  /** Moves cards off the canvas into the Unsorted inbox, as one undo step. */
+  function park(ids: Iterable<string>) {
+    undo.stopCapturing();
+    doc.transact(() => {
+      for (const id of ids) if (cardsById.has(id)) patchCard(doc, id, { unsorted: true });
+    });
+    setSelected(new Set());
+  }
+
+  /** Puts a parked card on the canvas with its top-left corner at a board point. */
+  function place(id: string, at: { x: number; y: number }) {
+    const snap = (v: number) => Math.round(v / GRID) * GRID;
+    undo.stopCapturing();
+    patchCard(doc, id, { unsorted: false, x: snap(at.x), y: snap(at.y) });
+    setSelected(new Set([id]));
+  }
+
+  function placeInView(id: string) {
+    const card = unsorted.find((c) => c.id === id);
+    if (card) place(id, centreFor(card.width, card.height));
+  }
+
   function duplicate(card: Card) {
     const id = crypto.randomUUID();
-    writeCard(doc, { ...card, id, x: card.x + DUPLICATE_OFFSET, y: card.y + DUPLICATE_OFFSET });
+    // Without its place in the stack, the copy goes on top like any new card.
+    const { z: _z, reactions: _reactions, ...copy } = card;
+    writeCard(doc, { ...copy, id, x: card.x + DUPLICATE_OFFSET, y: card.y + DUPLICATE_OFFSET });
     setSelected(new Set([id]));
   }
 
@@ -521,6 +692,17 @@ export function BoardCanvas({
   const trashBoard = useMutation({
     mutationFn: (childId: string) => api(`/boards/${childId}/trash`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['board', boardId] }),
+  });
+
+  // Done by the Host, which saves the card on the other board before removing it here. It is not
+  // part of this board's undo history.
+  const moveCards = useMutation({
+    mutationFn: async ({ ids, to }: { ids: string[]; to: string }) => {
+      for (const id of ids) {
+        await api(`/boards/${boardId}/cards/${id}/move`, { method: 'POST', body: { boardId: to } });
+      }
+    },
+    onSuccess: () => setSelected(new Set()),
   });
 
   const statuses = useStatuses(projectId);
@@ -590,8 +772,17 @@ export function BoardCanvas({
   const menuPlacement = menu ? placementsById.get(menu.id) : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div role="toolbar" aria-label="Add to board" className="flex flex-wrap gap-2">
+    <div
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-2',
+        presenting && 'fixed inset-0 z-40 bg-surface',
+      )}
+    >
+      <div
+        role="toolbar"
+        aria-label="Add to board"
+        className={cn('flex flex-wrap gap-2', presenting && 'hidden')}
+      >
         <Button variant="secondary" onClick={addNote}>
           Note
         </Button>
@@ -600,6 +791,9 @@ export function BoardCanvas({
         </Button>
         <Button variant="secondary" onClick={addSwatch}>
           Colour
+        </Button>
+        <Button variant="secondary" onClick={addTodo}>
+          To-do
         </Button>
         <Button variant="secondary" onClick={addComment}>
           Comment
@@ -643,6 +837,19 @@ export function BoardCanvas({
         <Button variant="ghost" disabled={undo.redoStack.length === 0} onClick={() => undo.redo()}>
           Redo
         </Button>
+        <Button
+          variant="ghost"
+          aria-pressed={inboxOpen}
+          onClick={() => setInboxOpen((open) => !open)}
+        >
+          Unsorted ({unsorted.length})
+        </Button>
+        <Button variant="ghost" onClick={startPresenting}>
+          Present
+        </Button>
+        <Button variant="ghost" onClick={() => setDialog('shortcuts')}>
+          Shortcuts
+        </Button>
         <Button variant="ghost" loading={picture.isPending} onClick={() => picture.mutate()}>
           Download PNG
         </Button>
@@ -660,6 +867,11 @@ export function BoardCanvas({
           {errorText(moveTask.error)}
         </p>
       )}
+      {errorText(moveCards.error) && (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(moveCards.error)}
+        </p>
+      )}
       {picture.error && (
         <p role="alert" className="text-sm text-danger">
           {picture.error.message}
@@ -671,191 +883,316 @@ export function BoardCanvas({
         </p>
       )}
 
-      <div
-        ref={surface}
-        role="region"
-        aria-label="Board canvas"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        className="relative min-h-[60vh] flex-1 touch-none overflow-hidden rounded-lg border border-line bg-surface-2"
-      >
-        {onScreen.map((shape) => {
-          const at = boardToScreen(view, shape);
-          const card = cardsById.get(shape.id);
-          const placement = placementsById.get(shape.id);
-          const isSelected = selected.has(shape.id);
-          return (
-            <div
-              key={shape.id}
-              data-item={shape.id}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setSelected(selectIds(selected, [shape.id], 'replace'));
-                const rect = surface.current!.getBoundingClientRect();
-                setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
-              }}
-              style={{
-                left: at.x,
-                top: at.y,
-                width: shape.width * view.zoom,
-                height: shape.height * view.zoom,
-              }}
-              className={cn(
-                'absolute select-none overflow-hidden rounded-lg',
-                // A heading is plain text until it is selected: no box, no fill.
-                card?.kind === 'heading' && !isSelected
-                  ? 'border border-transparent'
-                  : 'border bg-surface shadow-sm',
-                isSelected ? 'border-accent ring-2 ring-accent' : '',
-                card?.kind !== 'heading' && !isSelected && 'border-line',
-                card?.kind === 'column' && 'bg-surface-2',
-                placement && 'bg-accent/5 font-medium',
-              )}
-            >
-              {card && (
-                <CardBody
-                  card={card}
-                  boardId={boardId}
-                  projectId={projectId}
-                  linkedStatus={
-                    card.kind === 'column' && card.statusId
-                      ? statusName.get(card.statusId)
-                      : undefined
-                  }
-                  editing={editing === card.id}
-                  onText={(value) => {
-                    const patch = editField(card, value);
-                    if (patch) patchCard(doc, card.id, patch);
+      <div className="flex min-h-0 flex-1 gap-2">
+        <div
+          ref={surface}
+          role="region"
+          aria-label="Board canvas"
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes(UNSORTED_DRAG_TYPE)) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            const id = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
+            if (!id) return;
+            e.preventDefault();
+            place(id, screenToBoard(view, pointIn(e)));
+          }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          className="relative min-h-[60vh] flex-1 touch-none overflow-hidden rounded-lg border border-line bg-surface-2"
+        >
+          {onScreen.map((shape) => {
+            const at = boardToScreen(view, shape);
+            const card = cardsById.get(shape.id);
+            const placement = placementsById.get(shape.id);
+            const isSelected = selected.has(shape.id);
+            const writing = card?.kind === 'note' && editing === card.id;
+            return (
+              <Fragment key={shape.id}>
+                <div
+                  data-item={shape.id}
+                  // Presented with editing prevented: nothing on the card can be pressed or focused.
+                  inert={locked}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setSelected(selectIds(selected, [shape.id], 'replace'));
+                    const rect = surface.current!.getBoundingClientRect();
+                    setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
                   }}
-                  onThread={(thread) => patchCard(doc, card.id, { thread })}
-                  onCells={(cells) => patchCard(doc, card.id, { cells })}
-                  onDoneEditing={() => setEditing(null)}
-                />
-              )}
-              {placement && (
-                <p className="p-2 text-sm">
-                  <span aria-hidden="true">▣ </span>
-                  {placement.item.title}
-                </p>
-              )}
-            </div>
-          );
-        })}
+                  style={{
+                    left: at.x,
+                    top: at.y,
+                    // A note being written is given room for its formatting buttons.
+                    width: Math.max(shape.width * view.zoom, writing ? 340 : 0),
+                    height: Math.max(shape.height * view.zoom, writing ? 240 : 0),
+                    zIndex: writing ? 10 : undefined,
+                  }}
+                  className={cn(
+                    'absolute select-none overflow-hidden rounded-lg',
+                    // A heading is plain text until it is selected: no box, no fill.
+                    card?.kind === 'heading' && !isSelected
+                      ? 'border border-transparent'
+                      : 'border bg-surface shadow-sm',
+                    isSelected ? 'border-accent ring-2 ring-accent' : '',
+                    card?.kind !== 'heading' && !isSelected && 'border-line',
+                    card?.kind === 'column' && 'bg-surface-2',
+                    placement && 'bg-accent/5 font-medium',
+                    dropBoard === shape.id && 'ring-4 ring-accent',
+                  )}
+                >
+                  {card && (
+                    <CardBody
+                      card={card}
+                      boardId={boardId}
+                      projectId={projectId}
+                      linkedStatus={
+                        card.kind === 'column' && card.statusId
+                          ? statusName.get(card.statusId)
+                          : undefined
+                      }
+                      editing={editing === card.id}
+                      onText={(value) => {
+                        const patch = editField(card, value);
+                        if (patch) patchCard(doc, card.id, patch);
+                      }}
+                      onThread={(thread) => patchCard(doc, card.id, { thread })}
+                      onNote={(written) => {
+                        // Too long to keep formatted: the words are kept rather than the card lost.
+                        const fits = richTextDocSchema.safeParse(written).success;
+                        patchCard(doc, card.id, {
+                          text: documentLines(written).slice(0, MAX_NOTE_TEXT),
+                          doc: fits ? written : null,
+                        });
+                      }}
+                      onCells={(cells) => patchCard(doc, card.id, { cells })}
+                      onTodo={(title, items) => {
+                        // Each save or tick is its own undo step, however quickly it follows the last one.
+                        undo.stopCapturing();
+                        // The card grows to show every item; it never shrinks by itself.
+                        const height = Math.max(card.height, todoHeight(title, items.length));
+                        patchCard(doc, card.id, { title, items, height });
+                      }}
+                      onDoneEditing={() => setEditing(null)}
+                    />
+                  )}
+                  {placement && (
+                    <p className="p-2 text-sm">
+                      <span aria-hidden="true">▣ </span>
+                      {placement.item.title}
+                    </p>
+                  )}
+                </div>
+                {card?.reactions && card.reactions.length > 0 && (
+                  <div
+                    aria-label="Reactions"
+                    role="group"
+                    inert={locked}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    style={{ left: at.x, top: at.y + shape.height * view.zoom + 4 }}
+                    className="absolute flex gap-1"
+                  >
+                    <ReactionChips
+                      reactions={card.reactions}
+                      userId={user?.id ?? ''}
+                      onToggle={(emoji) => react(card.id, emoji)}
+                    />
+                  </div>
+                )}
+              </Fragment>
+            );
+          })}
 
-        {selectedShape && (
-          <div
-            data-handle="se"
-            aria-label="Resize"
-            style={{
-              left: boardToScreen(view, selectedShape).x + selectedShape.width * view.zoom - 6,
-              top: boardToScreen(view, selectedShape).y + selectedShape.height * view.zoom - 6,
-            }}
-            className="absolute size-3 cursor-nwse-resize rounded-sm bg-accent"
-          />
-        )}
+          {presenting && (
+            <PresentationBar
+              options={presenting.options}
+              onChange={changePresentation}
+              onStop={stopPresenting}
+            />
+          )}
 
-        {menu && (menuCard || menuPlacement) && (
-          <ul
-            role="menu"
-            aria-label="Item actions"
-            style={{ left: menu.x, top: menu.y }}
-            className="absolute z-10 min-w-40 rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
-              <MenuItem
-                label="Rename"
-                onSelect={() => {
-                  setEditing(menuCard.id);
-                  setMenu(null);
-                }}
-              />
-            )}
-            {menuCard?.kind === 'column' &&
-              (statuses.data ?? []).map((s) => (
-                <MenuItem
-                  key={s.id}
-                  label={`Link to ${s.name}`}
-                  onSelect={() => {
-                    patchCard(doc, menuCard.id, { statusId: s.id });
+          {selectedShape && (
+            <div
+              data-handle="se"
+              aria-label="Resize"
+              style={{
+                left: boardToScreen(view, selectedShape).x + selectedShape.width * view.zoom - 6,
+                top: boardToScreen(view, selectedShape).y + selectedShape.height * view.zoom - 6,
+              }}
+              className="absolute size-3 cursor-nwse-resize rounded-sm bg-accent"
+            />
+          )}
+
+          {menu && (menuCard || menuPlacement) && (
+            <ul
+              role="menu"
+              aria-label="Item actions"
+              style={{ left: menu.x, top: menu.y }}
+              className="absolute z-10 min-w-40 rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              {menuCard && (
+                <ReactionPicker
+                  onPick={(emoji) => {
+                    react(menuCard.id, emoji);
                     setMenu(null);
                   }}
                 />
-              ))}
-            {menuCard?.kind === 'column' && menuCard.statusId && (
+              )}
+              {menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
+                <MenuItem
+                  label="Rename"
+                  onSelect={() => {
+                    setEditing(menuCard.id);
+                    setMenu(null);
+                  }}
+                />
+              )}
+              {menuCard?.kind === 'column' &&
+                (statuses.data ?? []).map((s) => (
+                  <MenuItem
+                    key={s.id}
+                    label={`Link to ${s.name}`}
+                    onSelect={() => {
+                      patchCard(doc, menuCard.id, { statusId: s.id });
+                      setMenu(null);
+                    }}
+                  />
+                ))}
+              {menuCard?.kind === 'column' && menuCard.statusId && (
+                <MenuItem
+                  label="Unlink status"
+                  onSelect={() => {
+                    patchCard(doc, menuCard.id, { statusId: null });
+                    setMenu(null);
+                  }}
+                />
+              )}
+              {menuCard && (
+                <>
+                  <MenuItem
+                    label="Move to Unsorted"
+                    onSelect={() => {
+                      park([menuCard.id]);
+                      setMenu(null);
+                    }}
+                  />
+                  {[
+                    ...placements.map((p) => ({ id: p.item.childBoardId, title: p.item.title })),
+                    ...(parent ? [parent] : []),
+                  ].map((target) => (
+                    <MenuItem
+                      key={target.id}
+                      label={`Move to ${target.title}`}
+                      onSelect={() => {
+                        moveCards.mutate({ ids: [menuCard.id], to: target.id });
+                        setMenu(null);
+                      }}
+                    />
+                  ))}
+                  <MenuItem
+                    label="Duplicate"
+                    onSelect={() => {
+                      duplicate(menuCard);
+                      setMenu(null);
+                    }}
+                  />
+                  <MenuItem
+                    label="Bring to front"
+                    onSelect={() => {
+                      undo.stopCapturing();
+                      orderCard(doc, menuCard.id, 'front');
+                      setMenu(null);
+                    }}
+                  />
+                  <MenuItem
+                    label="Send to back"
+                    onSelect={() => {
+                      undo.stopCapturing();
+                      orderCard(doc, menuCard.id, 'back');
+                      setMenu(null);
+                    }}
+                  />
+                </>
+              )}
+              {menuCard && (
+                <MenuItem
+                  label="Delete"
+                  onSelect={() => {
+                    removeCard(doc, menuCard.id);
+                    setSelected(new Set());
+                    setMenu(null);
+                  }}
+                />
+              )}
+              {menuPlacement && (
+                <MenuItem
+                  label="Open board"
+                  onSelect={() => navigate(`/boards/${menuPlacement.item.childBoardId}`)}
+                />
+              )}
+              {menuPlacement && (
+                <MenuItem
+                  label="Move board to trash"
+                  onSelect={() => {
+                    trashBoard.mutate(menuPlacement.item.childBoardId);
+                    setMenu(null);
+                  }}
+                />
+              )}
               <MenuItem
-                label="Unlink status"
+                label="Undo"
+                disabled={undo.undoStack.length === 0}
                 onSelect={() => {
-                  patchCard(doc, menuCard.id, { statusId: null });
+                  undo.undo();
                   setMenu(null);
                 }}
               />
-            )}
-            {menuCard && (
               <MenuItem
-                label="Duplicate"
+                label="Redo"
+                disabled={undo.redoStack.length === 0}
                 onSelect={() => {
-                  duplicate(menuCard);
+                  undo.redo();
                   setMenu(null);
                 }}
               />
-            )}
-            {menuCard && (
-              <MenuItem
-                label="Delete"
-                onSelect={() => {
-                  removeCard(doc, menuCard.id);
-                  setSelected(new Set());
-                  setMenu(null);
-                }}
+            </ul>
+          )}
+        </div>
+
+        {openedDocument?.kind === 'document' && (
+          <DocumentDialog
+            card={openedDocument}
+            boardId={boardId}
+            projectId={projectId}
+            onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
+            onClose={() => setOpenDocument(null)}
+          />
+        )}
+        {inboxOpen && !presenting && (
+          <UnsortedPanel
+            ref={inbox}
+            cards={unsorted}
+            onPlace={placeInView}
+            preview={(card) => (
+              <CardBody
+                card={card}
+                boardId={boardId}
+                projectId={projectId}
+                editing={false}
+                onText={() => {}}
+                onThread={() => {}}
+                onCells={() => {}}
+                onTodo={() => {}}
+                onNote={() => {}}
+                onDoneEditing={() => {}}
               />
             )}
-            {menuPlacement && (
-              <MenuItem
-                label="Open board"
-                onSelect={() => navigate(`/boards/${menuPlacement.item.childBoardId}`)}
-              />
-            )}
-            {menuPlacement && (
-              <MenuItem
-                label="Move board to trash"
-                onSelect={() => {
-                  trashBoard.mutate(menuPlacement.item.childBoardId);
-                  setMenu(null);
-                }}
-              />
-            )}
-            <MenuItem
-              label="Undo"
-              disabled={undo.undoStack.length === 0}
-              onSelect={() => {
-                undo.undo();
-                setMenu(null);
-              }}
-            />
-            <MenuItem
-              label="Redo"
-              disabled={undo.redoStack.length === 0}
-              onSelect={() => {
-                undo.redo();
-                setMenu(null);
-              }}
-            />
-          </ul>
+          />
         )}
       </div>
 
-      {openedDocument?.kind === 'document' && (
-        <DocumentDialog
-          card={openedDocument}
-          boardId={boardId}
-          projectId={projectId}
-          onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
-          onClose={() => setOpenDocument(null)}
-        />
-      )}
       {dialog === 'board' && (
         <NewBoardDialog
           boardId={boardId}
@@ -869,6 +1206,7 @@ export function BoardCanvas({
       {dialog === 'apply' && (
         <ApplyTemplateDialog boardId={boardId} onClose={() => setDialog(null)} />
       )}
+      {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === 'task' && (
         <TaskPickDialog
           projectId={projectId}

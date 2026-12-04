@@ -2,14 +2,24 @@ import {
   colourName,
   documentWordCount,
   HEX_COLOUR,
+  textToDocument,
+  MAX_TODO_TITLE,
   wordsLabel,
   type Card,
   type CardReply,
+  type TodoItem,
 } from '@whiteboard/core';
+import { RichTextEditor, RichTextView, type RichTextDoc } from '@whiteboard/editor';
 import { Button } from '@whiteboard/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { addTableColumn, addTableRow, setTableCell, tableColumns } from '../../lib/cards';
+import {
+  addTableColumn,
+  addTableRow,
+  addTodoItem,
+  setTableCell,
+  tableColumns,
+} from '../../lib/cards';
 import { fetchFileBlob } from '../../lib/files';
 import { saveBlob, useFileLink } from '../FilePreview';
 import { CommentBody } from './CommentBody';
@@ -25,6 +35,8 @@ export function CardBody({
   onText,
   onThread,
   onCells,
+  onTodo,
+  onNote,
   onDoneEditing,
 }: {
   card: Card;
@@ -33,12 +45,16 @@ export function CardBody({
   editing: boolean;
   /** The name of the task status a column is linked to, if any. */
   linkedStatus?: string;
-  /** The new text of a note, or the new title of a column. */
+  /** The new formatted text of a note. */
+  onNote: (doc: RichTextDoc) => void;
+  /** The new text of a heading or colour, or the new title of a column. */
   onText: (text: string) => void;
   /** The new thread of a comment card. */
   onThread: (thread: CardReply[]) => void;
   /** The new cells of a table card. */
   onCells: (cells: string[][]) => void;
+  /** The new title and items of a to-do card. */
+  onTodo: (title: string, items: TodoItem[]) => void;
   onDoneEditing: () => void;
 }) {
   switch (card.kind) {
@@ -66,29 +82,53 @@ export function CardBody({
         );
       }
       return <TableView cells={card.cells} />;
-    case 'comment':
-      return (
-        <CommentBody card={card} boardId={boardId} projectId={projectId} onThread={onThread} />
-      );
-    case 'note':
+    case 'todo':
       if (editing) {
         return (
-          <TextEditor
-            label="Note text"
-            value={card.text}
-            multiline
-            onCommit={(value) => {
-              onText(value);
+          <TodoEditor
+            title={card.title}
+            items={card.items}
+            onCommit={(title, items) => {
+              onTodo(title, items);
               onDoneEditing();
             }}
           />
         );
       }
       return (
-        <p className="h-full w-full overflow-hidden whitespace-pre-wrap p-2 text-sm">
-          {card.text || <span className="text-muted">Double-click to write</span>}
-        </p>
+        <TodoView
+          title={card.title}
+          items={card.items}
+          onToggle={(index) => onTodo(card.title, toggled(card.items, index))}
+        />
       );
+    case 'comment':
+      return (
+        <CommentBody card={card} boardId={boardId} projectId={projectId} onThread={onThread} />
+      );
+    case 'note': {
+      const written = card.doc ?? textToDocument(card.text);
+      if (editing) {
+        return (
+          <NoteEditor
+            doc={written}
+            onCommit={(doc) => {
+              if (doc) onNote(doc);
+              onDoneEditing();
+            }}
+          />
+        );
+      }
+      return (
+        <div className="h-full w-full overflow-hidden text-sm [&_.tiptap]:px-2">
+          {card.text ? (
+            <RichTextView value={written} />
+          ) : (
+            <p className="p-2 text-muted">Double-click to write</p>
+          )}
+        </div>
+      );
+    }
     case 'heading':
       if (editing) {
         return (
@@ -176,6 +216,163 @@ export function CardBody({
         </a>
       );
   }
+}
+
+const toggled = (items: readonly TodoItem[], index: number) =>
+  items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
+
+/** A button, not an input, so the board's keys (undo, delete) still work after a tick. */
+function TickBox({ item, onToggle }: { item: TodoItem; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={item.done}
+      aria-label={item.text || 'New item'}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={onToggle}
+      className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border text-xs leading-none ${
+        item.done ? 'border-accent bg-accent text-white' : 'border-muted'
+      }`}
+    >
+      {item.done && <span aria-hidden="true">✓</span>}
+    </button>
+  );
+}
+
+function TodoView({
+  title,
+  items,
+  onToggle,
+}: {
+  title: string;
+  items: TodoItem[];
+  onToggle: (index: number) => void;
+}) {
+  return (
+    <div className="h-full w-full overflow-hidden p-3 text-sm">
+      {title && <p className="truncate pb-2 font-semibold">{title}</p>}
+      {items.length === 0 && <p className="text-muted">Double-click to add to-dos</p>}
+      <ul className="flex flex-col gap-2">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-start gap-2">
+            <TickBox item={item} onToggle={() => onToggle(i)} />
+            <span className={`min-w-0 break-words ${item.done ? 'text-muted line-through' : ''}`}>
+              {item.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Edits a to-do list. Enter adds an item below; Backspace in an empty item removes it. The list is
+ * saved once, without its empty items, when focus leaves it; Escape leaves it too.
+ */
+function TodoEditor({
+  title,
+  items,
+  onCommit,
+}: {
+  title: string;
+  items: TodoItem[];
+  onCommit: (title: string, items: TodoItem[]) => void;
+}) {
+  const [name, setName] = useState(title);
+  const [draft, setDraft] = useState(items.length > 0 ? items : [{ text: '', done: false }]);
+  const [focus, setFocus] = useState(0);
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  // Runs after a new item is on screen, so it can take the focus.
+  useEffect(() => inputs.current[focus]?.focus(), [focus, draft.length]);
+
+  return (
+    <div
+      className="flex h-full w-full flex-col gap-2 overflow-y-auto p-3 text-sm"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+      }}
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        onCommit(
+          name.trim(),
+          draft.filter((item) => item.text.trim()),
+        );
+      }}
+    >
+      <input
+        aria-label="List title"
+        placeholder="Title (optional)"
+        maxLength={MAX_TODO_TITLE}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        className="w-full bg-transparent font-semibold outline-none"
+      />
+      {draft.map((item, i) => (
+        <div key={i} className="flex items-start gap-2">
+          <TickBox item={item} onToggle={() => setDraft(toggled(draft, i))} />
+          <input
+            ref={(el) => {
+              inputs.current[i] = el;
+            }}
+            aria-label={`Item ${i + 1}`}
+            placeholder="To-do"
+            maxLength={500}
+            value={item.text}
+            onFocus={() => setFocus(i)}
+            onChange={(e) =>
+              setDraft(draft.map((d, n) => (n === i ? { ...d, text: e.target.value } : d)))
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                const next = addTodoItem(draft, i);
+                if (!next) return;
+                setDraft(next);
+                setFocus(i + 1);
+              } else if (e.key === 'Backspace' && !item.text && draft.length > 1) {
+                e.preventDefault();
+                // Move first: removing the focused box would look like leaving the list.
+                inputs.current[i === 0 ? 1 : i - 1]?.focus();
+                setDraft(draft.toSpliced(i, 1));
+                setFocus(Math.max(0, i - 1));
+              }
+            }}
+            className={`min-w-0 flex-1 bg-transparent outline-none ${
+              item.done ? 'text-muted line-through' : ''
+            }`}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A note's rich-text box. Saved once, when focus leaves it (and only if changed); Escape leaves it. */
+function NoteEditor({
+  doc,
+  onCommit,
+}: {
+  doc: RichTextDoc;
+  onCommit: (doc: RichTextDoc | null) => void;
+}) {
+  const [draft, setDraft] = useState<RichTextDoc | null>(null);
+  return (
+    <div
+      className="h-full w-full overflow-y-auto"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
+      }}
+    >
+      <RichTextEditor label="Note text" value={doc} onChange={setDraft} autoFocus />
+    </div>
+  );
 }
 
 function TableView({ cells }: { cells: string[][] }) {
@@ -296,13 +493,11 @@ function SwatchEditor({ color, onCommit }: { color: string; onCommit: (value: st
 function TextEditor({
   label,
   value,
-  multiline = false,
   heading = false,
   onCommit,
 }: {
   label: string;
   value: string;
-  multiline?: boolean;
   heading?: boolean;
   onCommit: (value: string) => void;
 }) {
@@ -316,12 +511,7 @@ function TextEditor({
     },
     onPointerDown: (e: { stopPropagation: () => void }) => e.stopPropagation(),
   };
-  return multiline ? (
-    <textarea
-      {...common}
-      className="h-full w-full resize-none bg-transparent p-2 text-sm outline-none"
-    />
-  ) : (
+  return (
     <input
       {...common}
       className={

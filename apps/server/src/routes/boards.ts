@@ -7,6 +7,7 @@ import {
   commentRequestSchema,
   linkPreviewRequestSchema,
   linkPreviewSchema,
+  moveCardRequestSchema,
   boardSchema,
   applyBoardTemplateRequestSchema,
   createBoardRequestSchema,
@@ -19,6 +20,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
 import { findViewableBoard, type BoardRow } from '../boards/tree';
 import { LinkPreviewError, previewLink } from '../boards/linkPreview';
+import { moveCardToInbox } from '../boards/moveCard';
 import {
   documentDocx,
   documentMarkdown,
@@ -261,6 +263,24 @@ export const boardRoutes: FastifyPluginAsync<{
     const cards = findTemplateCards(db, request.auth!, parsed.data.templateId);
     if (!cards) return sendError(reply, 404, 'not_found', 'Template not found');
     await changeBoard(loaded.row.id, (doc) => replaceCards(doc, cards));
+    return reply.code(204).send();
+  });
+
+  /** Moves a card into the Unsorted inbox of a child board, or of the board above. */
+  app.post('/boards/:id/cards/:cardId/move', { preHandler: signedIn }, async (request, reply) => {
+    const parsed = moveCardRequestSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
+    const loaded = loadBoard(request, reply);
+    if (!loaded) return;
+    const { cardId } = request.params as { cardId: string };
+    const target = findViewableBoard(db, request.auth!, parsed.data.boardId);
+    const isNextTo =
+      target &&
+      (target.chain.at(-2)?.id === loaded.row.id || loaded.chain.at(-2)?.id === target.row.id);
+    if (!isNextTo) return sendError(reply, 404, 'not_found', 'Board not found');
+    if (!(await moveCardToInbox(changeBoard, loaded.row.id, target.row.id, cardId))) {
+      return sendError(reply, 404, 'not_found', 'Card not found');
+    }
     return reply.code(204).send();
   });
 

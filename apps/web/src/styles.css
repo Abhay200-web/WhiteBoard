@@ -2,6 +2,7 @@
 @import '@whiteboard/ui/tokens.css';
 /* Tailwind does not scan workspace packages on its own. */
 @source '../../../packages/ui/src';
+@source '../../../packages/editor/src';
 
 @theme {
   --color-bg: var(--wb-bg);

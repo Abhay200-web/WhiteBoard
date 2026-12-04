@@ -26,7 +26,7 @@ test('every text card keeps its text, and a double-click reopens its editor', as
   await page.reload();
   await expect(page.getByLabel('Connection')).toHaveText('Live', { timeout: 15_000 });
   await page.locator('[data-item]').filter({ hasText: 'Note kept' }).dblclick();
-  await expect(page.getByLabel('Note text')).toHaveValue('Note kept');
+  await expect(page.getByLabel('Note text')).toHaveText('Note kept');
   await page.keyboard.press('Escape');
 
   // Heading

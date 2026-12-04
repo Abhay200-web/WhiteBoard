@@ -36,6 +36,9 @@ export const itemGeometrySchema = z.object({
 });
 export type ItemGeometry = z.infer<typeof itemGeometrySchema>;
 
+/** Moving a card into the Unsorted inbox of a board next to this one: a child, or the parent. */
+export const moveCardRequestSchema = z.object({ boardId: z.string().min(1) });
+
 /** One step of the trail shown above a board: the board's name and id. */
 export const breadcrumbSchema = z.object({ id: z.string(), title: z.string() });
 

@@ -4,8 +4,11 @@ import {
   itemGeometrySchema,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
+  MAX_TODO_ITEMS,
   type Card,
   type ItemGeometry,
+  type Reaction,
+  type TodoItem,
 } from '@whiteboard/core';
 import * as Y from 'yjs';
 
@@ -18,14 +21,17 @@ import * as Y from 'yjs';
 const cardsOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>('cards');
 const placementsOf = (doc: Y.Doc) => doc.getMap<ItemGeometry>('items');
 
-/** Every card that matches its kind. Anything else in the document is skipped, not shown broken. */
+/**
+ * Every card that matches its kind, bottom-most first. Anything else in the document is skipped,
+ * not shown broken.
+ */
 export function readCards(doc: Y.Doc): Card[] {
   const cards: Card[] = [];
   for (const entry of cardsOf(doc).values()) {
     const parsed = cardSchema.safeParse(entry.toJSON());
     if (parsed.success) cards.push(parsed.data);
   }
-  return cards;
+  return cards.sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
 }
 
 /** Adds a card, or replaces every field of an existing one with the same id. */
@@ -34,8 +40,11 @@ export function writeCard(doc: Y.Doc, card: Card): void {
     const cards = cardsOf(doc);
     let entry = cards.get(card.id);
     if (!entry) {
+      // A new card goes on top, also when others have been brought to the front.
+      const top = Math.max(0, ...readCards(doc).map((c) => c.z ?? 0));
       entry = new Y.Map();
       cards.set(card.id, entry);
+      if (top > 0) entry.set('z', top);
     }
     for (const [key, value] of Object.entries(card)) entry.set(key, value);
   });
@@ -48,6 +57,32 @@ export function patchCard(doc: Y.Doc, id: string, patch: Partial<Card>): void {
     if (!entry) return;
     for (const [key, value] of Object.entries(patch)) entry.set(key, value);
   });
+}
+
+/** Puts a card above, or below, every other card on the board. */
+export function orderCard(doc: Y.Doc, id: string, to: 'front' | 'back'): void {
+  const others = readCards(doc)
+    .filter((c) => c.id !== id)
+    .map((c) => c.z ?? 0);
+  patchCard(doc, id, {
+    z: to === 'front' ? Math.max(0, ...others) + 1 : Math.min(0, ...others) - 1,
+  });
+}
+
+/** Adds a person's reaction to a card, or takes it back if it is already there. */
+export function toggleReaction(doc: Y.Doc, id: string, reaction: Reaction): void {
+  const card = readCards(doc).find((c) => c.id === id);
+  if (!card) return;
+  const all = card.reactions ?? [];
+  const rest = all.filter((r) => r.userId !== reaction.userId || r.emoji !== reaction.emoji);
+  patchCard(doc, id, { reactions: rest.length < all.length ? rest : [...all, reaction] });
+}
+
+/** Reactions gathered by emoji, in the order each emoji first appeared. */
+export function reactionGroups(reactions: readonly Reaction[]) {
+  const groups = new Map<string, Reaction[]>();
+  for (const r of reactions) groups.set(r.emoji, [...(groups.get(r.emoji) ?? []), r]);
+  return [...groups].map(([emoji, people]) => ({ emoji, people }));
 }
 
 export function removeCard(doc: Y.Doc, id: string): void {
@@ -118,6 +153,17 @@ export function addTableColumn(cells: readonly string[][]): string[][] | null {
   const columns = tableColumns(cells);
   if (columns >= MAX_TABLE_COLUMNS) return null;
   return padRows(cells, columns).map((r) => [...r, '']);
+}
+
+/** The list with an empty item added after `index`, or null when it is full. */
+export function addTodoItem(items: readonly TodoItem[], index: number): TodoItem[] | null {
+  if (items.length >= MAX_TODO_ITEMS) return null;
+  return items.toSpliced(index + 1, 0, { text: '', done: false });
+}
+
+/** The height a to-do card needs to show its title and items, in board units (on the grid). */
+export function todoHeight(title: string, items: number): number {
+  return Math.ceil((24 + (title ? 28 : 0) + Math.max(1, items) * 28) / 8) * 8;
 }
 
 /**
