@@ -142,6 +142,27 @@ describe('board templates', () => {
     ).toBe(201);
   });
 
+  it('keeps stacked cards in their column when the cards get new ids', async () => {
+    const manager = await staff();
+    const boardId = await rootBoard(manager);
+    const saved = await call('POST', '/board-templates', manager.token, {
+      name: 'Stack',
+      cards: [
+        { ...place, id: 'note', kind: 'note', text: 'Inside', columnId: 'col', slot: 0 },
+        { ...place, id: 'col', kind: 'column', title: 'Ideas' },
+        { ...place, id: 'l', kind: 'line', reversed: false, arrow: true, from: 'col', to: 'note' },
+      ],
+    });
+    const child = await call('POST', `/boards/${boardId}/boards`, manager.token, {
+      templateId: (saved.json() as { id: string }).id,
+    });
+    const cards = storedCards((child.json() as { id: string }).id);
+    const column = cards.find((c) => c.kind === 'column')!;
+    const note = cards.find((c) => c.kind === 'note')!;
+    expect(note).toMatchObject({ columnId: column.id, slot: 0 });
+    expect(cards.find((c) => c.kind === 'line')).toMatchObject({ from: column.id, to: note.id });
+  });
+
   it('keeps saved templates from freelancers, and lets only the saver or an admin delete one', async () => {
     const manager = await staff();
     const colleague = await staff();

@@ -134,6 +134,31 @@ describe('trash and restore', () => {
     expect((await call('GET', `/boards/${child.id}`, manager.token)).statusCode).toBe(200);
   });
 
+  it('lists only the trashed boards that can be restored now', async () => {
+    const manager = await staff();
+    const projectId = await projectWith(manager);
+    const root = await rootOf(manager, projectId);
+    const create = async (on: string, title: string) =>
+      (await call('POST', `/boards/${on}/boards`, manager.token, { title })).json() as {
+        id: string;
+      };
+    const parent = await create(root.id, 'Parent');
+    const inside = await create(parent.id, 'Inside');
+    const bin = async () =>
+      (
+        (await call('GET', `/projects/${projectId}/boards/trash`, manager.token)).json() as {
+          id: string;
+        }[]
+      ).map((b) => b.id);
+
+    await call('POST', `/boards/${inside.id}/trash`, manager.token);
+    await call('POST', `/boards/${parent.id}/trash`, manager.token);
+    expect(await bin()).toEqual([parent.id]);
+
+    await call('POST', `/boards/${parent.id}/restore`, manager.token);
+    expect(await bin()).toEqual([inside.id]);
+  });
+
   it('hides everything nested in a trashed board until that board is restored', async () => {
     const manager = await staff();
     const projectId = await projectWith(manager);

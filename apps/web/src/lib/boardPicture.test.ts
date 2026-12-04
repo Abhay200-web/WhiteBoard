@@ -106,6 +106,7 @@ describe('board picture', () => {
     expect(texts()).toEqual([
       'Big idea',
       'Doing',
+      '0 cards',
       'Tasks dropped here become:',
       'In progress',
       'Poster',

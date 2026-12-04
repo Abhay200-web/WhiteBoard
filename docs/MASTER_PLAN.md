@@ -120,7 +120,7 @@ All of this is merged into `develop`. Details, tests and per-step gaps are in `P
 | Item | Notes |
 |---|---|
 | Phase D | Gantt with dependencies, recurring tasks, time tracking, sketch / map / video / audio cards, optional SMTP email. Needs a step plan |
-| Spec items without a step | Note colours, column stacking, attached lines, card and board trash screens, grid, paste and drop, align, card colour / labels / lock, remaining settings. See `PROGRESS.md` |
+| Spec items without a step | Note colours, column collapse and colour, line styles, grid, paste and drop, align, card colour / labels / lock, remaining settings. See `PROGRESS.md` |
 | Milanote-style interface | Owner request (2026-11-15). Needs a step plan |
 | Host upgrade | The installer must stop the Windows service before replacing the app |
 | Content Security Policy | Still off for the desktop window |

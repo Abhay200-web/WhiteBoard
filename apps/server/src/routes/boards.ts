@@ -106,6 +106,26 @@ export const boardRoutes: FastifyPluginAsync<{
     return false;
   }
 
+  /**
+   * The trashed boards that can be restored now: one nested in another trashed board waits until
+   * that one is back.
+   */
+  function restorable(projectId: string, trashed: BoardRow[]) {
+    const links = db
+      .select({ child: boardItems.childBoardId, parent: boards.id, trashedAt: boards.trashedAt })
+      .from(boardItems)
+      .innerJoin(boards, eq(boards.id, boardItems.boardId))
+      .where(eq(boards.projectId, projectId))
+      .all();
+    const parents = new Map(links.map((link) => [link.child, link]));
+    return trashed.filter((row) => {
+      for (let up = parents.get(row.id); up; up = parents.get(up.parent)) {
+        if (up.trashedAt) return false;
+      }
+      return true;
+    });
+  }
+
   // The root board is created on the first visit to the project, so no project is left without one.
   app.get('/projects/:id/boards/root', { preHandler: signedIn }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -146,7 +166,7 @@ export const boardRoutes: FastifyPluginAsync<{
       .where(and(eq(boards.projectId, id), eq(boards.isRoot, false), isNotNull(boards.trashedAt)))
       .orderBy(desc(boards.trashedAt))
       .all();
-    return boardListSchema.parse(rows.map(summary));
+    return boardListSchema.parse(restorable(id, rows).map(summary));
   });
 
   app.get('/boards/:id', { preHandler: signedIn }, async (request, reply) => {
