@@ -66,6 +66,7 @@ import {
   columnMembers,
   connectCards,
   shiftCards,
+  setLabel,
   unheld,
   createUndoManager,
   detach,
@@ -100,6 +101,7 @@ import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './Templ
 import { DocumentDialog } from './DocumentDialog';
 import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from './PresentationBar';
 import { ReactionChips, ReactionPicker } from './Reactions';
+import { LabelsDialog, LabelTags } from './Labels';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 import { TrashedBoards, trashedBoardsKey } from './TrashedBoards';
@@ -222,7 +224,16 @@ export function BoardCanvas({
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
-    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply' | 'shortcuts'
+    | null
+    | 'link'
+    | 'image'
+    | 'file'
+    | 'task'
+    | 'board'
+    | 'template'
+    | 'apply'
+    | 'shortcuts'
+    | 'labels'
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -240,6 +251,8 @@ export function BoardCanvas({
   const hover = useRef<Point | null>(null);
   /** Something about the last paste worth telling. */
   const [notice, setNotice] = useState<string | null>(null);
+  /** The cards whose labels are being edited. */
+  const [labelling, setLabelling] = useState<string[]>([]);
   /** Where a card asked for through a dialog goes; the middle of the view when not set. */
   const [dialogAt, setDialogAt] = useState<Point>();
   const previewRef = useRef(preview);
@@ -1485,22 +1498,29 @@ export function BoardCanvas({
                     </p>
                   )}
                 </div>
-                {card?.reactions && card.reactions.length > 0 && (
+                {card && (card.labels?.length || card.reactions?.length) ? (
                   <div
-                    aria-label="Reactions"
-                    role="group"
-                    inert={locked}
-                    onPointerDown={(e) => e.stopPropagation()}
                     style={{ left: at.x, top: at.y + shape.height * view.zoom + 4 }}
-                    className="absolute flex gap-1"
+                    className="pointer-events-none absolute flex items-center gap-1"
                   >
-                    <ReactionChips
-                      reactions={card.reactions}
-                      userId={user?.id ?? ''}
-                      onToggle={(emoji) => react(card.id, emoji)}
-                    />
+                    <LabelTags labels={card.labels ?? []} />
+                    {card.reactions && card.reactions.length > 0 && (
+                      <div
+                        aria-label="Reactions"
+                        role="group"
+                        inert={locked}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="pointer-events-auto flex gap-1"
+                      >
+                        <ReactionChips
+                          reactions={card.reactions}
+                          userId={user?.id ?? ''}
+                          onToggle={(emoji) => react(card.id, emoji)}
+                        />
+                      </div>
+                    )}
                   </div>
-                )}
+                ) : null}
               </Fragment>
             );
           })}
@@ -1678,6 +1698,16 @@ export function BoardCanvas({
               )}
               {menuCard && (
                 <>
+                  {targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                    <MenuItem
+                      label="Labels"
+                      onSelect={() => {
+                        setLabelling(targets.filter((id) => cardsById.get(id)!.kind !== 'line'));
+                        setDialog('labels');
+                        setMenu(null);
+                      }}
+                    />
+                  )}
                   <MenuItem
                     label={lockAll ? 'Lock position' : 'Unlock position'}
                     onSelect={() => patchAll(targets, { locked: lockAll })}
@@ -1835,6 +1865,17 @@ export function BoardCanvas({
         <ApplyTemplateDialog boardId={boardId} onClose={() => setDialog(null)} />
       )}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'labels' && (
+        <LabelsDialog
+          cards={cards}
+          ids={labelling}
+          onSet={(name, on) => {
+            undo.stopCapturing();
+            setLabel(doc, labelling, name, on);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'task' && (
         <TaskPickDialog
           projectId={projectId}

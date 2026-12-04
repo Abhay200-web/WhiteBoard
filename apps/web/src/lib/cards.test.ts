@@ -10,6 +10,9 @@ import {
   detach,
   connectCards,
   shiftCards,
+  boardLabels,
+  setLabel,
+  STACK,
   unheld,
   dropCards,
   duplicateCard,
@@ -495,5 +498,30 @@ describe('locked cards', () => {
     const made = readCards(doc).find((c) => c.id === copy)!;
     expect(made.tint).toBe('#3366cc');
     expect(made.locked).toBeUndefined();
+  });
+});
+
+describe('labels', () => {
+  it('are added once, offered across the board, and taken off', () => {
+    const doc = new Y.Doc();
+    for (const id of ['a', 'b']) writeCard(doc, { ...note, id });
+    setLabel(doc, ['a'], 'Urgent', true);
+    setLabel(doc, ['a', 'b'], 'Urgent', true);
+    setLabel(doc, ['b'], 'Idea', true);
+    expect(boardLabels(readCards(doc))).toEqual(['Idea', 'Urgent']);
+    expect(readCards(doc).map((c) => c.labels)).toEqual([['Urgent'], ['Urgent', 'Idea']]);
+    setLabel(doc, ['a', 'b'], 'Urgent', false);
+    expect(boardLabels(readCards(doc))).toEqual(['Idea']);
+  });
+
+  it('get room under a card in a column', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, { id: 'col', kind: 'column', x: 0, y: 0, width: 260, height: 40, title: 'T' });
+    writeCard(doc, { ...note, id: 'a', columnId: 'col', slot: 1 });
+    writeCard(doc, { ...note, id: 'b', columnId: 'col', slot: 2 });
+    const below = () => readCards(doc).find((c) => c.id === 'b')!.y;
+    const before = below();
+    setLabel(doc, ['a'], 'Idea', true);
+    expect(below() - before).toBe(STACK.under);
   });
 });
