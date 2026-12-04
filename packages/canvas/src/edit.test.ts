@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { moveItems, resizeItem } from './edit';
+import { alignItems, moveItems, resizeItem } from './edit';
 import type { CanvasItem } from './items';
 
 const start: CanvasItem[] = [
@@ -56,5 +56,27 @@ describe('resizeItem', () => {
 
   it('snaps the moved edge to the grid', () => {
     expect(resizeItem(box, 'se', 23, 0, 16, 10)).toMatchObject({ width: 220 });
+  });
+});
+
+describe('alignItems', () => {
+  const items = [
+    { id: 'a', x: 0, y: 0, width: 100, height: 40 },
+    { id: 'b', x: 200, y: 100, width: 60, height: 100 },
+  ];
+
+  it('lines items up on an edge of the box around them', () => {
+    expect(alignItems(items, 'left').map((i) => [i.x, i.y])).toEqual([
+      [0, 0],
+      [0, 100],
+    ]);
+    expect(alignItems(items, 'right').map((i) => i.x)).toEqual([160, 200]);
+    expect(alignItems(items, 'bottom').map((i) => i.y)).toEqual([160, 100]);
+    expect(alignItems(items, 'top').map((i) => i.y)).toEqual([0, 0]);
+  });
+
+  it('lines items up on their middles', () => {
+    expect(alignItems(items, 'centre').map((i) => i.x)).toEqual([80, 100]);
+    expect(alignItems(items, 'middle').map((i) => i.y)).toEqual([80, 50]);
   });
 });

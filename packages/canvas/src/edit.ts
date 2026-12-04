@@ -25,6 +25,24 @@ export function moveItems(
   );
 }
 
+export const ALIGNMENTS = ['left', 'centre', 'right', 'top', 'middle', 'bottom'] as const;
+export type Alignment = (typeof ALIGNMENTS)[number];
+
+/** The items lined up on one edge, or on the middle, of the box around all of them. */
+export function alignItems(items: readonly CanvasItem[], to: Alignment): CanvasItem[] {
+  const across = to === 'left' || to === 'centre' || to === 'right';
+  const at = (i: CanvasItem) => (across ? i.x : i.y);
+  const length = (i: CanvasItem) => (across ? i.width : i.height);
+  const start = Math.min(...items.map(at));
+  const end = Math.max(...items.map((i) => at(i) + length(i)));
+  // 0 for the near edge, a half for the middle, 1 for the far edge.
+  const share = to === 'left' || to === 'top' ? 0 : to === 'right' || to === 'bottom' ? 1 : 0.5;
+  return items.map((item) => {
+    const place = start + (end - start - length(item)) * share;
+    return across ? { ...item, x: place } : { ...item, y: place };
+  });
+}
+
 export type Corner = 'nw' | 'ne' | 'sw' | 'se';
 
 /**

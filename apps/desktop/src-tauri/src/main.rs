@@ -314,6 +314,8 @@ fn main() {
                 .min_inner_size(900.0, 600.0)
                 .visible(!started_minimized)
                 .initialization_script(BRIDGE)
+                // Files dragged onto the window reach the page, which uploads them.
+                .disable_drag_drop_handler()
                 .build()?;
             trust::install(&window, pins)?;
 

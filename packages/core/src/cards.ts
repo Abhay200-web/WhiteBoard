@@ -36,6 +36,10 @@ export const reactionSchema = z.object({
 });
 export type Reaction = z.infer<typeof reactionSchema>;
 
+/** The most labels on one card, and the longest a label's name may be. */
+export const MAX_LABELS = 10;
+export const MAX_LABEL = 40;
+
 const place = {
   id: z.string().min(1),
   x: z.number().finite(),
@@ -45,6 +49,12 @@ const place = {
   /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
   z: z.number().finite().optional(),
   reactions: z.array(reactionSchema).max(300).optional(),
+  /** Short names tagged onto the card; boards offer the ones already on them. */
+  labels: z.array(z.string().min(1).max(MAX_LABEL)).max(MAX_LABELS).optional(),
+  /** The colour of the strip along the card's top. */
+  tint: z.string().regex(HEX_COLOUR).nullish(),
+  /** Held where it is: it cannot be moved, resized or taken off the board. */
+  locked: z.boolean().optional(),
   /** Parked in the board's Unsorted inbox: not drawn on the canvas until it is placed. */
   unsorted: z.boolean().optional(),
   /** The column the card is stacked in; its place and width then come from the column. */

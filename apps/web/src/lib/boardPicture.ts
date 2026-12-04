@@ -1,6 +1,6 @@
 import { colourName, documentWordCount, wordsLabel, type Card } from '@whiteboard/core';
 
-import { lineEnds, reactionGroups, tableColumns } from './cards';
+import { lineEnds, labelColour, reactionGroups, tableColumns } from './cards';
 
 /**
  * A board as a PNG picture, drawn from its live document onto a canvas in the browser, so the
@@ -258,6 +258,31 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
   }
 }
 
+/** The row under a card: its labels, then its reactions. */
+function under(ctx: Ctx, c: Card) {
+  ctx.textBaseline = 'top';
+  ctx.font = SMALL;
+  let x = c.x;
+  const top = c.y + c.height + 4;
+  for (const name of c.labels ?? []) {
+    const width = ctx.measureText(name).width + 12;
+    ctx.beginPath();
+    ctx.roundRect(x, top - 2, width, LINE_HEIGHT, 4);
+    ctx.fillStyle = labelColour(name);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(name, x + 6, top);
+    x += width + 4;
+  }
+  if (c.reactions?.length) {
+    const text = reactionGroups(c.reactions)
+      .map((g) => `${g.emoji} ${g.people.length}`)
+      .join('   ');
+    ctx.fillStyle = COLOR.text;
+    ctx.fillText(text, x, top);
+  }
+}
+
 /** Draws the board onto a canvas sized `bounds` times `scale`, in the same order as the screen. */
 export function drawBoard(ctx: Ctx, input: PictureInput, bounds: Rect, scale: number): void {
   ctx.setTransform(scale, 0, 0, scale, -bounds.x * scale, -bounds.y * scale);
@@ -265,15 +290,13 @@ export function drawBoard(ctx: Ctx, input: PictureInput, bounds: Rect, scale: nu
   ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
   for (const c of input.cards) {
     card(ctx, c, input);
-    if (c.reactions?.length) {
-      const text = reactionGroups(c.reactions)
-        .map((g) => `${g.emoji} ${g.people.length}`)
-        .join('   ');
-      ctx.textBaseline = 'top';
-      ctx.font = SMALL;
-      ctx.fillStyle = COLOR.text;
-      ctx.fillText(text, c.x, c.y + c.height + 4);
+    if (c.tint && c.kind !== 'line') {
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.width, 6, [8, 8, 0, 0]);
+      ctx.fillStyle = c.tint;
+      ctx.fill();
     }
+    under(ctx, c);
   }
   for (const b of input.boards) {
     box(ctx, b, COLOR.board, () => {

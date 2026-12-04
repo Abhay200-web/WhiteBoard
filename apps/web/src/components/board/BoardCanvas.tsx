@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BOARD_ITEM_SIZE,
   EMPTY_RICH_TEXT_DOC,
+  linkPreviewSchema,
   MAX_NOTE_TEXT,
   documentLines,
   richTextDocSchema,
@@ -10,6 +11,8 @@ import {
   type LinkPreview,
 } from '@whiteboard/core';
 import {
+  ALIGNMENTS,
+  alignItems,
   boardToScreen,
   itemsInRect,
   moveItems,
@@ -20,6 +23,7 @@ import {
   selectIds,
   visibleRect,
   zoomAt,
+  type Alignment,
   type CanvasItem,
   type Corner,
   type Viewport,
@@ -41,7 +45,18 @@ import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { boardPng, pictureBounds, type PictureTask } from '../../lib/boardPicture';
 import { useDocVersion } from '../../lib/boardSync';
-import { fetchFileBlob } from '../../lib/files';
+import {
+  CARDS_TYPE,
+  clipText,
+  copyCards,
+  parseClip,
+  pasteCards,
+  recallClip,
+  rememberClip,
+  type Clip,
+} from '../../lib/clipboard';
+import { PROJECT_COLORS } from '../../pages/projects/ProjectForm';
+import { attachToProject, fetchFileBlob, uploadFile } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
 import { taskSchema, type Task } from '@whiteboard/core';
@@ -49,6 +64,10 @@ import {
   canStack,
   columnAt,
   columnMembers,
+  connectCards,
+  shiftCards,
+  setLabel,
+  unheld,
   createUndoManager,
   detach,
   dropCards,
@@ -82,6 +101,7 @@ import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './Templ
 import { DocumentDialog } from './DocumentDialog';
 import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from './PresentationBar';
 import { ReactionChips, ReactionPicker } from './Reactions';
+import { LabelsDialog, LabelTags } from './Labels';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 import { TrashedBoards, trashedBoardsKey } from './TrashedBoards';
@@ -116,8 +136,8 @@ const LINE_PAD = 8;
 /** Dots on the board are this far apart, in board units. */
 const DOT_SPACING = 3 * GRID;
 
-/** The room the menu on the empty board needs, so that it opens inside the canvas. */
-const BOARD_MENU = { width: 190, height: 420 };
+/** Files dropped or pasted together are laid out this far apart, in board units. */
+const FILE_STEP = 32;
 
 /** Two presses on the empty board closer than this, in pixels, are at the same spot. */
 const SAME_SPOT = 6;
@@ -204,7 +224,16 @@ export function BoardCanvas({
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
-    null | 'link' | 'image' | 'file' | 'task' | 'board' | 'template' | 'apply' | 'shortcuts'
+    | null
+    | 'link'
+    | 'image'
+    | 'file'
+    | 'task'
+    | 'board'
+    | 'template'
+    | 'apply'
+    | 'shortcuts'
+    | 'labels'
   >(null);
   const { user } = useAuth();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -218,6 +247,12 @@ export function BoardCanvas({
   const drag = useRef<Drag | null>(null);
   /** The last press: on a card (its id), or on the empty board (where it was). */
   const lastPress = useRef<{ id: string; at: number; point?: Point } | null>(null);
+  /** The pointer's place on the surface while it is over it: where a paste goes. */
+  const hover = useRef<Point | null>(null);
+  /** Something about the last paste worth telling. */
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The cards whose labels are being edited. */
+  const [labelling, setLabelling] = useState<string[]>([]);
   /** Where a card asked for through a dialog goes; the middle of the view when not set. */
   const [dialogAt, setDialogAt] = useState<Point>();
   const previewRef = useRef(preview);
@@ -333,6 +368,8 @@ export function BoardCanvas({
     const el = surface.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      // A menu too tall for the canvas scrolls instead.
+      if ((e.target as Element).closest('[role=menu]')) return;
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const at = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -383,6 +420,16 @@ export function BoardCanvas({
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         undo.redo();
+      } else if (e.key.startsWith('Arrow') && selected.size > 0) {
+        e.preventDefault();
+        const step = e.shiftKey ? 5 * GRID : GRID;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        move(
+          everything
+            .filter((s) => selected.has(s.id))
+            .map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })),
+        );
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         remove(selected);
       }
@@ -390,6 +437,90 @@ export function BoardCanvas({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // Cut, copy and paste with the system clipboard. Quiet while something is being written.
+  useEffect(() => {
+    const busy = (e: ClipboardEvent) =>
+      !!(editing || openDocument || dialog) ||
+      (e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.closest('input, textarea, [contenteditable]')));
+    const onCopy = (e: ClipboardEvent) => {
+      // Words marked on the page are copied as usual.
+      if (busy(e) || window.getSelection()?.toString()) return;
+      const clip = clipOf(selected);
+      if (!clip || !e.clipboardData) return;
+      e.preventDefault();
+      rememberClip(clip);
+      e.clipboardData.setData(CARDS_TYPE, JSON.stringify(clip));
+      e.clipboardData.setData('text/plain', clipText(clip.cards));
+      if (e.type === 'cut' && !locked) remove(selected);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const data = e.clipboardData;
+      if (busy(e) || locked || !data) return;
+      const at = screenToBoard(
+        viewRef.current,
+        hover.current ?? { x: size.width / 2, y: size.height / 2 },
+      );
+      const clip = parseClip(data.getData(CARDS_TYPE));
+      const files = [...data.files];
+      const text = data.getData('text/plain').trim();
+      if (!clip && files.length === 0 && !text) return;
+      e.preventDefault();
+      if (clip) paste(clip, at);
+      else if (files.length > 0) addFiles.mutate({ files, at });
+      else if (/^https?:\/\/\S+$/i.test(text)) addPastedLink.mutate({ url: text, at });
+      else addPastedNote(text, at);
+    };
+    window.addEventListener('copy', onCopy);
+    window.addEventListener('cut', onCopy);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('cut', onCopy);
+      window.removeEventListener('paste', onPaste);
+    };
+  });
+
+  /** The chosen cards as they would go on the clipboard, or null when none is a card. */
+  function clipOf(ids: Iterable<string>): Clip | null {
+    const copied = copyCards(cards, ids);
+    return copied.length > 0 ? { projectId, cards: copied } : null;
+  }
+
+  /** Copy or cut from a menu: kept for the menu's Paste, and put on the system clipboard too. */
+  function copyFromMenu(ids: string[], cut: boolean) {
+    const clip = clipOf(ids);
+    if (!clip) return;
+    rememberClip(clip);
+    // The browser then asks the listener above for what to copy.
+    document.execCommand?.('copy');
+    if (cut) remove(ids);
+  }
+
+  function paste(clip: Clip, at: Point) {
+    undo.stopCapturing();
+    const { ids, left } = pasteCards(doc, clip, projectId, at);
+    setSelected(new Set(ids));
+    setNotice(
+      left > 0 ? `Pictures, files and tasks stay in their own project: ${left} not pasted.` : null,
+    );
+  }
+
+  function addPastedNote(text: string, at: Point) {
+    const { width, height } = SIZE.note;
+    const id = crypto.randomUUID();
+    undo.stopCapturing();
+    writeCard(doc, {
+      id,
+      kind: 'note',
+      ...centreFor(width, height, at),
+      width,
+      height,
+      text: text.slice(0, MAX_NOTE_TEXT),
+    });
+    setSelected(new Set([id]));
+  }
 
   function pointIn(e: { clientX: number; clientY: number }) {
     const rect = surface.current!.getBoundingClientRect();
@@ -451,11 +582,13 @@ export function BoardCanvas({
         ? selected
         : selectIds(selected, [id], e.shiftKey ? 'add' : 'replace');
       setSelected(next);
+      // Locked cards stay selected but are not dragged.
+      const free = new Set([...next].filter((id) => !cardsById.get(id)?.locked));
       drag.current = {
         mode: 'move',
         start,
-        base: everything.filter((s) => next.has(s.id)),
-        ids: new Set(next),
+        base: everything.filter((s) => free.has(s.id)),
+        ids: free,
       };
     } else {
       if (e.target === e.currentTarget && !locked) {
@@ -481,6 +614,7 @@ export function BoardCanvas({
   }
 
   function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    hover.current = pointIn(e);
     const d = drag.current;
     if (!d) return;
     const p = pointIn(e);
@@ -595,7 +729,7 @@ export function BoardCanvas({
     }
     // Cards let go over a child board move into that board's Unsorted inbox.
     const into = d.mode === 'move' && previewRef.current.size > 0 && boardUnder(e, d.ids);
-    const moving = [...d.ids].filter((id) => cardsById.has(id));
+    const moving = unheld(cards, d.ids).filter((id) => cardsById.has(id));
     if (into && moving.length > 0) {
       detach(doc, moving);
       moveCards.mutate({ ids: moving, to: into.item.childBoardId });
@@ -777,6 +911,7 @@ export function BoardCanvas({
   function addFileCard(
     kind: 'image' | 'file',
     file: { fileId: string; name: string; mimeType: string },
+    at?: Point,
   ) {
     const { width, height } = SIZE[kind];
     const id = crypto.randomUUID();
@@ -785,7 +920,7 @@ export function BoardCanvas({
         ? {
             id,
             kind,
-            ...centreFor(width, height),
+            ...centreFor(width, height, at),
             width,
             height,
             fileId: file.fileId,
@@ -794,7 +929,7 @@ export function BoardCanvas({
         : {
             id,
             kind,
-            ...centreFor(width, height),
+            ...centreFor(width, height, at),
             width,
             height,
             fileId: file.fileId,
@@ -802,15 +937,17 @@ export function BoardCanvas({
             mimeType: file.mimeType,
           };
     writeCard(doc, card);
+    // Like any card put down there, it joins a column it lands on.
+    if (at) dropCards(doc, [card]);
     setDialog(null);
   }
 
-  function addLinkCard(preview: LinkPreview) {
+  function addLinkCard(preview: LinkPreview, at = dialogAt) {
     const { width, height } = SIZE.link;
     writeCard(doc, {
       id: crypto.randomUUID(),
       kind: 'link',
-      ...centreFor(width, height, dialogAt),
+      ...centreFor(width, height, at),
       width,
       height,
       url: preview.url,
@@ -826,9 +963,52 @@ export function BoardCanvas({
     toggleReaction(doc, cardId, { emoji, userId: user.id, name: user.name });
   }
 
+  /** Puts cards and child boards at new places, as one change; none of them joins a column. */
+  function move(shapes: readonly CanvasItem[]) {
+    doc.transact(() => {
+      for (const { id, x, y, width, height } of shapes) {
+        const placement = placementsById.get(id);
+        if (!placement) continue;
+        const { childBoardId } = placement.item;
+        writePlacement(doc, id, { childBoardId, x, y, width, height });
+      }
+      shiftCards(
+        doc,
+        shapes.filter((s) => cardsById.has(s.id)),
+      );
+    });
+  }
+
+  /** The selected items that can be lined up: lines and stacked cards have their place already. */
+  const alignable = everything.filter((s) => {
+    const card = cardsById.get(s.id);
+    return selected.has(s.id) && card?.kind !== 'line' && !card?.columnId && !card?.locked;
+  });
+
+  function align(to: Alignment) {
+    undo.stopCapturing();
+    move(alignItems(alignable, to));
+    setMenu(null);
+  }
+
+  function connect() {
+    undo.stopCapturing();
+    connectCards(doc, selected);
+    setMenu(null);
+  }
+
+  /** Gives cards the same colour or lock, as one undo step. */
+  function patchAll(ids: string[], patch: { tint: string | null } | { locked: boolean }) {
+    undo.stopCapturing();
+    doc.transact(() => {
+      for (const id of ids) patchCard(doc, id, patch);
+    });
+    setMenu(null);
+  }
+
   /** Moves cards to the trash, as one undo step. */
   function remove(ids: Iterable<string>) {
-    const going = new Set(ids);
+    const going = new Set(unheld(cards, ids));
     undo.stopCapturing();
     doc.transact(() => {
       for (const id of going) {
@@ -869,7 +1049,7 @@ export function BoardCanvas({
 
   /** Moves cards off the canvas into the Unsorted inbox, as one undo step. */
   function park(ids: Iterable<string>) {
-    const parked = [...ids].filter((id) => cardsById.has(id));
+    const parked = unheld(cards, ids).filter((id) => cardsById.has(id));
     undo.stopCapturing();
     doc.transact(() => {
       detach(doc, parked);
@@ -920,6 +1100,38 @@ export function BoardCanvas({
       }
     },
     onSuccess: () => setSelected(new Set()),
+  });
+
+  // Files dropped or pasted onto the board are uploaded one by one and added to the project.
+  const addFiles = useMutation({
+    mutationFn: async ({ files, at }: { files: File[]; at: Point }) => {
+      for (const [i, file] of files.entries()) {
+        const info = await uploadFile(file, {
+          onProgress: () => {},
+          signal: new AbortController().signal,
+        });
+        await attachToProject(projectId, info.id);
+        addFileCard(
+          info.mimeType.startsWith('image/') ? 'image' : 'file',
+          { fileId: info.id, name: info.name, mimeType: info.mimeType },
+          { x: at.x + i * FILE_STEP, y: at.y + i * FILE_STEP },
+        );
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['project-files', projectId] }),
+  });
+
+  // A pasted web address becomes a link card, with the page's title if the Host can read it.
+  const addPastedLink = useMutation({
+    mutationFn: async ({ url, at }: { url: string; at: Point }) => {
+      const preview = await api(`/boards/${boardId}/link-preview`, {
+        method: 'POST',
+        body: { url },
+        schema: linkPreviewSchema,
+      }).catch(() => null);
+      if (preview) addLinkCard(preview, at);
+      else if (URL.canParse(url)) addLinkCard({ url, title: '', description: '' }, at);
+    },
   });
 
   const statuses = useStatuses(projectId);
@@ -994,6 +1206,12 @@ export function BoardCanvas({
   const menuCard = menu?.id ? cardsById.get(menu.id) : undefined;
   const menuPlacement = menu?.id ? placementsById.get(menu.id) : undefined;
   const boardMenu = menu && !menu.id ? menu : null;
+  const several = selected.size > 1;
+  /** The cards a menu command is for: all the selected ones when it was opened on one of them. */
+  const targets = [...selected].filter((id) => cardsById.has(id));
+  /** Those of them that may be taken off their place. */
+  const leaving = unheld(cards, targets);
+  const lockAll = targets.some((id) => !cardsById.get(id)!.locked);
 
   return (
     <div
@@ -1108,6 +1326,17 @@ export function BoardCanvas({
           {picture.error.message}
         </p>
       )}
+      {addFiles.isPending && <p className="text-sm text-muted">Uploading…</p>}
+      {errorText(addFiles.error) && (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(addFiles.error)}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-muted">
+          {notice}
+        </p>
+      )}
       {errorText(trashBoard.error) && (
         <p role="alert" className="text-sm text-danger">
           {errorText(trashBoard.error)}
@@ -1121,10 +1350,16 @@ export function BoardCanvas({
           aria-label="Board canvas"
           onDragOver={(e) => {
             const { types } = e.dataTransfer;
-            if (types.includes(UNSORTED_DRAG_TYPE) || types.includes(TRASH_DRAG_TYPE))
+            if ([UNSORTED_DRAG_TYPE, TRASH_DRAG_TYPE, 'Files'].some((t) => types.includes(t)))
               e.preventDefault();
           }}
           onDrop={(e) => {
+            const files = [...e.dataTransfer.files];
+            if (files.length > 0) {
+              e.preventDefault();
+              if (!locked) addFiles.mutate({ files, at: screenToBoard(view, pointIn(e)) });
+              return;
+            }
             const parked = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
             const deleted = e.dataTransfer.getData(TRASH_DRAG_TYPE);
             if (!parked && !deleted) return;
@@ -1151,6 +1386,7 @@ export function BoardCanvas({
           }
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
+          onPointerLeave={() => (hover.current = null)}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           className="relative min-h-[60vh] flex-1 touch-none overflow-hidden rounded-lg border border-line bg-surface-2"
@@ -1172,7 +1408,8 @@ export function BoardCanvas({
                   inert={locked}
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    setSelected(selectIds(selected, [shape.id], 'replace'));
+                    // A press on one of several selected items acts on all of them.
+                    if (!selected.has(shape.id)) setSelected(new Set([shape.id]));
                     const rect = surface.current!.getBoundingClientRect();
                     setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
                   }}
@@ -1202,6 +1439,22 @@ export function BoardCanvas({
                     dropBoard === shape.id && 'ring-4 ring-accent',
                   )}
                 >
+                  {card?.tint && !isLine && (
+                    <span
+                      data-tint={card.tint}
+                      style={{ background: card.tint }}
+                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1.5"
+                    />
+                  )}
+                  {card?.locked && (
+                    <span
+                      role="img"
+                      aria-label="Locked"
+                      className="pointer-events-none absolute right-1 top-1.5 z-10 text-xs"
+                    >
+                      🔒
+                    </span>
+                  )}
                   {card && (
                     <CardBody
                       card={card}
@@ -1245,22 +1498,29 @@ export function BoardCanvas({
                     </p>
                   )}
                 </div>
-                {card?.reactions && card.reactions.length > 0 && (
+                {card && (card.labels?.length || card.reactions?.length) ? (
                   <div
-                    aria-label="Reactions"
-                    role="group"
-                    inert={locked}
-                    onPointerDown={(e) => e.stopPropagation()}
                     style={{ left: at.x, top: at.y + shape.height * view.zoom + 4 }}
-                    className="absolute flex gap-1"
+                    className="pointer-events-none absolute flex items-center gap-1"
                   >
-                    <ReactionChips
-                      reactions={card.reactions}
-                      userId={user?.id ?? ''}
-                      onToggle={(emoji) => react(card.id, emoji)}
-                    />
+                    <LabelTags labels={card.labels ?? []} />
+                    {card.reactions && card.reactions.length > 0 && (
+                      <div
+                        aria-label="Reactions"
+                        role="group"
+                        inert={locked}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="pointer-events-auto flex gap-1"
+                      >
+                        <ReactionChips
+                          reactions={card.reactions}
+                          userId={user?.id ?? ''}
+                          onToggle={(emoji) => react(card.id, emoji)}
+                        />
+                      </div>
+                    )}
                   </div>
-                )}
+                ) : null}
               </Fragment>
             );
           })}
@@ -1287,6 +1547,7 @@ export function BoardCanvas({
           )}
 
           {selectedLine &&
+            !selectedLine.locked &&
             !locked &&
             lineEnds(selectedLine).map((point, i) => {
               const at = boardToScreen(view, point);
@@ -1301,7 +1562,7 @@ export function BoardCanvas({
               );
             })}
 
-          {selectedShape && !selectedLine && (
+          {selectedShape && !selectedLine && !cardsById.get(selectedShape.id)?.locked && (
             <div
               data-handle="se"
               aria-label="Resize"
@@ -1317,15 +1578,15 @@ export function BoardCanvas({
             <ul
               role="menu"
               aria-label={boardMenu ? 'Board actions' : 'Item actions'}
-              style={
-                boardMenu
-                  ? {
-                      left: Math.max(0, Math.min(menu.x, size.width - BOARD_MENU.width)),
-                      top: Math.max(0, Math.min(menu.y, size.height - BOARD_MENU.height)),
-                    }
-                  : { left: menu.x, top: menu.y }
-              }
-              className="absolute z-10 min-w-40 rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
+              // Opened inside the canvas, however close to its edge the press was.
+              ref={(el) => {
+                if (!el) return;
+                const area = el.parentElement!;
+                const fit = (at: number, room: number) => `${Math.max(0, Math.min(at, room))}px`;
+                el.style.left = fit(menu.x, area.clientWidth - el.offsetWidth);
+                el.style.top = fit(menu.y, area.clientHeight - el.offsetHeight);
+              }}
+              className="absolute z-10 max-h-full min-w-40 overflow-y-auto rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
               onPointerDown={(e) => e.stopPropagation()}
             >
               {boardMenu &&
@@ -1355,6 +1616,48 @@ export function BoardCanvas({
                     }}
                   />
                 ))}
+              {boardMenu && (
+                <MenuItem
+                  label="Paste"
+                  disabled={!recallClip()}
+                  onSelect={() => {
+                    setMenu(null);
+                    const clip = recallClip();
+                    if (clip) paste(clip, screenToBoard(view, boardMenu));
+                  }}
+                />
+              )}
+              {!boardMenu && several && (
+                <li role="none" className="border-b border-line pb-1">
+                  <p className="px-3 py-1 text-xs text-muted">Align</p>
+                  <ul role="none" className="grid grid-cols-3">
+                    {ALIGNMENTS.map((to) => (
+                      <li key={to} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-label={`Align ${to}`}
+                          disabled={alignable.length < 2}
+                          onClick={() => align(to)}
+                          className="w-full rounded px-2 py-1 capitalize hover:bg-surface-2 disabled:opacity-40"
+                        >
+                          {to}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              )}
+              {!boardMenu && several && (
+                <MenuItem
+                  label="Connect with arrows"
+                  disabled={targets.length < 2}
+                  onSelect={connect}
+                />
+              )}
+              {menuCard && targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                <ColourPicker onPick={(tint) => patchAll(targets, { tint })} />
+              )}
               {menuCard && (
                 <ReactionPicker
                   onPick={(emoji) => {
@@ -1363,7 +1666,7 @@ export function BoardCanvas({
                   }}
                 />
               )}
-              {menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
+              {!several && menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
                 <MenuItem
                   label="Rename"
                   onSelect={() => {
@@ -1372,7 +1675,8 @@ export function BoardCanvas({
                   }}
                 />
               )}
-              {menuCard?.kind === 'column' &&
+              {!several &&
+                menuCard?.kind === 'column' &&
                 (statuses.data ?? []).map((s) => (
                   <MenuItem
                     key={s.id}
@@ -1383,7 +1687,7 @@ export function BoardCanvas({
                     }}
                   />
                 ))}
-              {menuCard?.kind === 'column' && menuCard.statusId && (
+              {!several && menuCard?.kind === 'column' && menuCard.statusId && (
                 <MenuItem
                   label="Unlink status"
                   onSelect={() => {
@@ -1394,10 +1698,25 @@ export function BoardCanvas({
               )}
               {menuCard && (
                 <>
+                  {targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                    <MenuItem
+                      label="Labels"
+                      onSelect={() => {
+                        setLabelling(targets.filter((id) => cardsById.get(id)!.kind !== 'line'));
+                        setDialog('labels');
+                        setMenu(null);
+                      }}
+                    />
+                  )}
+                  <MenuItem
+                    label={lockAll ? 'Lock position' : 'Unlock position'}
+                    onSelect={() => patchAll(targets, { locked: lockAll })}
+                  />
                   <MenuItem
                     label="Move to Unsorted"
+                    disabled={leaving.length === 0}
                     onSelect={() => {
-                      park([menuCard.id]);
+                      park(targets);
                       setMenu(null);
                     }}
                   />
@@ -1408,39 +1727,55 @@ export function BoardCanvas({
                     <MenuItem
                       key={target.id}
                       label={`Move to ${target.title}`}
+                      disabled={leaving.length === 0}
                       onSelect={() => {
-                        detach(doc, [menuCard.id]);
-                        moveCards.mutate({ ids: [menuCard.id], to: target.id });
+                        detach(doc, leaving);
+                        moveCards.mutate({ ids: leaving, to: target.id });
                         setMenu(null);
                       }}
                     />
                   ))}
-                  <MenuItem
-                    label="Duplicate"
-                    onSelect={() => {
-                      duplicate(menuCard);
-                      setMenu(null);
-                    }}
-                  />
-                  {/* A stacked card's order is its place in the column. */}
-                  {!menuCard.columnId && (
+                  {(['Cut', 'Copy'] as const).map((label) => (
+                    <MenuItem
+                      key={label}
+                      label={label}
+                      disabled={label === 'Cut' && leaving.length === 0}
+                      onSelect={() => {
+                        copyFromMenu(targets, label === 'Cut');
+                        setMenu(null);
+                      }}
+                    />
+                  ))}
+                  {!several && (
                     <>
                       <MenuItem
-                        label="Bring to front"
+                        label="Duplicate"
                         onSelect={() => {
-                          undo.stopCapturing();
-                          orderCard(doc, menuCard.id, 'front');
+                          duplicate(menuCard);
                           setMenu(null);
                         }}
                       />
-                      <MenuItem
-                        label="Send to back"
-                        onSelect={() => {
-                          undo.stopCapturing();
-                          orderCard(doc, menuCard.id, 'back');
-                          setMenu(null);
-                        }}
-                      />
+                      {/* A stacked card's order is its place in the column. */}
+                      {!menuCard.columnId && (
+                        <>
+                          <MenuItem
+                            label="Bring to front"
+                            onSelect={() => {
+                              undo.stopCapturing();
+                              orderCard(doc, menuCard.id, 'front');
+                              setMenu(null);
+                            }}
+                          />
+                          <MenuItem
+                            label="Send to back"
+                            onSelect={() => {
+                              undo.stopCapturing();
+                              orderCard(doc, menuCard.id, 'back');
+                              setMenu(null);
+                            }}
+                          />
+                        </>
+                      )}
                     </>
                   )}
                 </>
@@ -1448,8 +1783,9 @@ export function BoardCanvas({
               {menuCard && (
                 <MenuItem
                   label="Move to trash"
+                  disabled={leaving.length === 0}
                   onSelect={() => {
-                    remove([menuCard.id]);
+                    remove(targets);
                     setMenu(null);
                   }}
                 />
@@ -1529,6 +1865,17 @@ export function BoardCanvas({
         <ApplyTemplateDialog boardId={boardId} onClose={() => setDialog(null)} />
       )}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'labels' && (
+        <LabelsDialog
+          cards={cards}
+          ids={labelling}
+          onSet={(name, on) => {
+            undo.stopCapturing();
+            setLabel(doc, labelling, name, on);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'task' && (
         <TaskPickDialog
           projectId={projectId}
@@ -1548,6 +1895,28 @@ export function BoardCanvas({
         />
       )}
     </div>
+  );
+}
+
+/** The row of colours in a card's right-click menu, for the strip along its top. */
+function ColourPicker({ onPick }: { onPick: (tint: string | null) => void }) {
+  return (
+    <li role="none" className="flex gap-1 border-b border-line px-2 py-1">
+      {[{ name: 'None', value: null }, ...PROJECT_COLORS].map(({ name, value }) => (
+        <button
+          key={name}
+          type="button"
+          role="menuitem"
+          aria-label={value ? `Colour ${name}` : 'No colour'}
+          title={name}
+          onClick={() => onPick(value)}
+          style={{ background: value ?? undefined }}
+          className="size-5 rounded border border-line text-xs leading-none text-muted"
+        >
+          {value ? '' : '✕'}
+        </button>
+      ))}
+    </li>
   );
 }
 

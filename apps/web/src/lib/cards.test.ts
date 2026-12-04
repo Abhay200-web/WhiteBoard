@@ -8,6 +8,12 @@ import {
   columnAt,
   createUndoManager,
   detach,
+  connectCards,
+  shiftCards,
+  boardLabels,
+  setLabel,
+  STACK,
+  unheld,
   dropCards,
   duplicateCard,
   emptyTrash,
@@ -418,5 +424,104 @@ describe('stacking order', () => {
       Y.applyUpdate(loaded, saved);
       expect(readCards(loaded).map((c) => c.id)).toEqual(['first', 'second', 'third']);
     }
+  });
+});
+
+describe('commands on several cards', () => {
+  const at = (id: string, x: number): Card => ({ ...note, id, x, y: 0 });
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 900,
+    y: 0,
+    width: 260,
+    height: 120,
+    title: 'Ideas',
+  };
+  const lines = (doc: Y.Doc) => readCards(doc).filter((c) => c.kind === 'line');
+
+  it('connects cards from left to right, once', () => {
+    const doc = new Y.Doc();
+    for (const card of [at('c', 600), at('a', 0), at('b', 300)]) writeCard(doc, card);
+    expect(connectCards(doc, ['a', 'b', 'c'])).toHaveLength(2);
+    expect(lines(doc).map((l) => [l.from, l.to, l.arrow])).toEqual([
+      ['a', 'b', true],
+      ['b', 'c', true],
+    ]);
+    expect(connectCards(doc, ['c', 'b', 'a'])).toEqual([]);
+  });
+
+  it('moves cards without stacking them, and leaves stacked cards to their column', () => {
+    const doc = new Y.Doc();
+    for (const card of [at('a', 0), at('b', 300), column]) writeCard(doc, card);
+    dropCards(doc, [{ id: 'b', x: 920, y: 60 }]);
+    shiftCards(doc, [
+      { id: 'a', x: 920, y: 64 },
+      { id: 'b', x: 0, y: 0 },
+    ]);
+    const shown = (id: string) => readCards(doc).find((c) => c.id === id)!;
+    expect(shown('a')).toMatchObject({ x: 920, y: 64 });
+    expect(shown('a').columnId).toBeUndefined();
+    expect(shown('b')).toMatchObject({ x: 908, columnId: 'col' });
+  });
+});
+
+describe('locked cards', () => {
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 900,
+    y: 0,
+    width: 260,
+    height: 120,
+    title: 'Ideas',
+  };
+
+  it('stay put, and so does a column holding one', () => {
+    const doc = new Y.Doc();
+    for (const card of [{ ...note, id: 'a' }, { ...note, id: 'b' }, column]) writeCard(doc, card);
+    dropCards(doc, [{ id: 'b', x: 920, y: 60 }]);
+    patchCard(doc, 'b', { locked: true });
+    expect(unheld(readCards(doc), ['a', 'b', 'col', 'a-child-board'])).toEqual([
+      'a',
+      'a-child-board',
+    ]);
+    patchCard(doc, 'a', { locked: true, x: 0, y: 0 });
+    shiftCards(doc, [{ id: 'a', x: 50, y: 50 }]);
+    expect(readCards(doc).find((c) => c.id === 'a')).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('are copied unlocked, with their colour', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, { ...note, id: 'a', locked: true, tint: '#3366cc' });
+    const copy = duplicateCard(doc, 'a', 24)!;
+    const made = readCards(doc).find((c) => c.id === copy)!;
+    expect(made.tint).toBe('#3366cc');
+    expect(made.locked).toBeUndefined();
+  });
+});
+
+describe('labels', () => {
+  it('are added once, offered across the board, and taken off', () => {
+    const doc = new Y.Doc();
+    for (const id of ['a', 'b']) writeCard(doc, { ...note, id });
+    setLabel(doc, ['a'], 'Urgent', true);
+    setLabel(doc, ['a', 'b'], 'Urgent', true);
+    setLabel(doc, ['b'], 'Idea', true);
+    expect(boardLabels(readCards(doc))).toEqual(['Idea', 'Urgent']);
+    expect(readCards(doc).map((c) => c.labels)).toEqual([['Urgent'], ['Urgent', 'Idea']]);
+    setLabel(doc, ['a', 'b'], 'Urgent', false);
+    expect(boardLabels(readCards(doc))).toEqual(['Idea']);
+  });
+
+  it('get room under a card in a column', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, { id: 'col', kind: 'column', x: 0, y: 0, width: 260, height: 40, title: 'T' });
+    writeCard(doc, { ...note, id: 'a', columnId: 'col', slot: 1 });
+    writeCard(doc, { ...note, id: 'b', columnId: 'col', slot: 2 });
+    const below = () => readCards(doc).find((c) => c.id === 'b')!.y;
+    const before = below();
+    setLabel(doc, ['a'], 'Idea', true);
+    expect(below() - before).toBe(STACK.under);
   });
 });

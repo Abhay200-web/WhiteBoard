@@ -9,6 +9,7 @@ import {
   type ItemGeometry,
   type Reaction,
   type TodoItem,
+  MAX_LABELS,
 } from '@whiteboard/core';
 import * as Y from 'yjs';
 
@@ -31,8 +32,8 @@ export const STACK = {
   status: 24,
   pad: 8,
   gap: 8,
-  /** Extra room under a card that shows reactions. */
-  reactions: 28,
+  /** Extra room under a card that shows labels or reactions. */
+  under: 28,
 } as const;
 
 type ColumnCard = Extract<Card, { kind: 'column' }>;
@@ -48,6 +49,9 @@ const headerOf = (column: ColumnCard) => STACK.header + (column.statusId ? STACK
 export function columnMembers(cards: readonly Card[], columnId: string): Card[] {
   return cards.filter((c) => c.columnId === columnId).sort(bySlot);
 }
+
+/** Whether anything is shown in the row under a card. */
+const hasUnder = (card: Card) => !!(card.labels?.length || card.reactions?.length);
 
 /**
  * Cards as they are shown: those in a column are lined up under its title at its width, and the
@@ -65,7 +69,7 @@ export function stackColumns(cards: readonly Card[]): Card[] {
     let y = card.y + headerOf(card);
     const inside = columnMembers(members, card.id).map((member) => {
       const shown = { ...member, x: card.x + STACK.pad, y, width: card.width - 2 * STACK.pad };
-      y += member.height + STACK.gap + (member.reactions?.length ? STACK.reactions : 0);
+      y += member.height + STACK.gap + (hasUnder(member) ? STACK.under : 0);
       return shown;
     });
     return [{ ...card, height: Math.max(card.height, y - card.y) }, ...inside];
@@ -267,6 +271,33 @@ export function toggleReaction(doc: Y.Doc, id: string, reaction: Reaction): void
   patchCard(doc, id, { reactions: rest.length < all.length ? rest : [...all, reaction] });
 }
 
+/** Every label in use on the board, by name. */
+export function boardLabels(cards: readonly Card[]): string[] {
+  return [...new Set(cards.flatMap((c) => c.labels ?? []))].sort((a, b) => a.localeCompare(b));
+}
+
+/** A label's colour comes from its name alone, so it looks the same wherever it is used. */
+export function labelColour(name: string): string {
+  let hue = 0;
+  for (const letter of name.toLowerCase()) hue = (hue * 31 + letter.codePointAt(0)!) % 360;
+  // Dark enough for white words on every hue.
+  return `hsl(${hue}, 55%, 32%)`;
+}
+
+/** Adds a label to cards, or takes it off them. A card with no room left is left as it is. */
+export function setLabel(doc: Y.Doc, ids: Iterable<string>, name: string, on: boolean): void {
+  const cards = new Map(storedCards(doc).map((c) => [c.id, c]));
+  doc.transact(() => {
+    for (const id of ids) {
+      const card = cards.get(id);
+      if (!card) continue;
+      const others = (card.labels ?? []).filter((l) => l !== name);
+      if (!on) patchCard(doc, id, { labels: others });
+      else if (others.length < MAX_LABELS) patchCard(doc, id, { labels: [...others, name] });
+    }
+  });
+}
+
 /** Reactions gathered by emoji, in the order each emoji first appeared. */
 export function reactionGroups(reactions: readonly Reaction[]) {
   const groups = new Map<string, Reaction[]>();
@@ -450,6 +481,68 @@ export function dropCards(
 }
 
 /**
+ * The ids whose cards may leave their place on the board: not a locked card, nor a column holding
+ * one. Ids that are not cards pass.
+ */
+export function unheld(cards: readonly Card[], ids: Iterable<string>): string[] {
+  const held = new Set(cards.filter((c) => c.locked).flatMap((c) => [c.id, c.columnId]));
+  return [...ids].filter((id) => !held.has(id));
+}
+
+/**
+ * Moves cards by hand of a command (align, arrow keys): unlike a drop, they join no column. A
+ * stacked card stays where its column has it; attached line ends stay on their cards.
+ */
+export function shiftCards(
+  doc: Y.Doc,
+  moves: readonly { id: string; x: number; y: number }[],
+): void {
+  const cards = readCards(doc);
+  const shifted = movedCards(cards, new Map(moves.map(({ id, x, y }) => [id, { x, y }])));
+  const moving = new Set(moves.map((m) => m.id));
+  doc.transact(() => {
+    for (const card of shifted) {
+      if (!moving.has(card.id) || card.columnId || card.locked) continue;
+      patchCard(doc, card.id, card.kind === 'line' ? linePatch(card) : { x: card.x, y: card.y });
+    }
+  });
+}
+
+/**
+ * Draws arrows between cards, each to the next from left to right, attached so that they follow.
+ * Cards already joined are not joined twice. Returns the new arrows' ids.
+ */
+export function connectCards(doc: Y.Doc, ids: Iterable<string>): string[] {
+  const cards = readCards(doc);
+  const chosen = new Set(ids);
+  const row = cards
+    .filter((c) => chosen.has(c.id) && canHold(c))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  const joined = (a: string, b: string) =>
+    cards.some(
+      (c) => c.kind === 'line' && ((c.from === a && c.to === b) || (c.from === b && c.to === a)),
+    );
+  const made: string[] = [];
+  doc.transact(() => {
+    row.slice(1).forEach((to, i) => {
+      const from = row[i]!;
+      // A column and a card in it are already one thing.
+      if (joined(from.id, to.id) || from.columnId === to.id || to.columnId === from.id) return;
+      const id = crypto.randomUUID();
+      const start = middleOf(from);
+      const blank = { id, kind: 'line' as const, x: 0, y: 0, width: 1, height: 1 };
+      writeCard(doc, {
+        ...lineBetween({ ...blank, reversed: false, arrow: true }, start, middleOf(to)),
+        from: from.id,
+        to: to.id,
+      });
+      made.push(id);
+    });
+  });
+  return made;
+}
+
+/**
  * Copies a card and returns the copy's id. A copy of a stacked card goes just below it; a column is
  * copied with its cards; any other copy sits a little aside from the original.
  */
@@ -459,8 +552,8 @@ export function duplicateCard(doc: Y.Doc, id: string, offset: number): string | 
   const original = cards.find((c) => c.id === id);
   if (!original) return null;
   const copy = (card: Card, patch: Partial<Card>) => {
-    // Without its place in the pile, the copy goes on top like any new card.
-    const { z: _z, reactions: _reactions, ...rest } = card;
+    // Without its place in the pile, the copy goes on top like any new card; it is not locked.
+    const { z: _z, reactions: _reactions, locked: _locked, ...rest } = card;
     const next = { ...rest, ...patch, id: crypto.randomUUID() } as Card;
     writeCard(doc, next);
     return next.id;
