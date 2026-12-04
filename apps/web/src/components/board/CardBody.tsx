@@ -14,6 +14,7 @@ import { Button } from '@whiteboard/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  lineEnds,
   addTableColumn,
   addTableRow,
   addTodoItem,
@@ -32,6 +33,7 @@ export function CardBody({
   projectId,
   editing,
   linkedStatus,
+  stacked = 0,
   onText,
   onThread,
   onCells,
@@ -45,6 +47,8 @@ export function CardBody({
   editing: boolean;
   /** The name of the task status a column is linked to, if any. */
   linkedStatus?: string;
+  /** How many cards a column holds. */
+  stacked?: number;
   /** The new formatted text of a note. */
   onNote: (doc: RichTextDoc) => void;
   /** The new text of a heading or colour, or the new title of a column. */
@@ -186,6 +190,9 @@ export function CardBody({
         <div className="h-full w-full">
           <p className="border-b border-line px-3 py-2 text-sm font-semibold">
             {card.title || 'Untitled column'}
+          </p>
+          <p className="px-3 pt-1 text-xs text-muted">
+            {stacked} {stacked === 1 ? 'card' : 'cards'}
           </p>
           {linkedStatus && (
             <p className="px-3 pt-2 text-xs text-muted">
@@ -523,40 +530,49 @@ function TextEditor({
   );
 }
 
-/** A straight line across its box; the arrow head sits at the end, which is the bottom-right unless reversed. */
+/**
+ * A straight line, drawn inside the room the board leaves around its ends. Only the stroke (and a
+ * wider invisible one over it) takes the pointer.
+ */
 function LineBody({ card }: { card: Extract<Card, { kind: 'line' }> }) {
   const marker = `arrow-${card.id}`;
-  const [x1, y1, x2, y2] = card.reversed
-    ? [0, card.height, card.width, 0]
-    : [0, 0, card.width, card.height];
+  const [start, end] = lineEnds(card);
+  // The ends as shares of the line's own box, so the drawing follows the zoom.
+  const share = (value: number, from: number, length: number) =>
+    `${((value - from) / length) * 100}%`;
+  const ends = {
+    x1: share(start.x, card.x, card.width),
+    y1: share(start.y, card.y, card.height),
+    x2: share(end.x, card.x, card.width),
+    y2: share(end.y, card.y, card.height),
+  };
   return (
-    <svg width="100%" height="100%" aria-hidden="true" className="text-text">
-      {card.arrow && (
-        <defs>
-          <marker
-            id={marker}
-            viewBox="0 0 10 10"
-            refX="9"
-            refY="5"
-            markerWidth="8"
-            markerHeight="8"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
-          </marker>
-        </defs>
-      )}
-      <line
-        x1={x1}
-        y1={y1}
-        x2={x2}
-        y2={y2}
-        stroke="currentColor"
-        strokeWidth={2}
-        vectorEffect="non-scaling-stroke"
-        markerEnd={card.arrow ? `url(#${marker})` : undefined}
-      />
-    </svg>
+    <div className="h-full w-full p-2">
+      <svg width="100%" height="100%" aria-hidden="true" className="overflow-visible text-text">
+        {card.arrow && (
+          <defs>
+            <marker
+              id={marker}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+        )}
+        <line
+          {...ends}
+          stroke="currentColor"
+          strokeWidth={2}
+          markerEnd={card.arrow ? `url(#${marker})` : undefined}
+        />
+        <line {...ends} stroke="transparent" strokeWidth={14} className="[pointer-events:stroke]" />
+      </svg>
+    </div>
   );
 }
 

@@ -47,6 +47,10 @@ const place = {
   reactions: z.array(reactionSchema).max(300).optional(),
   /** Parked in the board's Unsorted inbox: not drawn on the canvas until it is placed. */
   unsorted: z.boolean().optional(),
+  /** The column the card is stacked in; its place and width then come from the column. */
+  columnId: z.string().min(1).nullish(),
+  /** Its order in that column: lower is higher up. */
+  slot: z.number().finite().optional(),
 };
 
 export const MAX_NOTE_TEXT = 5000;
@@ -117,7 +121,7 @@ export const linkCardSchema = z.object({
   description: z.string().max(1000),
 });
 
-/** A titled frame that groups the cards placed on it. Cards are not moved with it (yet). */
+/** A titled container: cards dropped in it stack under its title and move with it. */
 export const columnCardSchema = z.object({
   ...place,
   kind: z.literal('column'),
@@ -170,12 +174,20 @@ export const todoCardSchema = z.object({
 });
 export type TodoItem = z.infer<typeof todoCardSchema>['items'][number];
 
-/** A straight line across its box. `reversed` draws it from the bottom-left corner; `arrow` adds a head at the end. */
+/**
+ * A straight line between two opposite corners of its box. It starts at the top, or at the bottom
+ * when `reversed`; it starts on the left, or on the right when `backward`. `arrow` adds a head at
+ * the end.
+ */
 export const lineCardSchema = z.object({
   ...place,
   kind: z.literal('line'),
   reversed: z.boolean(),
+  backward: z.boolean().optional(),
   arrow: z.boolean(),
+  /** The card the start, or the end, is attached to: that end then follows the card. */
+  from: z.string().min(1).nullish(),
+  to: z.string().min(1).nullish(),
 });
 
 export const cardSchema = z.discriminatedUnion('kind', [

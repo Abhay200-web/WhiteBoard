@@ -23,12 +23,13 @@ export async function moveCardToInbox(
     if (parsed.success) found = parsed.data;
   });
   if (!found) return false;
-  // Its place in the old board's stack means nothing on the new one.
-  const { z: _z, ...card } = found as Card;
+  // Its place in the old board's pile, or in one of its columns, means nothing on the new one.
+  const { z: _z, columnId: _column, slot: _slot, ...card } = found as Card;
   await changeBoard(to, (doc) => {
     const entry = new Y.Map<unknown>();
     cardsOf(doc).set(cardId, entry);
-    for (const [key, value] of Object.entries({ ...card, unsorted: true })) entry.set(key, value);
+    const loose = card.kind === 'line' ? { ...card, from: null, to: null } : card;
+    for (const [key, value] of Object.entries({ ...loose, unsorted: true })) entry.set(key, value);
   });
   await changeBoard(from, (doc) => cardsOf(doc).delete(cardId));
   return true;
