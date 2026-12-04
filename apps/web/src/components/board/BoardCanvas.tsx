@@ -69,9 +69,11 @@ import {
   patchCard,
   todoHeight,
   readCards,
+  readGrid,
   readPlacement,
   removeCard,
   writeCard,
+  writeGrid,
   writePlacement,
 } from '../../lib/cards';
 import { CardBody } from './CardBody';
@@ -111,6 +113,15 @@ const DUPLICATE_OFFSET = 24;
 /** Room around a line's ends on screen, in pixels; the line's drawing leaves the same (`p-2`). */
 const LINE_PAD = 8;
 
+/** Dots on the board are this far apart, in board units. */
+const DOT_SPACING = 3 * GRID;
+
+/** The room the menu on the empty board needs, so that it opens inside the canvas. */
+const BOARD_MENU = { width: 190, height: 420 };
+
+/** Two presses on the empty board closer than this, in pixels, are at the same spot. */
+const SAME_SPOT = 6;
+
 /** Two presses on one card this close together count as a double-click. */
 const DOUBLE_CLICK_MS = 500;
 
@@ -140,12 +151,14 @@ type Drag =
       corner?: Corner;
     };
 
-/** The right-click menu: open at a point on the surface, for one item. */
+/** The right-click menu: open at a point on the surface, for one item or for the board itself. */
 interface MenuState {
   x: number;
   y: number;
-  id: string;
+  id?: string;
 }
+
+type Point = { x: number; y: number };
 
 /**
  * The board surface: cards and child boards placed on it, panned, zoomed, selected, dragged,
@@ -203,7 +216,10 @@ export function BoardCanvas({
   }>(null);
   const locked = presenting?.options.preventEditing ?? false;
   const drag = useRef<Drag | null>(null);
-  const lastPress = useRef<{ id: string; at: number } | null>(null);
+  /** The last press: on a card (its id), or on the empty board (where it was). */
+  const lastPress = useRef<{ id: string; at: number; point?: Point } | null>(null);
+  /** Where a card asked for through a dialog goes; the middle of the view when not set. */
+  const [dialogAt, setDialogAt] = useState<Point>();
   const previewRef = useRef(preview);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -355,6 +371,11 @@ export function BoardCanvas({
         setSelected(new Set());
         setMenu(null);
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        selectAll();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) undo.redo();
@@ -437,6 +458,22 @@ export function BoardCanvas({
         ids: new Set(next),
       };
     } else {
+      if (e.target === e.currentTarget && !locked) {
+        const last = lastPress.current;
+        const now = Date.now();
+        const again =
+          last?.point &&
+          now - last.at < DOUBLE_CLICK_MS &&
+          Math.hypot(start.x - last.point.x, start.y - last.point.y) < SAME_SPOT;
+        if (again) {
+          lastPress.current = null;
+          // Keeps the browser's focus change on this press from closing the new note at once.
+          e.preventDefault();
+          addNote(screenToBoard(viewRef.current, start));
+          return;
+        }
+        lastPress.current = { id: '', at: now, point: start };
+      }
       if (!e.shiftKey) setSelected(new Set());
       drag.current = { mode: 'pan', start, view: viewRef.current };
     }
@@ -456,6 +493,7 @@ export function BoardCanvas({
     const dx = p.x - d.start.x;
     const dy = p.y - d.start.y;
     if (d.mode === 'pan') {
+      if (Math.hypot(dx, dy) >= SAME_SPOT) lastPress.current = null;
       setView(panBy(d.view, dx, dy));
       return;
     }
@@ -603,15 +641,27 @@ export function BoardCanvas({
     setPreviewBoth(new Map());
   }
 
-  function centreFor(width: number, height: number) {
-    const c = screenToBoard(view, { x: size.width / 2, y: size.height / 2 });
-    return { x: c.x - width / 2, y: c.y - height / 2 };
+  /** The top-left corner for a new card centred on a board point, or else on the view. */
+  function centreFor(width: number, height: number, at?: Point) {
+    const c = at ?? screenToBoard(view, { x: size.width / 2, y: size.height / 2 });
+    const corner = { x: c.x - width / 2, y: c.y - height / 2 };
+    if (!at) return corner;
+    return { x: Math.round(corner.x / GRID) * GRID, y: Math.round(corner.y / GRID) * GRID };
   }
 
-  function addNote() {
+  function openDialog(kind: 'link' | 'board', at?: Point) {
+    setDialogAt(at);
+    setDialog(kind);
+  }
+
+  function selectAll() {
+    setSelected(new Set(everything.map((s) => s.id)));
+  }
+
+  function addNote(at?: Point) {
     const { width, height } = SIZE.note;
     const id = crypto.randomUUID();
-    writeCard(doc, { id, kind: 'note', ...centreFor(width, height), width, height, text: '' });
+    writeCard(doc, { id, kind: 'note', ...centreFor(width, height, at), width, height, text: '' });
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -639,37 +689,51 @@ export function BoardCanvas({
     setEditing(id);
   }
 
-  function addComment() {
+  function addComment(at?: Point) {
     const { width, height } = SIZE.comment;
     const id = crypto.randomUUID();
-    writeCard(doc, { id, kind: 'comment', ...centreFor(width, height), width, height, thread: [] });
+    writeCard(doc, {
+      id,
+      kind: 'comment',
+      ...centreFor(width, height, at),
+      width,
+      height,
+      thread: [],
+    });
     setSelected(new Set([id]));
   }
 
-  function addColumn() {
+  function addColumn(at?: Point) {
     const { width, height } = SIZE.column;
     const id = crypto.randomUUID();
-    writeCard(doc, { id, kind: 'column', ...centreFor(width, height), width, height, title: '' });
+    writeCard(doc, {
+      id,
+      kind: 'column',
+      ...centreFor(width, height, at),
+      width,
+      height,
+      title: '',
+    });
     setSelected(new Set([id]));
     setEditing(id);
   }
 
-  function addTable() {
+  function addTable(at?: Point) {
     const { width, height } = SIZE.table;
     const id = crypto.randomUUID();
     const cells = Array.from({ length: 3 }, () => ['', '', '']);
-    writeCard(doc, { id, kind: 'table', ...centreFor(width, height), width, height, cells });
+    writeCard(doc, { id, kind: 'table', ...centreFor(width, height, at), width, height, cells });
     setSelected(new Set([id]));
     setEditing(id);
   }
 
-  function addTodo() {
+  function addTodo(at?: Point) {
     const { width, height } = SIZE.todo;
     const id = crypto.randomUUID();
     writeCard(doc, {
       id,
       kind: 'todo',
-      ...centreFor(width, height),
+      ...centreFor(width, height, at),
       width,
       height,
       title: '',
@@ -695,13 +759,13 @@ export function BoardCanvas({
     setOpenDocument(id);
   }
 
-  function addLine(arrow: boolean) {
+  function addLine(arrow: boolean, at?: Point) {
     const { width, height } = SIZE.line;
     const id = crypto.randomUUID();
     writeCard(doc, {
       id,
       kind: 'line',
-      ...centreFor(width, height),
+      ...centreFor(width, height, at),
       width,
       height,
       reversed: false,
@@ -746,7 +810,7 @@ export function BoardCanvas({
     writeCard(doc, {
       id: crypto.randomUUID(),
       kind: 'link',
-      ...centreFor(width, height),
+      ...centreFor(width, height, dialogAt),
       width,
       height,
       url: preview.url,
@@ -919,14 +983,17 @@ export function BoardCanvas({
     setDialog(null);
   }
 
+  /** Where the dot grid's tiles start, so that a dot falls on the board's own corner. */
+  const dots = boardToScreen(view, { x: -DOT_SPACING / 2, y: -DOT_SPACING / 2 });
   const selectedCard = selected.size === 1 ? [...selected][0]! : null;
   const selectedShape = selectedCard ? shown.find((s) => s.id === selectedCard) : undefined;
   const selectedDrawn = selectedCard ? drawnById.get(selectedCard) : undefined;
   const selectedLine = selectedDrawn?.kind === 'line' ? selectedDrawn : null;
   /** The cards a dragged line end is attached to right now, to be marked. */
   const attaching = endPreview ? [endPreview.from, endPreview.to] : [];
-  const menuCard = menu ? cardsById.get(menu.id) : undefined;
-  const menuPlacement = menu ? placementsById.get(menu.id) : undefined;
+  const menuCard = menu?.id ? cardsById.get(menu.id) : undefined;
+  const menuPlacement = menu?.id ? placementsById.get(menu.id) : undefined;
+  const boardMenu = menu && !menu.id ? menu : null;
 
   return (
     <div
@@ -940,7 +1007,7 @@ export function BoardCanvas({
         aria-label="Add to board"
         className={cn('flex flex-wrap gap-2', presenting && 'hidden')}
       >
-        <Button variant="secondary" onClick={addNote}>
+        <Button variant="secondary" onClick={() => addNote()}>
           Note
         </Button>
         <Button variant="secondary" onClick={addHeading}>
@@ -949,19 +1016,19 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={addSwatch}>
           Colour
         </Button>
-        <Button variant="secondary" onClick={addTodo}>
+        <Button variant="secondary" onClick={() => addTodo()}>
           To-do
         </Button>
-        <Button variant="secondary" onClick={addComment}>
+        <Button variant="secondary" onClick={() => addComment()}>
           Comment
         </Button>
-        <Button variant="secondary" onClick={addTable}>
+        <Button variant="secondary" onClick={() => addTable()}>
           Table
         </Button>
         <Button variant="secondary" onClick={addDocument}>
           Document
         </Button>
-        <Button variant="secondary" onClick={addColumn}>
+        <Button variant="secondary" onClick={() => addColumn()}>
           Column
         </Button>
         <Button variant="secondary" onClick={() => addLine(false)}>
@@ -976,13 +1043,13 @@ export function BoardCanvas({
         <Button variant="secondary" onClick={() => setDialog('file')}>
           File
         </Button>
-        <Button variant="secondary" onClick={() => setDialog('link')}>
+        <Button variant="secondary" onClick={() => openDialog('link')}>
           Link
         </Button>
         <Button variant="secondary" onClick={() => setDialog('task')}>
           Task
         </Button>
-        <Button variant="secondary" onClick={() => setDialog('board')}>
+        <Button variant="secondary" onClick={() => openDialog('board')}>
           Board
         </Button>
         <Button variant="ghost" onClick={() => setDialog('apply')}>
@@ -1066,6 +1133,22 @@ export function BoardCanvas({
             if (parked) place(parked, at);
             else restore(deleted, at);
           }}
+          onContextMenu={(e) => {
+            if (e.target !== e.currentTarget || locked) return;
+            e.preventDefault();
+            setSelected(new Set());
+            setMenu(pointIn(e));
+          }}
+          style={
+            readGrid(doc) && !presenting
+              ? {
+                  backgroundImage: 'radial-gradient(var(--color-line) 1.5px, transparent 1.5px)',
+                  backgroundSize: `${DOT_SPACING * view.zoom}px ${DOT_SPACING * view.zoom}px`,
+                  // The dots move with the board.
+                  backgroundPosition: `${dots.x}px ${dots.y}px`,
+                }
+              : undefined
+          }
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -1230,14 +1313,48 @@ export function BoardCanvas({
             />
           )}
 
-          {menu && (menuCard || menuPlacement) && (
+          {menu && (boardMenu || menuCard || menuPlacement) && (
             <ul
               role="menu"
-              aria-label="Item actions"
-              style={{ left: menu.x, top: menu.y }}
+              aria-label={boardMenu ? 'Board actions' : 'Item actions'}
+              style={
+                boardMenu
+                  ? {
+                      left: Math.max(0, Math.min(menu.x, size.width - BOARD_MENU.width)),
+                      top: Math.max(0, Math.min(menu.y, size.height - BOARD_MENU.height)),
+                    }
+                  : { left: menu.x, top: menu.y }
+              }
               className="absolute z-10 min-w-40 rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
               onPointerDown={(e) => e.stopPropagation()}
             >
+              {boardMenu &&
+                (
+                  [
+                    ['New note', addNote],
+                    ['New to-do list', addTodo],
+                    ['New link', (at: Point) => openDialog('link', at)],
+                    ['New line', (at: Point) => addLine(false, at)],
+                    ['New board', (at: Point) => openDialog('board', at)],
+                    ['New comment', addComment],
+                    ['New column', addColumn],
+                    ['New table', addTable],
+                    ['Select all', selectAll],
+                    [
+                      readGrid(doc) ? 'Hide grid' : 'Show grid',
+                      () => writeGrid(doc, !readGrid(doc)),
+                    ],
+                  ] as const
+                ).map(([label, run]) => (
+                  <MenuItem
+                    key={label}
+                    label={label}
+                    onSelect={() => {
+                      setMenu(null);
+                      run(screenToBoard(view, boardMenu));
+                    }}
+                  />
+                ))}
               {menuCard && (
                 <ReactionPicker
                   onPick={(emoji) => {
@@ -1401,7 +1518,7 @@ export function BoardCanvas({
       {dialog === 'board' && (
         <NewBoardDialog
           boardId={boardId}
-          at={centreFor(BOARD_ITEM_SIZE.width, BOARD_ITEM_SIZE.height)}
+          at={centreFor(BOARD_ITEM_SIZE.width, BOARD_ITEM_SIZE.height, dialogAt)}
           onClose={() => setDialog(null)}
         />
       )}

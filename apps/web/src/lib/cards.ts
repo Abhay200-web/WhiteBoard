@@ -228,11 +228,12 @@ export function writeCard(doc: Y.Doc, card: Card): void {
     const cards = cardsOf(doc);
     let entry = cards.get(card.id);
     if (!entry) {
-      // A new card goes on top, also when others have been brought to the front.
-      const top = Math.max(0, ...readCards(doc).map((c) => c.z ?? 0));
+      // A new card goes above all the others, and says so itself: the order in which a document
+      // loads its cards is not the order they were added in.
+      const others = storedCards(doc).map((c) => c.z ?? 0);
       entry = new Y.Map();
       cards.set(card.id, entry);
-      if (top > 0) entry.set('z', top);
+      if (others.length > 0) entry.set('z', Math.max(0, ...others) + 1);
     }
     for (const [key, value] of Object.entries(card)) entry.set(key, value);
   });
@@ -484,6 +485,14 @@ export function duplicateCard(doc: Y.Doc, id: string, offset: number): string | 
   });
   return made;
 }
+
+/** What a board's own look consists of, shared by everyone on it. It is not part of undo. */
+const lookOf = (doc: Y.Doc) => doc.getMap<unknown>('look');
+
+/** Whether the board shows its dot grid: it does until someone turns it off. */
+export const readGrid = (doc: Y.Doc) => lookOf(doc).get('grid') !== false;
+
+export const writeGrid = (doc: Y.Doc, shown: boolean) => void lookOf(doc).set('grid', shown);
 
 /** Where a child board sits on this board, as the document holds it (null if not there yet). */
 export function readPlacement(doc: Y.Doc, placementId: string): ItemGeometry | null {
