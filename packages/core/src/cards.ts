@@ -45,12 +45,19 @@ const place = {
   /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
   z: z.number().finite().optional(),
   reactions: z.array(reactionSchema).max(300).optional(),
+  /** Parked in the board's Unsorted inbox: not drawn on the canvas until it is placed. */
+  unsorted: z.boolean().optional(),
 };
+
+export const MAX_NOTE_TEXT = 5000;
 
 export const noteCardSchema = z.object({
   ...place,
   kind: z.literal('note'),
-  text: z.string().max(5000),
+  /** The note's plain words, one block per line: what search, the picture and old notes use. */
+  text: z.string().max(MAX_NOTE_TEXT),
+  /** The formatted text, once the note has been written in the rich-text box. */
+  doc: richTextDocSchema.nullish(),
 });
 
 /** Large text with no box: a section title on a board. */

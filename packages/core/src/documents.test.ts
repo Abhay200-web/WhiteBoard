@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { cardSchema } from './cards';
-import { documentPlainText, documentWordCount, EMPTY_RICH_TEXT_DOC, wordsLabel } from './documents';
+import {
+  documentLines,
+  textToDocument,
+  documentPlainText,
+  documentWordCount,
+  EMPTY_RICH_TEXT_DOC,
+  wordsLabel,
+} from './documents';
 
 const place = { id: 'd1', x: 0, y: 0, width: 260, height: 160 };
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
@@ -56,5 +63,14 @@ describe('document card', () => {
         doc: doc('x'.repeat(200_001)),
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('notes as lines', () => {
+  it('turns plain text into a document and back, and marks list items', () => {
+    expect(documentLines(textToDocument('one\n\ntwo'))).toBe('one\n\ntwo');
+    const item = { type: 'listItem', content: textToDocument('a').content };
+    const list = { type: 'doc', content: [{ type: 'bulletList', content: [item] }] };
+    expect(documentLines(list)).toBe('• a');
   });
 });

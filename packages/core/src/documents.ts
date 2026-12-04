@@ -41,3 +41,31 @@ export function documentWordCount(doc: Record<string, unknown>): number {
 export function wordsLabel(count: number): string {
   return `${count} ${count === 1 ? 'word' : 'words'}`;
 }
+
+/** A rich-text document as lines: one per paragraph or heading, list items marked with a dot. */
+export function documentLines(doc: Record<string, unknown>): string {
+  const lines: string[] = [];
+  type Node = { type?: string; text?: string; content?: Node[] };
+  const inline = (node: Node): string =>
+    node.type === 'hardBreak' ? '\n' : (node.text ?? (node.content ?? []).map(inline).join(''));
+  const walk = (node: Node, mark: string) => {
+    if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') {
+      lines.push(mark + inline(node));
+      return;
+    }
+    (node.content ?? []).forEach((child) => walk(child, node.type === 'listItem' ? '• ' : mark));
+  };
+  walk(doc as Node, '');
+  return lines.join('\n').trimEnd();
+}
+
+/** Plain text as a rich-text document, one paragraph per line. */
+export function textToDocument(text: string): Record<string, unknown> {
+  return {
+    type: 'doc',
+    content: text.split('\n').map((line) => ({
+      type: 'paragraph',
+      ...(line && { content: [{ type: 'text', text: line }] }),
+    })),
+  };
+}
