@@ -9,6 +9,7 @@ import {
   type ItemGeometry,
   type Reaction,
   type TodoItem,
+  MAX_LABELS,
 } from '@whiteboard/core';
 import * as Y from 'yjs';
 
@@ -31,8 +32,8 @@ export const STACK = {
   status: 24,
   pad: 8,
   gap: 8,
-  /** Extra room under a card that shows reactions. */
-  reactions: 28,
+  /** Extra room under a card that shows labels or reactions. */
+  under: 28,
 } as const;
 
 type ColumnCard = Extract<Card, { kind: 'column' }>;
@@ -48,6 +49,9 @@ const headerOf = (column: ColumnCard) => STACK.header + (column.statusId ? STACK
 export function columnMembers(cards: readonly Card[], columnId: string): Card[] {
   return cards.filter((c) => c.columnId === columnId).sort(bySlot);
 }
+
+/** Whether anything is shown in the row under a card. */
+const hasUnder = (card: Card) => !!(card.labels?.length || card.reactions?.length);
 
 /**
  * Cards as they are shown: those in a column are lined up under its title at its width, and the
@@ -65,7 +69,7 @@ export function stackColumns(cards: readonly Card[]): Card[] {
     let y = card.y + headerOf(card);
     const inside = columnMembers(members, card.id).map((member) => {
       const shown = { ...member, x: card.x + STACK.pad, y, width: card.width - 2 * STACK.pad };
-      y += member.height + STACK.gap + (member.reactions?.length ? STACK.reactions : 0);
+      y += member.height + STACK.gap + (hasUnder(member) ? STACK.under : 0);
       return shown;
     });
     return [{ ...card, height: Math.max(card.height, y - card.y) }, ...inside];
@@ -265,6 +269,33 @@ export function toggleReaction(doc: Y.Doc, id: string, reaction: Reaction): void
   const all = card.reactions ?? [];
   const rest = all.filter((r) => r.userId !== reaction.userId || r.emoji !== reaction.emoji);
   patchCard(doc, id, { reactions: rest.length < all.length ? rest : [...all, reaction] });
+}
+
+/** Every label in use on the board, by name. */
+export function boardLabels(cards: readonly Card[]): string[] {
+  return [...new Set(cards.flatMap((c) => c.labels ?? []))].sort((a, b) => a.localeCompare(b));
+}
+
+/** A label's colour comes from its name alone, so it looks the same wherever it is used. */
+export function labelColour(name: string): string {
+  let hue = 0;
+  for (const letter of name.toLowerCase()) hue = (hue * 31 + letter.codePointAt(0)!) % 360;
+  // Dark enough for white words on every hue.
+  return `hsl(${hue}, 55%, 32%)`;
+}
+
+/** Adds a label to cards, or takes it off them. A card with no room left is left as it is. */
+export function setLabel(doc: Y.Doc, ids: Iterable<string>, name: string, on: boolean): void {
+  const cards = new Map(storedCards(doc).map((c) => [c.id, c]));
+  doc.transact(() => {
+    for (const id of ids) {
+      const card = cards.get(id);
+      if (!card) continue;
+      const others = (card.labels ?? []).filter((l) => l !== name);
+      if (!on) patchCard(doc, id, { labels: others });
+      else if (others.length < MAX_LABELS) patchCard(doc, id, { labels: [...others, name] });
+    }
+  });
 }
 
 /** Reactions gathered by emoji, in the order each emoji first appeared. */
