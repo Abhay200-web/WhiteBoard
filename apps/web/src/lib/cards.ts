@@ -20,6 +20,8 @@ import * as Y from 'yjs';
 
 const cardsOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>('cards');
 const placementsOf = (doc: Y.Doc) => doc.getMap<ItemGeometry>('items');
+/** Deleted cards, kept apart from the others so that nothing else on the board sees them. */
+const trashOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>('trash');
 
 /** A column's measurements, in board units. */
 export const STACK = {
@@ -272,16 +274,87 @@ export function reactionGroups(reactions: readonly Reaction[]) {
 }
 
 /**
- * Deletes a card; a column takes the cards stacked in it along. Lines that were attached to what
- * goes stay where they were.
+ * Moves a card to the board's trash; a column takes the cards stacked in it along. Lines that were
+ * attached to what goes stay where they were.
  */
 export function removeCard(doc: Y.Doc, id: string): void {
   doc.transact(() => {
     const cards = readCards(doc);
+    if (!cards.some((c) => c.id === id)) return;
     const gone = new Set([id, ...columnMembers(cards, id).map((c) => c.id)]);
     releaseLines(doc, cards, gone);
-    for (const each of gone) cardsOf(doc).delete(each);
+    const shown = new Map(cards.map((c) => [c.id, c]));
+    const deletedAt = Date.now();
+    // As the document holds them now: a line that is itself going has just been cut loose.
+    for (const card of storedCards(doc)) {
+      if (!gone.has(card.id)) continue;
+      const entry = new Y.Map<unknown>();
+      // Its own size is kept; its place is the one it was seen at.
+      const { x, y } = shown.get(card.id)!;
+      const values = { ...card, x, y, deletedAt, withColumn: card.id === id ? undefined : id };
+      for (const [key, value] of Object.entries(values)) {
+        if (value !== undefined) entry.set(key, value);
+      }
+      trashOf(doc).set(card.id, entry);
+      cardsOf(doc).delete(card.id);
+    }
   });
+}
+
+export interface TrashedCard {
+  card: Card;
+  deletedAt: number;
+  /** The cards that went with a column, and come back with it. */
+  members: Card[];
+}
+
+function trashed(doc: Y.Doc) {
+  return [...trashOf(doc).values()].flatMap((entry) => {
+    const values = entry.toJSON() as { deletedAt?: unknown; withColumn?: unknown };
+    const parsed = cardSchema.safeParse(values);
+    if (!parsed.success) return [];
+    const deletedAt = Number(values.deletedAt) || 0;
+    return [{ card: parsed.data, deletedAt, withColumn: values.withColumn }];
+  });
+}
+
+/** What can be brought back from the trash, the latest first. */
+export function readTrash(doc: Y.Doc): TrashedCard[] {
+  const all = trashed(doc);
+  const here = new Set<unknown>(all.map((t) => t.card.id));
+  return all
+    .filter((t) => !here.has(t.withColumn))
+    .map(({ card, deletedAt }) => ({
+      card,
+      deletedAt,
+      members: all.filter((t) => t.withColumn === card.id).map((t) => t.card),
+    }))
+    .sort((a, b) => b.deletedAt - a.deletedAt);
+}
+
+/**
+ * Brings a card back from the trash: to where it was, back in its column if that is still there,
+ * or to a given point, where it lands like a card dropped there.
+ */
+export function restoreCard(doc: Y.Doc, id: string, at?: { x: number; y: number }): void {
+  const found = readTrash(doc).find((t) => t.card.id === id);
+  if (!found) return;
+  doc.transact(() => {
+    for (const each of [found.card, ...found.members]) {
+      // Without its old place in the pile, it comes back on top.
+      const { z: _z, ...back } = each;
+      writeCard(doc, back);
+      trashOf(doc).delete(each.id);
+    }
+    if (!at) return;
+    patchCard(doc, id, found.card.columnId ? { ...at, columnId: null } : at);
+    dropCards(doc, [{ id, ...at }]);
+  });
+}
+
+/** Deletes everything in the trash for good (undo still brings it back while the board is open). */
+export function emptyTrash(doc: Y.Doc): void {
+  doc.transact(() => trashOf(doc).clear());
 }
 
 /**
@@ -427,7 +500,9 @@ export function writePlacement(doc: Y.Doc, placementId: string, geometry: ItemGe
  * Changes from other people are not undone, and each burst of typing is one step.
  */
 export function createUndoManager(doc: Y.Doc): Y.UndoManager {
-  return new Y.UndoManager([cardsOf(doc), placementsOf(doc)], { captureTimeout: 500 });
+  return new Y.UndoManager([cardsOf(doc), placementsOf(doc), trashOf(doc)], {
+    captureTimeout: 500,
+  });
 }
 
 /** The field a card's text box edits: a note's text or a column's title. */

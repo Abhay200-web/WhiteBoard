@@ -10,6 +10,9 @@ import {
   detach,
   dropCards,
   duplicateCard,
+  emptyTrash,
+  readTrash,
+  restoreCard,
   lineEnds,
   linePatch,
   moveLineEnd,
@@ -333,5 +336,69 @@ describe('lines attached to cards', () => {
     detach(doc, ['a']);
     expect(line(doc)).toMatchObject({ from: null });
     expect(lineEnds(line(doc))[0]).toEqual({ x: 104, y: 50 });
+  });
+});
+
+describe('the trash', () => {
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 400,
+    y: 0,
+    width: 260,
+    height: 120,
+    title: 'Ideas',
+  };
+
+  it('keeps a deleted card and brings it back where it was, or where it is dropped', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, note);
+    removeCard(doc, 'n1');
+    expect(readCards(doc)).toEqual([]);
+    expect(readTrash(doc).map((t) => t.card.id)).toEqual(['n1']);
+
+    restoreCard(doc, 'n1');
+    expect(readCards(doc)).toEqual([note]);
+    expect(readTrash(doc)).toEqual([]);
+
+    removeCard(doc, 'n1');
+    restoreCard(doc, 'n1', { x: 96, y: 64 });
+    expect(readCards(doc)[0]).toMatchObject({ x: 96, y: 64, text: 'Hi' });
+  });
+
+  it('returns a stacked card to its column, and a column with its cards', () => {
+    const doc = new Y.Doc();
+    for (const card of [note, column]) writeCard(doc, card);
+    dropCards(doc, [{ id: 'n1', x: 420, y: 60 }]);
+
+    removeCard(doc, 'n1');
+    restoreCard(doc, 'n1');
+    expect(readCards(doc).find((c) => c.id === 'n1')).toMatchObject({ columnId: 'col' });
+
+    removeCard(doc, 'col');
+    expect(readTrash(doc)).toEqual([
+      expect.objectContaining({ members: [expect.objectContaining({ id: 'n1' })] }),
+    ]);
+    restoreCard(doc, 'col', { x: 800, y: 0 });
+    expect(readCards(doc)).toEqual([
+      expect.objectContaining({ id: 'col', x: 800 }),
+      expect.objectContaining({ id: 'n1', x: 808, columnId: 'col' }),
+    ]);
+    expect(readTrash(doc)).toEqual([]);
+  });
+
+  it('is emptied for good, and one undo step brings a deletion or an emptying back', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, note);
+    const undo = createUndoManager(doc);
+    removeCard(doc, 'n1');
+    undo.stopCapturing();
+    emptyTrash(doc);
+    expect(readTrash(doc)).toEqual([]);
+    undo.undo();
+    expect(readTrash(doc)).toHaveLength(1);
+    undo.undo();
+    expect(readCards(doc)).toEqual([note]);
+    expect(readTrash(doc)).toEqual([]);
   });
 });

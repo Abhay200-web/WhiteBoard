@@ -74,7 +74,7 @@ test('cards dropped in a column stack, move with it and leave again', async ({ p
   // Deleting the column deletes what is stacked in it; one undo brings both back.
   const at = await box(column);
   await page.mouse.click(at.x + 20, at.y + 10, { button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
   await expect(items).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(items).toHaveCount(3);

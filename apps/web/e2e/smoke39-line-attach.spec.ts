@@ -76,7 +76,7 @@ test('an arrow attached to two notes follows them', async ({ page }) => {
 
   // Deleting the note leaves the arrow where it was.
   await second.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
   await expect(items).toHaveCount(2);
   await page.mouse.click(on.x, on.y);
   await expect.poll(async () => Math.abs((await middle(end)).y - kept.y)).toBeLessThan(2);

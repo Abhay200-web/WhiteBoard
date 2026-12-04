@@ -53,6 +53,9 @@ import {
   detach,
   dropCards,
   duplicateCard,
+  emptyTrash,
+  readTrash,
+  restoreCard,
   lineEnds,
   linePatch,
   movedCards,
@@ -79,6 +82,7 @@ import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from 
 import { ReactionChips, ReactionPicker } from './Reactions';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
+import { TRASH_DRAG_TYPE, TrashPanel } from './TrashPanel';
 import { UNSORTED_DRAG_TYPE, UnsortedPanel } from './UnsortedPanel';
 
 /** Positions snap to this grid, in board units. */
@@ -207,7 +211,9 @@ export function BoardCanvas({
   /** The cards on the canvas; the others wait in the Unsorted inbox. */
   const cards = useMemo(() => allCards.filter((c) => !c.unsorted), [allCards]);
   const unsorted = useMemo(() => allCards.filter((c) => c.unsorted), [allCards]);
-  const [inboxOpen, setInboxOpen] = useState(false);
+  /** The panel open beside the canvas. */
+  const [panel, setPanel] = useState<null | 'unsorted' | 'trash'>(null);
+  const trash = useMemo(() => readTrash(doc), [doc, version]);
   const inbox = useRef<HTMLElement>(null);
   /** The child board a dragged card is over, which it would move into. */
   const [dropBoard, setDropBoard] = useState<string | null>(null);
@@ -356,8 +362,7 @@ export function BoardCanvas({
         e.preventDefault();
         undo.redo();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        for (const id of selected) if (cardsById.has(id)) removeCard(doc, id);
-        setSelected(new Set());
+        remove(selected);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -756,6 +761,47 @@ export function BoardCanvas({
     toggleReaction(doc, cardId, { emoji, userId: user.id, name: user.name });
   }
 
+  /** Moves cards to the trash, as one undo step. */
+  function remove(ids: Iterable<string>) {
+    const going = new Set(ids);
+    undo.stopCapturing();
+    doc.transact(() => {
+      for (const id of going) {
+        const card = cardsById.get(id);
+        // A card whose column is going too goes with it, and so comes back with it.
+        if (card && !going.has(card.columnId ?? '')) removeCard(doc, id);
+      }
+    });
+    setSelected(new Set());
+  }
+
+  /** Brings a card back from the trash: to where it was, or to a point on the board. */
+  function restore(id: string, at?: { x: number; y: number }) {
+    const snap = (v: number) => Math.round(v / GRID) * GRID;
+    undo.stopCapturing();
+    restoreCard(doc, id, at && { x: snap(at.x), y: snap(at.y) });
+    setSelected(new Set([id]));
+  }
+
+  /** How a card looks in a side panel: nothing on it can be changed there. */
+  function sideCard(card: Card, stacked = 0) {
+    return (
+      <CardBody
+        card={card}
+        boardId={boardId}
+        projectId={projectId}
+        stacked={stacked}
+        editing={false}
+        onText={() => {}}
+        onThread={() => {}}
+        onCells={() => {}}
+        onTodo={() => {}}
+        onNote={() => {}}
+        onDoneEditing={() => {}}
+      />
+    );
+  }
+
   /** Moves cards off the canvas into the Unsorted inbox, as one undo step. */
   function park(ids: Iterable<string>) {
     const parked = [...ids].filter((id) => cardsById.has(id));
@@ -945,10 +991,17 @@ export function BoardCanvas({
         </Button>
         <Button
           variant="ghost"
-          aria-pressed={inboxOpen}
-          onClick={() => setInboxOpen((open) => !open)}
+          aria-pressed={panel === 'unsorted'}
+          onClick={() => setPanel((open) => (open === 'unsorted' ? null : 'unsorted'))}
         >
           Unsorted ({unsorted.length})
+        </Button>
+        <Button
+          variant="ghost"
+          aria-pressed={panel === 'trash'}
+          onClick={() => setPanel((open) => (open === 'trash' ? null : 'trash'))}
+        >
+          Trash ({trash.length})
         </Button>
         <Button variant="ghost" onClick={startPresenting}>
           Present
@@ -995,13 +1048,18 @@ export function BoardCanvas({
           role="region"
           aria-label="Board canvas"
           onDragOver={(e) => {
-            if (e.dataTransfer.types.includes(UNSORTED_DRAG_TYPE)) e.preventDefault();
+            const { types } = e.dataTransfer;
+            if (types.includes(UNSORTED_DRAG_TYPE) || types.includes(TRASH_DRAG_TYPE))
+              e.preventDefault();
           }}
           onDrop={(e) => {
-            const id = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
-            if (!id) return;
+            const parked = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
+            const deleted = e.dataTransfer.getData(TRASH_DRAG_TYPE);
+            if (!parked && !deleted) return;
             e.preventDefault();
-            place(id, screenToBoard(view, pointIn(e)));
+            const at = screenToBoard(view, pointIn(e));
+            if (parked) place(parked, at);
+            else restore(deleted, at);
           }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -1267,10 +1325,9 @@ export function BoardCanvas({
               )}
               {menuCard && (
                 <MenuItem
-                  label="Delete"
+                  label="Move to trash"
                   onSelect={() => {
-                    removeCard(doc, menuCard.id);
-                    setSelected(new Set());
+                    remove([menuCard.id]);
                     setMenu(null);
                   }}
                 />
@@ -1319,25 +1376,18 @@ export function BoardCanvas({
             onClose={() => setOpenDocument(null)}
           />
         )}
-        {inboxOpen && !presenting && (
-          <UnsortedPanel
-            ref={inbox}
-            cards={unsorted}
-            onPlace={placeInView}
-            preview={(card) => (
-              <CardBody
-                card={card}
-                boardId={boardId}
-                projectId={projectId}
-                editing={false}
-                onText={() => {}}
-                onThread={() => {}}
-                onCells={() => {}}
-                onTodo={() => {}}
-                onNote={() => {}}
-                onDoneEditing={() => {}}
-              />
-            )}
+        {panel === 'unsorted' && !presenting && (
+          <UnsortedPanel ref={inbox} cards={unsorted} onPlace={placeInView} preview={sideCard} />
+        )}
+        {panel === 'trash' && !presenting && (
+          <TrashPanel
+            trash={trash}
+            onRestore={restore}
+            onEmpty={() => {
+              undo.stopCapturing();
+              emptyTrash(doc);
+            }}
+            preview={sideCard}
           />
         )}
       </div>
