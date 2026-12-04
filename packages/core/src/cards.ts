@@ -45,6 +45,10 @@ const place = {
   /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
   z: z.number().finite().optional(),
   reactions: z.array(reactionSchema).max(300).optional(),
+  /** The colour of the strip along the card's top. */
+  tint: z.string().regex(HEX_COLOUR).nullish(),
+  /** Held where it is: it cannot be moved, resized or taken off the board. */
+  locked: z.boolean().optional(),
   /** Parked in the board's Unsorted inbox: not drawn on the canvas until it is placed. */
   unsorted: z.boolean().optional(),
   /** The column the card is stacked in; its place and width then come from the column. */

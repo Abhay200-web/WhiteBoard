@@ -22,7 +22,7 @@ const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
       ['Click', 'Select'],
       ['Shift + click', 'Select several'],
       ['Double-click', 'Write in a card, or open a board or document'],
-      ['Right-click', 'More actions; with several selected, align and connect them'],
+      ['Right-click', 'More actions: colour and lock; with several selected, align and connect'],
       ['Arrow keys', 'Move the selected cards (with Shift, further)'],
       ['Delete or Backspace', 'Move the selected cards to the trash'],
       ['Ctrl + C or Ctrl + X', 'Copy or cut the selected cards'],
