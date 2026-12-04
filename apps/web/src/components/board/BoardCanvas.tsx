@@ -82,6 +82,7 @@ import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from 
 import { ReactionChips, ReactionPicker } from './Reactions';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
+import { TrashedBoards, trashedBoardsKey } from './TrashedBoards';
 import { TRASH_DRAG_TYPE, TrashPanel } from './TrashPanel';
 import { UNSORTED_DRAG_TYPE, UnsortedPanel } from './UnsortedPanel';
 
@@ -839,7 +840,11 @@ export function BoardCanvas({
   // Moving a child board to the trash is for managers; the Host refuses others and says so.
   const trashBoard = useMutation({
     mutationFn: (childId: string) => api(`/boards/${childId}/trash`, { method: 'POST' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['board', boardId] }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['board', boardId] }),
+        queryClient.invalidateQueries({ queryKey: trashedBoardsKey(projectId) }),
+      ]),
   });
 
   // Done by the Host, which saves the card on the other board before removing it here. It is not
@@ -1382,6 +1387,7 @@ export function BoardCanvas({
         {panel === 'trash' && !presenting && (
           <TrashPanel
             trash={trash}
+            boards={<TrashedBoards projectId={projectId} />}
             onRestore={restore}
             onEmpty={() => {
               undo.stopCapturing();

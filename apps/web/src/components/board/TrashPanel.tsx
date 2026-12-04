@@ -27,12 +27,15 @@ export function trashDay(deletedAt: number, now = Date.now()): string {
  */
 export function TrashPanel({
   trash,
+  boards,
   preview,
   onRestore,
   onEmpty,
 }: {
   /** Latest first. */
   trash: readonly TrashedCard[];
+  /** The project's boards in the trash, listed above the cards. */
+  boards: ReactNode;
   /** How a card looks, shown small and inactive. */
   preview: (card: Card, stacked: number) => ReactNode;
   onRestore: (id: string) => void;
@@ -51,6 +54,7 @@ export function TrashPanel({
       className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-surface p-3"
     >
       <h2 className="text-sm font-semibold">Trash</h2>
+      {boards}
       {trash.length === 0 && <p className="text-sm text-muted">Deleted cards wait here.</p>}
       {[...days].map(([day, cards]) => (
         <section key={day} aria-label={day} className="flex flex-col gap-3">
