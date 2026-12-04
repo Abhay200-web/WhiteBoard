@@ -32,6 +32,7 @@ export function CardBody({
   projectId,
   editing,
   linkedStatus,
+  stacked = 0,
   onText,
   onThread,
   onCells,
@@ -45,6 +46,8 @@ export function CardBody({
   editing: boolean;
   /** The name of the task status a column is linked to, if any. */
   linkedStatus?: string;
+  /** How many cards a column holds. */
+  stacked?: number;
   /** The new formatted text of a note. */
   onNote: (doc: RichTextDoc) => void;
   /** The new text of a heading or colour, or the new title of a column. */
@@ -186,6 +189,9 @@ export function CardBody({
         <div className="h-full w-full">
           <p className="border-b border-line px-3 py-2 text-sm font-semibold">
             {card.title || 'Untitled column'}
+          </p>
+          <p className="px-3 pt-1 text-xs text-muted">
+            {stacked} {stacked === 1 ? 'card' : 'cards'}
           </p>
           {linkedStatus && (
             <p className="px-3 pt-2 text-xs text-muted">

@@ -106,11 +106,16 @@ export function findTemplateCards(
 /** Adds the cards to a board's live document, each with a new id. Call inside a transaction. */
 export function writeCards(doc: Y.Doc, cards: readonly TemplateCard[]) {
   const map = doc.getMap<Y.Map<unknown>>('cards');
+  const ids = new Map(cards.map((card) => [card.id, randomUUID()]));
   for (const card of cards) {
     const entry = new Y.Map<unknown>();
-    const id = randomUUID();
+    const id = ids.get(card.id)!;
     map.set(id, entry);
-    for (const [key, value] of Object.entries({ ...card, id })) entry.set(key, value);
+    // A stacked card follows its column to the column's new id.
+    const columnId = card.columnId ? (ids.get(card.columnId) ?? null) : card.columnId;
+    for (const [key, value] of Object.entries({ ...card, id, columnId })) {
+      if (value !== undefined) entry.set(key, value);
+    }
   }
 }
 

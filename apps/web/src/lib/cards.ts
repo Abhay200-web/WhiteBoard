@@ -21,17 +21,71 @@ import * as Y from 'yjs';
 const cardsOf = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>('cards');
 const placementsOf = (doc: Y.Doc) => doc.getMap<ItemGeometry>('items');
 
+/** A column's measurements, in board units. */
+export const STACK = {
+  /** Room for the title and the card count. */
+  header: 64,
+  /** Extra room when the column says which status it is linked to. */
+  status: 24,
+  pad: 8,
+  gap: 8,
+  /** Extra room under a card that shows reactions. */
+  reactions: 28,
+} as const;
+
+type ColumnCard = Extract<Card, { kind: 'column' }>;
+
+/** Columns and lines stay free; every other card can be stacked in a column. */
+export const canStack = (card: Card) => card.kind !== 'column' && card.kind !== 'line';
+
+const bySlot = (a: Card, b: Card) => (a.slot ?? 0) - (b.slot ?? 0);
+
+const headerOf = (column: ColumnCard) => STACK.header + (column.statusId ? STACK.status : 0);
+
+/** The cards stacked in a column, top first. */
+export function columnMembers(cards: readonly Card[], columnId: string): Card[] {
+  return cards.filter((c) => c.columnId === columnId).sort(bySlot);
+}
+
 /**
- * Every card that matches its kind, bottom-most first. Anything else in the document is skipped,
- * not shown broken.
+ * Cards as they are shown: those in a column are lined up under its title at its width, and the
+ * column is tall enough to hold them. Each follows its column in the list, so it is drawn on top.
+ * A card whose column is gone is a free card again.
  */
-export function readCards(doc: Y.Doc): Card[] {
+export function stackColumns(cards: readonly Card[]): Card[] {
+  const columns = new Set(cards.filter((c) => c.kind === 'column' && !c.unsorted).map((c) => c.id));
+  const stacked = (c: Card) => canStack(c) && !c.unsorted && columns.has(c.columnId ?? '');
+  const members = cards.filter(stacked);
+  return cards.flatMap((card): Card[] => {
+    if (stacked(card)) return [];
+    if (card.columnId) return [{ ...card, columnId: null }];
+    if (card.kind !== 'column' || card.unsorted) return [card];
+    let y = card.y + headerOf(card);
+    const inside = columnMembers(members, card.id).map((member) => {
+      const shown = { ...member, x: card.x + STACK.pad, y, width: card.width - 2 * STACK.pad };
+      y += member.height + STACK.gap + (member.reactions?.length ? STACK.reactions : 0);
+      return shown;
+    });
+    return [{ ...card, height: Math.max(card.height, y - card.y) }, ...inside];
+  });
+}
+
+/** The cards as the document holds them, bottom-most first, before columns line up their cards. */
+function storedCards(doc: Y.Doc): Card[] {
   const cards: Card[] = [];
   for (const entry of cardsOf(doc).values()) {
     const parsed = cardSchema.safeParse(entry.toJSON());
     if (parsed.success) cards.push(parsed.data);
   }
   return cards.sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+}
+
+/**
+ * Every card that matches its kind, bottom-most first, as it is shown on the board. Anything else
+ * in the document is skipped, not shown broken.
+ */
+export function readCards(doc: Y.Doc): Card[] {
+  return stackColumns(storedCards(doc));
 }
 
 /** Adds a card, or replaces every field of an existing one with the same id. */
@@ -85,8 +139,128 @@ export function reactionGroups(reactions: readonly Reaction[]) {
   return [...groups].map(([emoji, people]) => ({ emoji, people }));
 }
 
+/** Deletes a card; a column takes the cards stacked in it along. */
 export function removeCard(doc: Y.Doc, id: string): void {
-  doc.transact(() => cardsOf(doc).delete(id));
+  doc.transact(() => {
+    for (const member of columnMembers(readCards(doc), id)) cardsOf(doc).delete(member.id);
+    cardsOf(doc).delete(id);
+  });
+}
+
+/**
+ * Takes cards out of the stacks they are part of, leaving them where they are shown: a card leaves
+ * its column, and a column lets go of its cards.
+ */
+export function unstack(doc: Y.Doc, ids: Iterable<string>): void {
+  const cards = readCards(doc);
+  const leaving = new Set(ids);
+  doc.transact(() => {
+    for (const card of cards) {
+      if (card.columnId && (leaving.has(card.id) || leaving.has(card.columnId))) {
+        patchCard(doc, card.id, { columnId: null, x: card.x, y: card.y });
+      }
+    }
+  });
+}
+
+/** A place in a stack between two neighbours (either may be missing). */
+function slotBetween(above: Card | undefined, below: Card | undefined): number {
+  if (above && below) return ((above.slot ?? 0) + (below.slot ?? 0)) / 2;
+  if (above) return (above.slot ?? 0) + 1;
+  if (below) return (below.slot ?? 0) - 1;
+  return 0;
+}
+
+/**
+ * Where a card whose middle is at height `y` would go in a column: its order, and the height of the
+ * line that shows the spot. `moving` are cards on their way, which hold no place.
+ */
+export function stackSpot(
+  cards: readonly Card[],
+  column: ColumnCard,
+  y: number,
+  moving: ReadonlySet<string>,
+): { slot: number; lineY: number } {
+  const others = columnMembers(cards, column.id).filter((c) => !moving.has(c.id));
+  const found = others.findIndex((c) => y < c.y + c.height / 2);
+  const index = found === -1 ? others.length : found;
+  const above = others[index - 1];
+  const below = others[index];
+  const lineY = below
+    ? below.y - STACK.gap / 2
+    : above
+      ? above.y + above.height + STACK.gap / 2
+      : column.y + headerOf(column);
+  return { slot: slotBetween(above, below), lineY };
+}
+
+/**
+ * Puts dragged cards where they were let go, as one change: onto a column's stack when a card's
+ * middle is over one, otherwise free on the board. A card dragged together with its column simply
+ * stays in it.
+ */
+export function dropCards(
+  doc: Y.Doc,
+  dropped: readonly { id: string; x: number; y: number }[],
+): void {
+  const all = new Set(dropped.map((d) => d.id));
+  const waiting = new Set(all);
+  const isColumn = new Set(
+    storedCards(doc)
+      .filter((c) => c.kind === 'column')
+      .map((c) => c.id),
+  );
+  // Columns land first, then the other cards from the top down.
+  const order = [...dropped].sort(
+    (a, b) => Number(isColumn.has(b.id)) - Number(isColumn.has(a.id)) || a.y - b.y,
+  );
+  doc.transact(() => {
+    for (const { id, x, y } of order) {
+      const cards = readCards(doc);
+      const card = cards.find((c) => c.id === id);
+      if (!card || (card.columnId && all.has(card.columnId))) continue;
+      const middle = { x: x + card.width / 2, y: y + card.height / 2 };
+      const column = canStack(card) ? columnAt(cards, middle, id) : null;
+      if (column) {
+        const { slot } = stackSpot(cards, column, middle.y, waiting);
+        patchCard(doc, id, { x, y, columnId: column.id, slot });
+      } else {
+        patchCard(doc, id, card.columnId ? { x, y, columnId: null } : { x, y });
+      }
+      waiting.delete(id);
+    }
+  });
+}
+
+/**
+ * Copies a card and returns the copy's id. A copy of a stacked card goes just below it; a column is
+ * copied with its cards; any other copy sits a little aside from the original.
+ */
+export function duplicateCard(doc: Y.Doc, id: string, offset: number): string | null {
+  const cards = storedCards(doc);
+  const shown = stackColumns(cards);
+  const original = cards.find((c) => c.id === id);
+  if (!original) return null;
+  const copy = (card: Card, patch: Partial<Card>) => {
+    // Without its place in the pile, the copy goes on top like any new card.
+    const { z: _z, reactions: _reactions, ...rest } = card;
+    const next = { ...rest, ...patch, id: crypto.randomUUID() } as Card;
+    writeCard(doc, next);
+    return next.id;
+  };
+  let made = '';
+  doc.transact(() => {
+    const columnId = shown.find((c) => c.id === id)?.columnId;
+    if (columnId) {
+      const stack = columnMembers(shown, columnId);
+      const below = stack[stack.findIndex((c) => c.id === id) + 1];
+      made = copy(original, { slot: slotBetween(original, below) });
+      return;
+    }
+    made = copy(original, { x: original.x + offset, y: original.y + offset });
+    for (const member of columnMembers(cards, id)) copy(member, { columnId: made });
+  });
+  return made;
 }
 
 /** Where a child board sits on this board, as the document holds it (null if not there yet). */

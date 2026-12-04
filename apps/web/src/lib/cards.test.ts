@@ -7,6 +7,9 @@ import {
   addTableRow,
   columnAt,
   createUndoManager,
+  dropCards,
+  duplicateCard,
+  unstack,
   editField,
   patchCard,
   setTableCell,
@@ -167,5 +170,81 @@ describe('reactions', () => {
     expect(readCards(doc)[0]!.reactions).toEqual([ana, ben]);
     toggleReaction(doc, 'a', ana);
     expect(readCards(doc)[0]!.reactions).toEqual([ben]);
+  });
+});
+
+describe('cards stacked in a column', () => {
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 400,
+    y: 0,
+    width: 260,
+    height: 120,
+    title: 'Ideas',
+  };
+  const other: Card = { ...note, id: 'n2', y: 300, text: 'Second' };
+
+  /** A board with the column and both notes dropped into it, the first note on top. */
+  function stacked() {
+    const doc = new Y.Doc();
+    for (const card of [note, other, column]) writeCard(doc, card);
+    dropCards(doc, [{ id: 'n1', x: 420, y: 60 }]);
+    dropCards(doc, [{ id: 'n2', x: 420, y: 100 }]);
+    return doc;
+  }
+  const shown = (doc: Y.Doc, id: string) => readCards(doc).find((c) => c.id === id)!;
+  const order = (doc: Y.Doc) => readCards(doc).map((c) => c.id);
+
+  it('lines dropped cards up under the title and grows the column around them', () => {
+    const doc = stacked();
+    expect(order(doc)).toEqual(['col', 'n1', 'n2']);
+    expect(shown(doc, 'n1')).toMatchObject({ x: 408, y: 64, width: 244, height: 120 });
+    expect(shown(doc, 'n2')).toMatchObject({ x: 408, y: 192, width: 244 });
+    expect(shown(doc, 'col').height).toBe(320);
+  });
+
+  it('reorders by dropping higher up, and moves the stack with the column', () => {
+    const doc = stacked();
+    dropCards(doc, [{ id: 'n2', x: 420, y: 0 }]);
+    expect(order(doc)).toEqual(['col', 'n2', 'n1']);
+    // The column and one of its own cards dragged together: the card stays where it is in the stack.
+    dropCards(doc, [
+      { id: 'n1', x: 908, y: 192 },
+      { id: 'col', x: 900, y: 0 },
+    ]);
+    expect(order(doc)).toEqual(['col', 'n2', 'n1']);
+    expect(shown(doc, 'n1')).toMatchObject({ x: 908, columnId: 'col' });
+  });
+
+  it('frees a card dragged out, at its own width', () => {
+    const doc = stacked();
+    dropCards(doc, [{ id: 'n1', x: 0, y: 500 }]);
+    expect(shown(doc, 'n1')).toMatchObject({ x: 0, y: 500, width: 200, columnId: null });
+    expect(shown(doc, 'n2').y).toBe(64);
+  });
+
+  it('lets go of cards where they are, copies a column with them and deletes it with them', () => {
+    const doc = stacked();
+    const copy = duplicateCard(doc, 'col', 24)!;
+    expect(readCards(doc).filter((c) => c.columnId === copy)).toHaveLength(2);
+    removeCard(doc, copy);
+    expect(order(doc)).toEqual(['col', 'n1', 'n2']);
+
+    const twin = duplicateCard(doc, 'n1', 24)!;
+    expect(order(doc)).toEqual(['col', 'n1', twin, 'n2']);
+
+    unstack(doc, ['col']);
+    expect(shown(doc, 'n2')).toMatchObject({ x: 408, width: 200, columnId: null });
+    removeCard(doc, 'col');
+    expect(readCards(doc)).toHaveLength(3);
+  });
+
+  it('keeps lines and columns out of stacks', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, column);
+    writeCard(doc, { ...column, id: 'col2', x: 0 });
+    dropCards(doc, [{ id: 'col2', x: 400, y: 0 }]);
+    expect(shown(doc, 'col2').columnId).toBeUndefined();
   });
 });

@@ -176,9 +176,11 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
         textBlock(ctx, c.title || 'Untitled column', { ...c, height: 34 }, PAD, BOLD, COLOR.text);
         ctx.fillStyle = COLOR.border;
         ctx.fillRect(c.x, c.y + 34, c.width, 1);
+        const count = input.cards.filter((m) => m.columnId === c.id).length;
+        textBlock(ctx, `${count} ${count === 1 ? 'card' : 'cards'}`, c, 42, SMALL, COLOR.muted);
         const status = c.statusId ? input.statusNames.get(c.statusId) : undefined;
         if (status)
-          textBlock(ctx, `Tasks dropped here become: ${status}`, c, 44, SMALL, COLOR.muted);
+          textBlock(ctx, `Tasks dropped here become: ${status}`, c, 64, SMALL, COLOR.muted);
       });
     case 'task':
       return box(ctx, c, COLOR.card, () => {

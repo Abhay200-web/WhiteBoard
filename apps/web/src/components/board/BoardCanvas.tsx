@@ -46,8 +46,15 @@ import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
 import { taskSchema, type Task } from '@whiteboard/core';
 import {
+  canStack,
   columnAt,
+  columnMembers,
   createUndoManager,
+  dropCards,
+  duplicateCard,
+  stackSpot,
+  STACK,
+  unstack,
   editField,
   orderCard,
   toggleReaction,
@@ -195,6 +202,8 @@ export function BoardCanvas({
   const inbox = useRef<HTMLElement>(null);
   /** The child board a dragged card is over, which it would move into. */
   const [dropBoard, setDropBoard] = useState<string | null>(null);
+  /** The line showing where a dragged card would land in a column, in board units. */
+  const [dropLine, setDropLine] = useState<null | { x: number; y: number; width: number }>(null);
   const placements = useMemo(
     () =>
       items.map((item) => ({
@@ -415,13 +424,45 @@ export function BoardCanvas({
       for (const s of moveItems(d.base, d.ids, boardDx, boardDy, GRID)) {
         if (d.ids.has(s.id)) next.set(s.id, s);
       }
+      // A column takes its cards along.
+      for (const column of d.base) {
+        const moved = next.get(column.id);
+        if (!moved) continue;
+        for (const member of columnMembers(cards, column.id)) {
+          next.set(member.id, {
+            id: member.id,
+            x: member.x + moved.x - column.x,
+            y: member.y + moved.y - column.y,
+            width: member.width,
+            height: member.height,
+          });
+        }
+      }
     } else {
       const shape = resizeItem(d.base[0]!, d.corner!, boardDx, boardDy, 16, GRID);
       next.set(shape.id, shape);
     }
     setPreviewBoth(next);
     const holdsCards = d.mode === 'move' && [...d.ids].some((id) => cardsById.has(id));
-    setDropBoard(holdsCards ? (boardUnder(e, d.ids)?.item.id ?? null) : null);
+    const board = holdsCards ? boardUnder(e, d.ids) : undefined;
+    setDropBoard(board?.item.id ?? null);
+    setDropLine(d.mode === 'move' && !board ? spotFor(d.ids, next) : null);
+  }
+
+  /** Where the first dragged card that is over a column would land in it. */
+  function spotFor(ids: ReadonlySet<string>, moved: ReadonlyMap<string, CanvasItem>) {
+    for (const id of ids) {
+      const card = cardsById.get(id);
+      const shape = moved.get(id);
+      if (!card || !shape || !canStack(card) || (card.columnId && ids.has(card.columnId))) continue;
+      const middle = { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 };
+      const column = columnAt(cards, middle, id);
+      if (column) {
+        const { lineY } = stackSpot(cards, column, middle.y, ids);
+        return { x: column.x + STACK.pad, y: lineY, width: column.width - 2 * STACK.pad };
+      }
+    }
+    return null;
   }
 
   /** The child board under the pointer that is not itself being dragged. */
@@ -441,6 +482,7 @@ export function BoardCanvas({
     const d = drag.current;
     drag.current = null;
     setDropBoard(null);
+    setDropLine(null);
     if (surface.current?.hasPointerCapture(e.pointerId)) {
       surface.current.releasePointerCapture(e.pointerId);
     }
@@ -466,24 +508,35 @@ export function BoardCanvas({
     const into = d.mode === 'move' && previewRef.current.size > 0 && boardUnder(e, d.ids);
     const moving = [...d.ids].filter((id) => cardsById.has(id));
     if (into && moving.length > 0) {
+      unstack(doc, moving);
       moveCards.mutate({ ids: moving, to: into.item.childBoardId });
       setPreviewBoth(new Map());
       return;
     }
     // Commit what the drag changed, then drop the preview. The drag is one undo step.
-    for (const [id, shape] of previewRef.current) {
-      const geometry = { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
-      if (cardsById.has(id)) {
-        patchCard(doc, id, geometry);
-      } else {
+    const changed = [...previewRef.current.values()].filter((s) => d.ids.has(s.id));
+    if (changed.length > 0) undo.stopCapturing();
+    doc.transact(() => {
+      for (const { id, x, y, width, height } of changed) {
         const placement = placementsById.get(id);
         if (placement) {
-          writePlacement(doc, id, { childBoardId: placement.item.childBoardId, ...geometry });
+          const { childBoardId } = placement.item;
+          writePlacement(doc, id, { childBoardId, x, y, width, height });
+        } else if (d.mode === 'resize') {
+          // A stacked card's place and width are the column's: only its height is its own.
+          const stacked = cardsById.get(id)?.columnId;
+          patchCard(doc, id, stacked ? { height } : { x, y, width, height });
         }
       }
-    }
+      if (d.mode === 'move')
+        dropCards(
+          doc,
+          changed.filter((s) => cardsById.has(s.id)),
+        );
+    }, null);
     // A task card dropped on a column linked to a status moves the task to that status.
-    for (const [id, shape] of previewRef.current) {
+    for (const shape of changed) {
+      const { id } = shape;
       const card = cardsById.get(id);
       if (card?.kind !== 'task') continue;
       const over = columnAt(
@@ -660,9 +713,11 @@ export function BoardCanvas({
 
   /** Moves cards off the canvas into the Unsorted inbox, as one undo step. */
   function park(ids: Iterable<string>) {
+    const parked = [...ids].filter((id) => cardsById.has(id));
     undo.stopCapturing();
     doc.transact(() => {
-      for (const id of ids) if (cardsById.has(id)) patchCard(doc, id, { unsorted: true });
+      unstack(doc, parked);
+      for (const id of parked) patchCard(doc, id, { unsorted: true });
     });
     setSelected(new Set());
   }
@@ -671,7 +726,11 @@ export function BoardCanvas({
   function place(id: string, at: { x: number; y: number }) {
     const snap = (v: number) => Math.round(v / GRID) * GRID;
     undo.stopCapturing();
-    patchCard(doc, id, { unsorted: false, x: snap(at.x), y: snap(at.y) });
+    const spot = { id, x: snap(at.x), y: snap(at.y) };
+    doc.transact(() => {
+      patchCard(doc, id, { unsorted: false });
+      dropCards(doc, [spot]);
+    });
     setSelected(new Set([id]));
   }
 
@@ -681,11 +740,9 @@ export function BoardCanvas({
   }
 
   function duplicate(card: Card) {
-    const id = crypto.randomUUID();
-    // Without its place in the stack, the copy goes on top like any new card.
-    const { z: _z, reactions: _reactions, ...copy } = card;
-    writeCard(doc, { ...copy, id, x: card.x + DUPLICATE_OFFSET, y: card.y + DUPLICATE_OFFSET });
-    setSelected(new Set([id]));
+    undo.stopCapturing();
+    const id = duplicateCard(doc, card.id, DUPLICATE_OFFSET);
+    if (id) setSelected(new Set([id]));
   }
 
   // Moving a child board to the trash is for managers; the Host refuses others and says so.
@@ -927,7 +984,8 @@ export function BoardCanvas({
                     // A note being written is given room for its formatting buttons.
                     width: Math.max(shape.width * view.zoom, writing ? 340 : 0),
                     height: Math.max(shape.height * view.zoom, writing ? 240 : 0),
-                    zIndex: writing ? 10 : undefined,
+                    // A card being dragged passes over the columns, not under them.
+                    zIndex: writing ? 10 : preview.has(shape.id) ? 5 : undefined,
                   }}
                   className={cn(
                     'absolute select-none overflow-hidden rounded-lg',
@@ -952,6 +1010,7 @@ export function BoardCanvas({
                           ? statusName.get(card.statusId)
                           : undefined
                       }
+                      stacked={card.kind === 'column' ? columnMembers(cards, card.id).length : 0}
                       editing={editing === card.id}
                       onText={(value) => {
                         const patch = editField(card, value);
@@ -1009,6 +1068,19 @@ export function BoardCanvas({
               options={presenting.options}
               onChange={changePresentation}
               onStop={stopPresenting}
+            />
+          )}
+
+          {dropLine && (
+            <div
+              data-testid="drop-line"
+              aria-hidden="true"
+              style={{
+                left: boardToScreen(view, dropLine).x,
+                top: boardToScreen(view, dropLine).y - 2,
+                width: dropLine.width * view.zoom,
+              }}
+              className="pointer-events-none absolute z-10 h-1 rounded bg-accent"
             />
           )}
 
@@ -1086,6 +1158,7 @@ export function BoardCanvas({
                       key={target.id}
                       label={`Move to ${target.title}`}
                       onSelect={() => {
+                        unstack(doc, [menuCard.id]);
                         moveCards.mutate({ ids: [menuCard.id], to: target.id });
                         setMenu(null);
                       }}
@@ -1098,22 +1171,27 @@ export function BoardCanvas({
                       setMenu(null);
                     }}
                   />
-                  <MenuItem
-                    label="Bring to front"
-                    onSelect={() => {
-                      undo.stopCapturing();
-                      orderCard(doc, menuCard.id, 'front');
-                      setMenu(null);
-                    }}
-                  />
-                  <MenuItem
-                    label="Send to back"
-                    onSelect={() => {
-                      undo.stopCapturing();
-                      orderCard(doc, menuCard.id, 'back');
-                      setMenu(null);
-                    }}
-                  />
+                  {/* A stacked card's order is its place in the column. */}
+                  {!menuCard.columnId && (
+                    <>
+                      <MenuItem
+                        label="Bring to front"
+                        onSelect={() => {
+                          undo.stopCapturing();
+                          orderCard(doc, menuCard.id, 'front');
+                          setMenu(null);
+                        }}
+                      />
+                      <MenuItem
+                        label="Send to back"
+                        onSelect={() => {
+                          undo.stopCapturing();
+                          orderCard(doc, menuCard.id, 'back');
+                          setMenu(null);
+                        }}
+                      />
+                    </>
+                  )}
                 </>
               )}
               {menuCard && (
