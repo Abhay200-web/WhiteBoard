@@ -174,12 +174,20 @@ export const todoCardSchema = z.object({
 });
 export type TodoItem = z.infer<typeof todoCardSchema>['items'][number];
 
-/** A straight line across its box. `reversed` draws it from the bottom-left corner; `arrow` adds a head at the end. */
+/**
+ * A straight line between two opposite corners of its box. It starts at the top, or at the bottom
+ * when `reversed`; it starts on the left, or on the right when `backward`. `arrow` adds a head at
+ * the end.
+ */
 export const lineCardSchema = z.object({
   ...place,
   kind: z.literal('line'),
   reversed: z.boolean(),
+  backward: z.boolean().optional(),
   arrow: z.boolean(),
+  /** The card the start, or the end, is attached to: that end then follows the card. */
+  from: z.string().min(1).nullish(),
+  to: z.string().min(1).nullish(),
 });
 
 export const cardSchema = z.discriminatedUnion('kind', [

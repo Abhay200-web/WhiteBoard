@@ -50,11 +50,16 @@ import {
   columnAt,
   columnMembers,
   createUndoManager,
+  detach,
   dropCards,
   duplicateCard,
+  lineEnds,
+  linePatch,
+  movedCards,
+  moveLineEnd,
   stackSpot,
   STACK,
-  unstack,
+  type LineEnd,
   editField,
   orderCard,
   toggleReaction,
@@ -98,6 +103,9 @@ const SIZE = {
 /** How far a duplicate is offset from its original, in board units. */
 const DUPLICATE_OFFSET = 24;
 
+/** Room around a line's ends on screen, in pixels; the line's drawing leaves the same (`p-2`). */
+const LINE_PAD = 8;
+
 /** Two presses on one card this close together count as a double-click. */
 const DOUBLE_CLICK_MS = 500;
 
@@ -118,6 +126,7 @@ function useElementSize(ref: RefObject<HTMLElement | null>) {
 
 type Drag =
   | { mode: 'pan'; start: { x: number; y: number }; view: Viewport }
+  | { mode: 'end'; id: string; end: LineEnd }
   | {
       mode: 'move' | 'resize';
       start: { x: number; y: number };
@@ -220,6 +229,15 @@ export function BoardCanvas({
   );
 
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  /** A line whose end is being dragged, as it would be if let go now. */
+  const [endPreview, setEndPreview] = useState<Extract<Card, { kind: 'line' }> | null>(null);
+  const endRef = useRef(endPreview);
+  /** The cards as a drag in progress would leave them. */
+  const drawnById = useMemo(() => {
+    if (endPreview) return new Map(cardsById).set(endPreview.id, endPreview);
+    if (preview.size === 0) return cardsById;
+    return new Map(movedCards(cards, preview).map((c) => [c.id, c]));
+  }, [cards, cardsById, preview, endPreview]);
   const openedDocument = openDocument ? cardsById.get(openDocument) : undefined;
   const placementsById = useMemo(
     () => new Map(placements.map((p) => [p.item.id, p])),
@@ -233,8 +251,13 @@ export function BoardCanvas({
     [cards, placements],
   );
   const shown = useMemo(
-    () => everything.map((shape) => preview.get(shape.id) ?? shape),
-    [everything, preview],
+    () =>
+      everything.map((shape) => {
+        const card = drawnById.get(shape.id);
+        if (card?.kind !== 'line') return preview.get(shape.id) ?? shape;
+        return { id: card.id, x: card.x, y: card.y, width: card.width, height: card.height };
+      }),
+    [everything, preview, drawnById],
   );
   const onScreen = itemsInRect(shown, visibleRect(view, size)).filter(
     (s) => !(presenting?.options.hideComments && cardsById.get(s.id)?.kind === 'comment'),
@@ -270,6 +293,11 @@ export function BoardCanvas({
     setView(presenting.previous);
     setSelected(presenting.focus);
     setPresenting(null);
+  }
+
+  function setEndBoth(next: typeof endPreview) {
+    endRef.current = next;
+    setEndPreview(next);
   }
 
   function setPreviewBoth(next: Map<string, CanvasItem>) {
@@ -365,8 +393,11 @@ export function BoardCanvas({
     const handle = el.closest<HTMLElement>('[data-handle]');
     const item = el.closest<HTMLElement>('[data-item]');
     const start = pointIn(e);
+    const lineEnd = el.closest<HTMLElement>('[data-end]');
 
-    if (handle && selected.size === 1) {
+    if (lineEnd && selected.size === 1) {
+      drag.current = { mode: 'end', id: [...selected][0]!, end: lineEnd.dataset.end as LineEnd };
+    } else if (handle && selected.size === 1) {
       const ids = new Set(selected);
       drag.current = {
         mode: 'resize',
@@ -410,6 +441,12 @@ export function BoardCanvas({
     const d = drag.current;
     if (!d) return;
     const p = pointIn(e);
+    if (d.mode === 'end') {
+      const at = screenToBoard(viewRef.current, p);
+      const onGrid = { x: Math.round(at.x / GRID) * GRID, y: Math.round(at.y / GRID) * GRID };
+      setEndBoth(moveLineEnd(cards, d.id, d.end, onGrid));
+      return;
+    }
     const dx = p.x - d.start.x;
     const dy = p.y - d.start.y;
     if (d.mode === 'pan') {
@@ -487,6 +524,14 @@ export function BoardCanvas({
       surface.current.releasePointerCapture(e.pointerId);
     }
     if (!d || d.mode === 'pan') return;
+    if (d.mode === 'end') {
+      if (endRef.current) {
+        undo.stopCapturing();
+        patchCard(doc, d.id, linePatch(endRef.current));
+      }
+      setEndBoth(null);
+      return;
+    }
     // A press that turned into a drag is not the first half of a double-click.
     if (previewRef.current.size > 0) lastPress.current = null;
     // Cards let go over the open Unsorted panel are parked instead of moved.
@@ -508,7 +553,7 @@ export function BoardCanvas({
     const into = d.mode === 'move' && previewRef.current.size > 0 && boardUnder(e, d.ids);
     const moving = [...d.ids].filter((id) => cardsById.has(id));
     if (into && moving.length > 0) {
-      unstack(doc, moving);
+      detach(doc, moving);
       moveCards.mutate({ ids: moving, to: into.item.childBoardId });
       setPreviewBoth(new Map());
       return;
@@ -716,7 +761,7 @@ export function BoardCanvas({
     const parked = [...ids].filter((id) => cardsById.has(id));
     undo.stopCapturing();
     doc.transact(() => {
-      unstack(doc, parked);
+      detach(doc, parked);
       for (const id of parked) patchCard(doc, id, { unsorted: true });
     });
     setSelected(new Set());
@@ -825,6 +870,10 @@ export function BoardCanvas({
 
   const selectedCard = selected.size === 1 ? [...selected][0]! : null;
   const selectedShape = selectedCard ? shown.find((s) => s.id === selectedCard) : undefined;
+  const selectedDrawn = selectedCard ? drawnById.get(selectedCard) : undefined;
+  const selectedLine = selectedDrawn?.kind === 'line' ? selectedDrawn : null;
+  /** The cards a dragged line end is attached to right now, to be marked. */
+  const attaching = endPreview ? [endPreview.from, endPreview.to] : [];
   const menuCard = menu ? cardsById.get(menu.id) : undefined;
   const menuPlacement = menu ? placementsById.get(menu.id) : undefined;
 
@@ -962,7 +1011,10 @@ export function BoardCanvas({
         >
           {onScreen.map((shape) => {
             const at = boardToScreen(view, shape);
-            const card = cardsById.get(shape.id);
+            const card = drawnById.get(shape.id);
+            const isLine = card?.kind === 'line';
+            // A line is drawn with room around its ends, so that a level one is not cut off.
+            const around = isLine ? LINE_PAD : 0;
             const placement = placementsById.get(shape.id);
             const isSelected = selected.has(shape.id);
             const writing = card?.kind === 'note' && editing === card.id;
@@ -979,22 +1031,26 @@ export function BoardCanvas({
                     setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
                   }}
                   style={{
-                    left: at.x,
-                    top: at.y,
+                    left: at.x - around,
+                    top: at.y - around,
                     // A note being written is given room for its formatting buttons.
-                    width: Math.max(shape.width * view.zoom, writing ? 340 : 0),
-                    height: Math.max(shape.height * view.zoom, writing ? 240 : 0),
+                    width: Math.max(shape.width * view.zoom + 2 * around, writing ? 340 : 0),
+                    height: Math.max(shape.height * view.zoom + 2 * around, writing ? 240 : 0),
                     // A card being dragged passes over the columns, not under them.
                     zIndex: writing ? 10 : preview.has(shape.id) ? 5 : undefined,
                   }}
                   className={cn(
-                    'absolute select-none overflow-hidden rounded-lg',
+                    'absolute select-none rounded-lg',
+                    // A line has no box: only its stroke can be pressed.
+                    isLine ? 'pointer-events-none' : 'overflow-hidden',
                     // A heading is plain text until it is selected: no box, no fill.
-                    card?.kind === 'heading' && !isSelected
-                      ? 'border border-transparent'
-                      : 'border bg-surface shadow-sm',
-                    isSelected ? 'border-accent ring-2 ring-accent' : '',
-                    card?.kind !== 'heading' && !isSelected && 'border-line',
+                    !isLine &&
+                      (card?.kind === 'heading' && !isSelected
+                        ? 'border border-transparent'
+                        : 'border bg-surface shadow-sm'),
+                    !isLine && isSelected && 'border-accent ring-2 ring-accent',
+                    !isLine && card?.kind !== 'heading' && !isSelected && 'border-line',
+                    attaching.includes(shape.id) && 'ring-4 ring-accent',
                     card?.kind === 'column' && 'bg-surface-2',
                     placement && 'bg-accent/5 font-medium',
                     dropBoard === shape.id && 'ring-4 ring-accent',
@@ -1084,7 +1140,22 @@ export function BoardCanvas({
             />
           )}
 
-          {selectedShape && (
+          {selectedLine &&
+            !locked &&
+            lineEnds(selectedLine).map((point, i) => {
+              const at = boardToScreen(view, point);
+              return (
+                <div
+                  key={i}
+                  data-end={i === 0 ? 'from' : 'to'}
+                  aria-label={i === 0 ? 'Line start' : 'Line end'}
+                  style={{ left: at.x - 7, top: at.y - 7 }}
+                  className="absolute z-10 size-3.5 cursor-crosshair rounded-full border-2 border-accent bg-surface"
+                />
+              );
+            })}
+
+          {selectedShape && !selectedLine && (
             <div
               data-handle="se"
               aria-label="Resize"
@@ -1158,7 +1229,7 @@ export function BoardCanvas({
                       key={target.id}
                       label={`Move to ${target.title}`}
                       onSelect={() => {
-                        unstack(doc, [menuCard.id]);
+                        detach(doc, [menuCard.id]);
                         moveCards.mutate({ ids: [menuCard.id], to: target.id });
                         setMenu(null);
                       }}

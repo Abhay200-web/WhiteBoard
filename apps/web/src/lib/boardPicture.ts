@@ -1,6 +1,6 @@
 import { colourName, documentWordCount, wordsLabel, type Card } from '@whiteboard/core';
 
-import { reactionGroups, tableColumns } from './cards';
+import { lineEnds, reactionGroups, tableColumns } from './cards';
 
 /**
  * A board as a PNG picture, drawn from its live document onto a canvas in the browser, so the
@@ -122,9 +122,7 @@ function box(ctx: Ctx, r: Rect, fill: string, inside: () => void) {
 }
 
 function line(ctx: Ctx, card: Extract<Card, { kind: 'line' }>) {
-  const [x1, y1, x2, y2] = card.reversed
-    ? [card.x, card.y + card.height, card.x + card.width, card.y]
-    : [card.x, card.y, card.x + card.width, card.y + card.height];
+  const [{ x: x1, y: y1 }, { x: x2, y: y2 }] = lineEnds(card);
   ctx.strokeStyle = COLOR.text;
   ctx.fillStyle = COLOR.text;
   ctx.lineWidth = 2;

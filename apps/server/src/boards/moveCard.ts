@@ -28,7 +28,8 @@ export async function moveCardToInbox(
   await changeBoard(to, (doc) => {
     const entry = new Y.Map<unknown>();
     cardsOf(doc).set(cardId, entry);
-    for (const [key, value] of Object.entries({ ...card, unsorted: true })) entry.set(key, value);
+    const loose = card.kind === 'line' ? { ...card, from: null, to: null } : card;
+    for (const [key, value] of Object.entries({ ...loose, unsorted: true })) entry.set(key, value);
   });
   await changeBoard(from, (doc) => cardsOf(doc).delete(cardId));
   return true;

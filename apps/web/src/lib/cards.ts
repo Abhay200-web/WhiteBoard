@@ -70,7 +70,139 @@ export function stackColumns(cards: readonly Card[]): Card[] {
   });
 }
 
-/** The cards as the document holds them, bottom-most first, before columns line up their cards. */
+type LineCard = Extract<Card, { kind: 'line' }>;
+type Point = { x: number; y: number };
+export type LineEnd = 'from' | 'to';
+
+/** Room left between an attached end and the edge of its card, in board units. */
+const LINE_GAP = 4;
+
+/** The size of the box of a line that is exactly level or upright: a card's size is never nothing. */
+const FLAT = 0.001;
+
+/** Where a line starts and where it ends. */
+export function lineEnds(line: LineCard): [start: Point, end: Point] {
+  const [left, right] = [line.x, line.x + (line.width > FLAT ? line.width : 0)];
+  const [top, bottom] = [line.y, line.y + (line.height > FLAT ? line.height : 0)];
+  return [
+    { x: line.backward ? right : left, y: line.reversed ? bottom : top },
+    { x: line.backward ? left : right, y: line.reversed ? top : bottom },
+  ];
+}
+
+/** The line redrawn from one point to another. */
+function lineBetween(line: LineCard, start: Point, end: Point): LineCard {
+  return {
+    ...line,
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.max(FLAT, Math.abs(end.x - start.x)),
+    height: Math.max(FLAT, Math.abs(end.y - start.y)),
+    reversed: start.y > end.y,
+    backward: start.x > end.x,
+  };
+}
+
+const middleOf = (card: Card): Point => ({
+  x: card.x + card.width / 2,
+  y: card.y + card.height / 2,
+});
+
+/** Where the way from a card's middle towards a point leaves the card. */
+function edgeTowards(card: Card, towards: Point): Point {
+  const middle = middleOf(card);
+  const dx = towards.x - middle.x;
+  const dy = towards.y - middle.y;
+  const reach = Math.min(
+    1,
+    dx ? (card.width / 2 + LINE_GAP) / Math.abs(dx) : 1,
+    dy ? (card.height / 2 + LINE_GAP) / Math.abs(dy) : 1,
+  );
+  return { x: middle.x + dx * reach, y: middle.y + dy * reach };
+}
+
+/** Lines can be attached to any card on the board except another line. */
+const canHold = (card: Card) => card.kind !== 'line' && !card.unsorted;
+
+/**
+ * Cards as they are shown: each attached end of a line sits on the edge of its card, facing the
+ * other end. A free end stays where the line has it. An end whose card is gone is free.
+ */
+export function attachLines(cards: readonly Card[]): Card[] {
+  const holders = new Map(cards.filter(canHold).map((c) => [c.id, c]));
+  return cards.map((card) => {
+    if (card.kind !== 'line' || card.unsorted || (!card.from && !card.to)) return card;
+    const from = holders.get(card.from ?? '');
+    const to = holders.get(card.to ?? '');
+    const [start, end] = lineEnds(card);
+    const line = lineBetween(
+      card,
+      from ? edgeTowards(from, to ? middleOf(to) : end) : start,
+      to ? edgeTowards(to, from ? middleOf(from) : start) : end,
+    );
+    return { ...line, from: from?.id ?? null, to: to?.id ?? null };
+  });
+}
+
+/**
+ * A line with one end taken to a point: attached to the card drawn on top there, if there is one
+ * that the other end is not already on, and free at the point otherwise.
+ */
+export function moveLineEnd(
+  cards: readonly Card[],
+  id: string,
+  end: LineEnd,
+  point: Point,
+): LineCard | null {
+  const line = cards.find((c) => c.id === id);
+  if (line?.kind !== 'line') return null;
+  const other = end === 'from' ? line.to : line.from;
+  const under = cards.findLast(
+    (c) =>
+      canHold(c) &&
+      point.x >= c.x &&
+      point.x <= c.x + c.width &&
+      point.y >= c.y &&
+      point.y <= c.y + c.height,
+  );
+  const [start, finish] = lineEnds(line);
+  const moved: LineCard = {
+    ...lineBetween(line, end === 'from' ? point : start, end === 'to' ? point : finish),
+    [end]: under && under.id !== other ? under.id : null,
+  };
+  const placed = attachLines(cards.map((c) => (c.id === id ? moved : c)));
+  return placed.find((c) => c.id === id) as LineCard;
+}
+
+/** Cards with some of them moved or resized, as during a drag: attached lines follow. */
+export function movedCards(
+  cards: readonly Card[],
+  shapes: ReadonlyMap<string, Partial<Pick<Card, 'x' | 'y' | 'width' | 'height'>>>,
+): Card[] {
+  return attachLines(cards.map((c) => ({ ...c, ...shapes.get(c.id) })));
+}
+
+/** What a line's place on the board consists of. */
+export function linePatch({ x, y, width, height, reversed, backward, from, to }: LineCard) {
+  return { x, y, width, height, reversed, backward, from, to };
+}
+
+/** Lets go of line ends tied to cards that are leaving, leaving the ends where they are shown. */
+function releaseLines(doc: Y.Doc, cards: readonly Card[], leaving: ReadonlySet<string>): void {
+  for (const card of cards) {
+    if (card.kind !== 'line') continue;
+    const goes = (id: string | null | undefined) =>
+      !!id && (leaving.has(card.id) || leaving.has(id));
+    if (!goes(card.from) && !goes(card.to)) continue;
+    patchCard(doc, card.id, {
+      ...linePatch(card),
+      from: goes(card.from) ? null : card.from,
+      to: goes(card.to) ? null : card.to,
+    });
+  }
+}
+
+/** The cards as the document holds them, bottom-most first, before columns and lines are placed. */
 function storedCards(doc: Y.Doc): Card[] {
   const cards: Card[] = [];
   for (const entry of cardsOf(doc).values()) {
@@ -85,7 +217,7 @@ function storedCards(doc: Y.Doc): Card[] {
  * in the document is skipped, not shown broken.
  */
 export function readCards(doc: Y.Doc): Card[] {
-  return stackColumns(storedCards(doc));
+  return attachLines(stackColumns(storedCards(doc)));
 }
 
 /** Adds a card, or replaces every field of an existing one with the same id. */
@@ -139,22 +271,28 @@ export function reactionGroups(reactions: readonly Reaction[]) {
   return [...groups].map(([emoji, people]) => ({ emoji, people }));
 }
 
-/** Deletes a card; a column takes the cards stacked in it along. */
+/**
+ * Deletes a card; a column takes the cards stacked in it along. Lines that were attached to what
+ * goes stay where they were.
+ */
 export function removeCard(doc: Y.Doc, id: string): void {
   doc.transact(() => {
-    for (const member of columnMembers(readCards(doc), id)) cardsOf(doc).delete(member.id);
-    cardsOf(doc).delete(id);
+    const cards = readCards(doc);
+    const gone = new Set([id, ...columnMembers(cards, id).map((c) => c.id)]);
+    releaseLines(doc, cards, gone);
+    for (const each of gone) cardsOf(doc).delete(each);
   });
 }
 
 /**
- * Takes cards out of the stacks they are part of, leaving them where they are shown: a card leaves
- * its column, and a column lets go of its cards.
+ * Cuts the ties of cards that are leaving the canvas, with everything left where it is shown: a
+ * card leaves its column, a column lets go of its cards, and lines come off.
  */
-export function unstack(doc: Y.Doc, ids: Iterable<string>): void {
+export function detach(doc: Y.Doc, ids: Iterable<string>): void {
   const cards = readCards(doc);
   const leaving = new Set(ids);
   doc.transact(() => {
+    releaseLines(doc, cards, leaving);
     for (const card of cards) {
       if (card.columnId && (leaving.has(card.id) || leaving.has(card.columnId))) {
         patchCard(doc, card.id, { columnId: null, x: card.x, y: card.y });
@@ -197,7 +335,7 @@ export function stackSpot(
 /**
  * Puts dragged cards where they were let go, as one change: onto a column's stack when a card's
  * middle is over one, otherwise free on the board. A card dragged together with its column simply
- * stays in it.
+ * stays in it. A dragged line takes its free ends along; attached ends stay on their cards.
  */
 export function dropCards(
   doc: Y.Doc,
@@ -214,11 +352,16 @@ export function dropCards(
   const order = [...dropped].sort(
     (a, b) => Number(isColumn.has(b.id)) - Number(isColumn.has(a.id)) || a.y - b.y,
   );
+  // Worked out before anything moves, so each line is shifted from where it was.
+  const lines = movedCards(readCards(doc), new Map(dropped.map(({ id, x, y }) => [id, { x, y }])));
   doc.transact(() => {
+    for (const line of lines) {
+      if (line.kind === 'line' && all.has(line.id)) patchCard(doc, line.id, linePatch(line));
+    }
     for (const { id, x, y } of order) {
       const cards = readCards(doc);
       const card = cards.find((c) => c.id === id);
-      if (!card || (card.columnId && all.has(card.columnId))) continue;
+      if (!card || card.kind === 'line' || (card.columnId && all.has(card.columnId))) continue;
       const middle = { x: x + card.width / 2, y: y + card.height / 2 };
       const column = canStack(card) ? columnAt(cards, middle, id) : null;
       if (column) {
@@ -250,6 +393,12 @@ export function duplicateCard(doc: Y.Doc, id: string, offset: number): string | 
   };
   let made = '';
   doc.transact(() => {
+    const line = attachLines(shown).find((c) => c.id === id);
+    if (line?.kind === 'line') {
+      // The copy is a free line beside the original.
+      made = copy(line, { x: line.x + offset, y: line.y + offset, from: null, to: null });
+      return;
+    }
     const columnId = shown.find((c) => c.id === id)?.columnId;
     if (columnId) {
       const stack = columnMembers(shown, columnId);

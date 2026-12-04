@@ -22,6 +22,7 @@ const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
       ['Alt + U', 'Move the selected cards to Unsorted'],
       ['Drag onto a board card', 'Move into that board'],
       ['Drag onto a column', 'Stack the card in it'],
+      ['Drag an end of a line onto a card', 'Attach it'],
       ['Ctrl + Z', 'Undo'],
       ['Ctrl + Y or Ctrl + Shift + Z', 'Redo'],
       ['Esc', 'Leave a card, or clear the selection'],

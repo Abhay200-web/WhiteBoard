@@ -111,9 +111,15 @@ export function writeCards(doc: Y.Doc, cards: readonly TemplateCard[]) {
     const entry = new Y.Map<unknown>();
     const id = ids.get(card.id)!;
     map.set(id, entry);
-    // A stacked card follows its column to the column's new id.
-    const columnId = card.columnId ? (ids.get(card.columnId) ?? null) : card.columnId;
-    for (const [key, value] of Object.entries({ ...card, id, columnId })) {
+    // A stacked card follows its column, and a line the cards it is attached to, to the new ids.
+    const renamed = (old: string | null | undefined) => old && (ids.get(old) ?? null);
+    const tied = {
+      ...card,
+      id,
+      columnId: renamed(card.columnId),
+      ...(card.kind === 'line' && { from: renamed(card.from), to: renamed(card.to) }),
+    };
+    for (const [key, value] of Object.entries(tied)) {
       if (value !== undefined) entry.set(key, value);
     }
   }

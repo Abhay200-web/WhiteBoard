@@ -38,7 +38,7 @@ export function UnsortedPanel({
               draggable
               onDragStart={(e) => e.dataTransfer.setData(UNSORTED_DRAG_TYPE, card.id)}
               className="cursor-grab overflow-hidden rounded-lg border border-line bg-surface shadow-sm"
-              style={{ height: Math.min(card.height, 140) }}
+              style={{ height: Math.max(32, Math.min(card.height, 140)) }}
             >
               <div inert className="h-full w-full">
                 {preview(card)}

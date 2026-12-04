@@ -7,9 +7,12 @@ import {
   addTableRow,
   columnAt,
   createUndoManager,
+  detach,
   dropCards,
   duplicateCard,
-  unstack,
+  lineEnds,
+  linePatch,
+  moveLineEnd,
   editField,
   patchCard,
   setTableCell,
@@ -234,7 +237,7 @@ describe('cards stacked in a column', () => {
     const twin = duplicateCard(doc, 'n1', 24)!;
     expect(order(doc)).toEqual(['col', 'n1', twin, 'n2']);
 
-    unstack(doc, ['col']);
+    detach(doc, ['col']);
     expect(shown(doc, 'n2')).toMatchObject({ x: 408, width: 200, columnId: null });
     removeCard(doc, 'col');
     expect(readCards(doc)).toHaveLength(3);
@@ -246,5 +249,89 @@ describe('cards stacked in a column', () => {
     writeCard(doc, { ...column, id: 'col2', x: 0 });
     dropCards(doc, [{ id: 'col2', x: 400, y: 0 }]);
     expect(shown(doc, 'col2').columnId).toBeUndefined();
+  });
+});
+
+describe('lines attached to cards', () => {
+  const left: Card = { ...note, id: 'a', x: 0, y: 0, width: 100, height: 100 };
+  const right: Card = { ...left, id: 'b', x: 400 };
+  const arrow: Card = {
+    id: 'l',
+    kind: 'line',
+    x: 150,
+    y: 300,
+    width: 100,
+    height: 80,
+    reversed: false,
+    arrow: true,
+  };
+
+  const line = (doc: Y.Doc) => {
+    const card = readCards(doc).find((c) => c.id === 'l');
+    if (card?.kind !== 'line') throw new Error('no line');
+    return card;
+  };
+  const takeEnd = (doc: Y.Doc, end: 'from' | 'to', x: number, y: number) =>
+    patchCard(doc, 'l', linePatch(moveLineEnd(readCards(doc), 'l', end, { x, y })!));
+
+  /** Two cards side by side with the arrow attached from the left one to the right one. */
+  function joined() {
+    const doc = new Y.Doc();
+    for (const card of [left, right, arrow]) writeCard(doc, card);
+    takeEnd(doc, 'from', 50, 50);
+    takeEnd(doc, 'to', 450, 50);
+    return doc;
+  }
+
+  it('runs from the edge of one card to the edge of the other and follows them', () => {
+    const doc = joined();
+    expect(line(doc)).toMatchObject({ from: 'a', to: 'b' });
+    expect(lineEnds(line(doc))).toEqual([
+      { x: 104, y: 50 },
+      { x: 396, y: 50 },
+    ]);
+    // The right card goes to the left of the other one: the arrow now points back at it.
+    dropCards(doc, [{ id: 'b', x: -400, y: 0 }]);
+    expect(lineEnds(line(doc))).toEqual([
+      { x: -4, y: 50 },
+      { x: -296, y: 50 },
+    ]);
+  });
+
+  it('leaves an end taken off a card where it is put', () => {
+    const doc = joined();
+    takeEnd(doc, 'to', 50, 400);
+    expect(line(doc)).toMatchObject({ from: 'a', to: null });
+    expect(lineEnds(line(doc))).toEqual([
+      { x: 50, y: 104 },
+      { x: 50, y: 400 },
+    ]);
+  });
+
+  it('does not attach both ends to one card', () => {
+    const doc = joined();
+    takeEnd(doc, 'to', 60, 60);
+    expect(line(doc)).toMatchObject({ from: 'a', to: null });
+  });
+
+  it('moves only its free end when the line itself is dragged', () => {
+    const doc = joined();
+    takeEnd(doc, 'to', 304, 200);
+    const before = line(doc);
+    dropCards(doc, [{ id: 'l', x: before.x + 40, y: before.y }]);
+    expect(line(doc)).toMatchObject({ from: 'a', to: null });
+    expect(lineEnds(line(doc))[1]).toEqual({ x: 344, y: 200 });
+  });
+
+  it('stays in place when a card it holds is deleted or leaves, and copies come free', () => {
+    const doc = joined();
+    const copy = duplicateCard(doc, 'l', 24)!;
+    expect(readCards(doc).find((c) => c.id === copy)).toMatchObject({ from: null, to: null });
+    removeCard(doc, 'b');
+    expect(line(doc)).toMatchObject({ from: 'a', to: null });
+    expect(lineEnds(line(doc))[1]).toEqual({ x: 396, y: 50 });
+    detach(doc, ['a']);
+    expect(line(doc)).toMatchObject({ from: null });
+    expect(lineEnds(line(doc))[0]).toEqual({ x: 104, y: 50 });
   });
 });
