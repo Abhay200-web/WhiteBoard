@@ -13,7 +13,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ## Resume here
 
-**State (2026-12-04):** `origin/develop` holds the work up to the trashed boards list (PR #108, merged). Not merged yet: the empty-board basics and a stacking-order fix (`feat/canvas-basics`), then paste and drop (`feat/paste-drop`); both pushed, no PR open. Start new work from the newest of these branches until they are merged.
+**State (2026-12-04):** `origin/develop` holds the work up to the empty-board basics and the stacking-order fix (PRs #108 to #110, merged). Not merged yet: paste and drop (`feat/paste-drop`), pushed, no PR open. Start new work from the newest of these branches until they are merged.
 
 **Decision (2026-11-27, owner):** the three-PC run of section 13 (Step 5.10, manual part), the `v0.1.0` tag and the real-Host install wait until the project's code is complete.
 
