@@ -23,6 +23,7 @@ import {
 } from '@whiteboard/canvas';
 import { Button, cn } from '@whiteboard/ui';
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -46,6 +47,7 @@ import {
   createUndoManager,
   editField,
   orderCard,
+  toggleReaction,
   patchCard,
   todoHeight,
   readCards,
@@ -59,6 +61,7 @@ import { FilePickDialog, LinkDialog } from './AddDialogs';
 import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
 import { DEFAULT_PRESENTATION, PresentationBar, type PresentationOptions } from './PresentationBar';
+import { ReactionChips, ReactionPicker } from './Reactions';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TaskPickDialog } from './TaskPickDialog';
 
@@ -589,10 +592,16 @@ export function BoardCanvas({
     setDialog(null);
   }
 
+  function react(cardId: string, emoji: string) {
+    if (!user) return;
+    undo.stopCapturing();
+    toggleReaction(doc, cardId, { emoji, userId: user.id, name: user.name });
+  }
+
   function duplicate(card: Card) {
     const id = crypto.randomUUID();
     // Without its place in the stack, the copy goes on top like any new card.
-    const { z: _z, ...copy } = card;
+    const { z: _z, reactions: _reactions, ...copy } = card;
     writeCard(doc, { ...copy, id, x: card.x + DUPLICATE_OFFSET, y: card.y + DUPLICATE_OFFSET });
     setSelected(new Set([id]));
   }
@@ -785,69 +794,86 @@ export function BoardCanvas({
           const placement = placementsById.get(shape.id);
           const isSelected = selected.has(shape.id);
           return (
-            <div
-              key={shape.id}
-              data-item={shape.id}
-              // Presented with editing prevented: nothing on the card can be pressed or focused.
-              inert={locked}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setSelected(selectIds(selected, [shape.id], 'replace'));
-                const rect = surface.current!.getBoundingClientRect();
-                setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
-              }}
-              style={{
-                left: at.x,
-                top: at.y,
-                width: shape.width * view.zoom,
-                height: shape.height * view.zoom,
-              }}
-              className={cn(
-                'absolute select-none overflow-hidden rounded-lg',
-                // A heading is plain text until it is selected: no box, no fill.
-                card?.kind === 'heading' && !isSelected
-                  ? 'border border-transparent'
-                  : 'border bg-surface shadow-sm',
-                isSelected ? 'border-accent ring-2 ring-accent' : '',
-                card?.kind !== 'heading' && !isSelected && 'border-line',
-                card?.kind === 'column' && 'bg-surface-2',
-                placement && 'bg-accent/5 font-medium',
+            <Fragment key={shape.id}>
+              <div
+                data-item={shape.id}
+                // Presented with editing prevented: nothing on the card can be pressed or focused.
+                inert={locked}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setSelected(selectIds(selected, [shape.id], 'replace'));
+                  const rect = surface.current!.getBoundingClientRect();
+                  setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
+                }}
+                style={{
+                  left: at.x,
+                  top: at.y,
+                  width: shape.width * view.zoom,
+                  height: shape.height * view.zoom,
+                }}
+                className={cn(
+                  'absolute select-none overflow-hidden rounded-lg',
+                  // A heading is plain text until it is selected: no box, no fill.
+                  card?.kind === 'heading' && !isSelected
+                    ? 'border border-transparent'
+                    : 'border bg-surface shadow-sm',
+                  isSelected ? 'border-accent ring-2 ring-accent' : '',
+                  card?.kind !== 'heading' && !isSelected && 'border-line',
+                  card?.kind === 'column' && 'bg-surface-2',
+                  placement && 'bg-accent/5 font-medium',
+                )}
+              >
+                {card && (
+                  <CardBody
+                    card={card}
+                    boardId={boardId}
+                    projectId={projectId}
+                    linkedStatus={
+                      card.kind === 'column' && card.statusId
+                        ? statusName.get(card.statusId)
+                        : undefined
+                    }
+                    editing={editing === card.id}
+                    onText={(value) => {
+                      const patch = editField(card, value);
+                      if (patch) patchCard(doc, card.id, patch);
+                    }}
+                    onThread={(thread) => patchCard(doc, card.id, { thread })}
+                    onCells={(cells) => patchCard(doc, card.id, { cells })}
+                    onTodo={(title, items) => {
+                      // Each save or tick is its own undo step, however quickly it follows the last one.
+                      undo.stopCapturing();
+                      // The card grows to show every item; it never shrinks by itself.
+                      const height = Math.max(card.height, todoHeight(title, items.length));
+                      patchCard(doc, card.id, { title, items, height });
+                    }}
+                    onDoneEditing={() => setEditing(null)}
+                  />
+                )}
+                {placement && (
+                  <p className="p-2 text-sm">
+                    <span aria-hidden="true">▣ </span>
+                    {placement.item.title}
+                  </p>
+                )}
+              </div>
+              {card?.reactions && card.reactions.length > 0 && (
+                <div
+                  aria-label="Reactions"
+                  role="group"
+                  inert={locked}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  style={{ left: at.x, top: at.y + shape.height * view.zoom + 4 }}
+                  className="absolute flex gap-1"
+                >
+                  <ReactionChips
+                    reactions={card.reactions}
+                    userId={user?.id ?? ''}
+                    onToggle={(emoji) => react(card.id, emoji)}
+                  />
+                </div>
               )}
-            >
-              {card && (
-                <CardBody
-                  card={card}
-                  boardId={boardId}
-                  projectId={projectId}
-                  linkedStatus={
-                    card.kind === 'column' && card.statusId
-                      ? statusName.get(card.statusId)
-                      : undefined
-                  }
-                  editing={editing === card.id}
-                  onText={(value) => {
-                    const patch = editField(card, value);
-                    if (patch) patchCard(doc, card.id, patch);
-                  }}
-                  onThread={(thread) => patchCard(doc, card.id, { thread })}
-                  onCells={(cells) => patchCard(doc, card.id, { cells })}
-                  onTodo={(title, items) => {
-                    // Each save or tick is its own undo step, however quickly it follows the last one.
-                    undo.stopCapturing();
-                    // The card grows to show every item; it never shrinks by itself.
-                    const height = Math.max(card.height, todoHeight(title, items.length));
-                    patchCard(doc, card.id, { title, items, height });
-                  }}
-                  onDoneEditing={() => setEditing(null)}
-                />
-              )}
-              {placement && (
-                <p className="p-2 text-sm">
-                  <span aria-hidden="true">▣ </span>
-                  {placement.item.title}
-                </p>
-              )}
-            </div>
+            </Fragment>
           );
         })}
 
@@ -879,6 +905,14 @@ export function BoardCanvas({
             className="absolute z-10 min-w-40 rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
             onPointerDown={(e) => e.stopPropagation()}
           >
+            {menuCard && (
+              <ReactionPicker
+                onPick={(emoji) => {
+                  react(menuCard.id, emoji);
+                  setMenu(null);
+                }}
+              />
+            )}
             {menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
               <MenuItem
                 label="Rename"

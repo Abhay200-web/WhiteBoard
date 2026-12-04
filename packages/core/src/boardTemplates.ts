@@ -35,7 +35,8 @@ export type TemplateCard = z.infer<typeof templateCardSchema>;
 /** The cards of a board that a template keeps, ready to store. */
 export function templateCards(cards: readonly Card[]): TemplateCard[] {
   const kept: TemplateCard[] = [];
-  for (const card of cards) {
+  // Reactions belong to the people who saw this board, not to its template.
+  for (const { reactions: _reactions, ...card } of cards) {
     if (card.kind === 'column') {
       const { statusId: _status, ...column } = card;
       kept.push(column);

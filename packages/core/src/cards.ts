@@ -25,6 +25,17 @@ export const CARD_KINDS = [
 ] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
+/** The emoji offered on a card. Any short text is read back, so the list can grow later. */
+export const REACTION_EMOJI = ['👍', '❤️', '😄', '🎉', '👀', '✅'] as const;
+
+/** One person's reaction to a card. The name is kept as written at the time. */
+export const reactionSchema = z.object({
+  emoji: z.string().min(1).max(16),
+  userId: z.string().min(1),
+  name: z.string().max(200),
+});
+export type Reaction = z.infer<typeof reactionSchema>;
+
 const place = {
   id: z.string().min(1),
   x: z.number().finite(),
@@ -33,6 +44,7 @@ const place = {
   height: z.number().finite().positive(),
   /** Stacking order: higher is drawn on top. Missing means 0; equal cards keep the order they were added. */
   z: z.number().finite().optional(),
+  reactions: z.array(reactionSchema).max(300).optional(),
 };
 
 export const noteCardSchema = z.object({
