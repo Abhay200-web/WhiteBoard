@@ -8,6 +8,8 @@ import {
   columnAt,
   createUndoManager,
   detach,
+  connectCards,
+  shiftCards,
   dropCards,
   duplicateCard,
   emptyTrash,
@@ -418,5 +420,44 @@ describe('stacking order', () => {
       Y.applyUpdate(loaded, saved);
       expect(readCards(loaded).map((c) => c.id)).toEqual(['first', 'second', 'third']);
     }
+  });
+});
+
+describe('commands on several cards', () => {
+  const at = (id: string, x: number): Card => ({ ...note, id, x, y: 0 });
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 900,
+    y: 0,
+    width: 260,
+    height: 120,
+    title: 'Ideas',
+  };
+  const lines = (doc: Y.Doc) => readCards(doc).filter((c) => c.kind === 'line');
+
+  it('connects cards from left to right, once', () => {
+    const doc = new Y.Doc();
+    for (const card of [at('c', 600), at('a', 0), at('b', 300)]) writeCard(doc, card);
+    expect(connectCards(doc, ['a', 'b', 'c'])).toHaveLength(2);
+    expect(lines(doc).map((l) => [l.from, l.to, l.arrow])).toEqual([
+      ['a', 'b', true],
+      ['b', 'c', true],
+    ]);
+    expect(connectCards(doc, ['c', 'b', 'a'])).toEqual([]);
+  });
+
+  it('moves cards without stacking them, and leaves stacked cards to their column', () => {
+    const doc = new Y.Doc();
+    for (const card of [at('a', 0), at('b', 300), column]) writeCard(doc, card);
+    dropCards(doc, [{ id: 'b', x: 920, y: 60 }]);
+    shiftCards(doc, [
+      { id: 'a', x: 920, y: 64 },
+      { id: 'b', x: 0, y: 0 },
+    ]);
+    const shown = (id: string) => readCards(doc).find((c) => c.id === id)!;
+    expect(shown('a')).toMatchObject({ x: 920, y: 64 });
+    expect(shown('a').columnId).toBeUndefined();
+    expect(shown('b')).toMatchObject({ x: 908, columnId: 'col' });
   });
 });

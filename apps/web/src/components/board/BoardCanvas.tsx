@@ -11,6 +11,8 @@ import {
   type LinkPreview,
 } from '@whiteboard/core';
 import {
+  ALIGNMENTS,
+  alignItems,
   boardToScreen,
   itemsInRect,
   moveItems,
@@ -21,6 +23,7 @@ import {
   selectIds,
   visibleRect,
   zoomAt,
+  type Alignment,
   type CanvasItem,
   type Corner,
   type Viewport,
@@ -60,6 +63,8 @@ import {
   canStack,
   columnAt,
   columnMembers,
+  connectCards,
+  shiftCards,
   createUndoManager,
   detach,
   dropCards,
@@ -400,6 +405,16 @@ export function BoardCanvas({
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         undo.redo();
+      } else if (e.key.startsWith('Arrow') && selected.size > 0) {
+        e.preventDefault();
+        const step = e.shiftKey ? 5 * GRID : GRID;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        move(
+          everything
+            .filter((s) => selected.has(s.id))
+            .map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })),
+        );
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         remove(selected);
       }
@@ -459,13 +474,13 @@ export function BoardCanvas({
   }
 
   /** Copy or cut from a menu: kept for the menu's Paste, and put on the system clipboard too. */
-  function copyFromMenu(id: string, cut: boolean) {
-    const clip = clipOf([id]);
+  function copyFromMenu(ids: string[], cut: boolean) {
+    const clip = clipOf(ids);
     if (!clip) return;
     rememberClip(clip);
     // The browser then asks the listener above for what to copy.
     document.execCommand?.('copy');
-    if (cut) remove([id]);
+    if (cut) remove(ids);
   }
 
   function paste(clip: Clip, at: Point) {
@@ -931,6 +946,40 @@ export function BoardCanvas({
     toggleReaction(doc, cardId, { emoji, userId: user.id, name: user.name });
   }
 
+  /** Puts cards and child boards at new places, as one change; none of them joins a column. */
+  function move(shapes: readonly CanvasItem[]) {
+    doc.transact(() => {
+      for (const { id, x, y, width, height } of shapes) {
+        const placement = placementsById.get(id);
+        if (!placement) continue;
+        const { childBoardId } = placement.item;
+        writePlacement(doc, id, { childBoardId, x, y, width, height });
+      }
+      shiftCards(
+        doc,
+        shapes.filter((s) => cardsById.has(s.id)),
+      );
+    });
+  }
+
+  /** The selected items that can be lined up: lines and stacked cards have their place already. */
+  const alignable = everything.filter((s) => {
+    const card = cardsById.get(s.id);
+    return selected.has(s.id) && card?.kind !== 'line' && !card?.columnId;
+  });
+
+  function align(to: Alignment) {
+    undo.stopCapturing();
+    move(alignItems(alignable, to));
+    setMenu(null);
+  }
+
+  function connect() {
+    undo.stopCapturing();
+    connectCards(doc, selected);
+    setMenu(null);
+  }
+
   /** Moves cards to the trash, as one undo step. */
   function remove(ids: Iterable<string>) {
     const going = new Set(ids);
@@ -1131,6 +1180,9 @@ export function BoardCanvas({
   const menuCard = menu?.id ? cardsById.get(menu.id) : undefined;
   const menuPlacement = menu?.id ? placementsById.get(menu.id) : undefined;
   const boardMenu = menu && !menu.id ? menu : null;
+  const several = selected.size > 1;
+  /** The cards a menu command is for: all the selected ones when it was opened on one of them. */
+  const targets = [...selected].filter((id) => cardsById.has(id));
 
   return (
     <div
@@ -1327,7 +1379,8 @@ export function BoardCanvas({
                   inert={locked}
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    setSelected(selectIds(selected, [shape.id], 'replace'));
+                    // A press on one of several selected items acts on all of them.
+                    if (!selected.has(shape.id)) setSelected(new Set([shape.id]));
                     const rect = surface.current!.getBoundingClientRect();
                     setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
                   }}
@@ -1521,6 +1574,34 @@ export function BoardCanvas({
                   }}
                 />
               )}
+              {!boardMenu && several && (
+                <li role="none" className="border-b border-line pb-1">
+                  <p className="px-3 py-1 text-xs text-muted">Align</p>
+                  <ul role="none" className="grid grid-cols-3">
+                    {ALIGNMENTS.map((to) => (
+                      <li key={to} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-label={`Align ${to}`}
+                          disabled={alignable.length < 2}
+                          onClick={() => align(to)}
+                          className="w-full rounded px-2 py-1 capitalize hover:bg-surface-2 disabled:opacity-40"
+                        >
+                          {to}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              )}
+              {!boardMenu && several && (
+                <MenuItem
+                  label="Connect with arrows"
+                  disabled={targets.length < 2}
+                  onSelect={connect}
+                />
+              )}
               {menuCard && (
                 <ReactionPicker
                   onPick={(emoji) => {
@@ -1529,7 +1610,7 @@ export function BoardCanvas({
                   }}
                 />
               )}
-              {menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
+              {!several && menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
                 <MenuItem
                   label="Rename"
                   onSelect={() => {
@@ -1538,7 +1619,8 @@ export function BoardCanvas({
                   }}
                 />
               )}
-              {menuCard?.kind === 'column' &&
+              {!several &&
+                menuCard?.kind === 'column' &&
                 (statuses.data ?? []).map((s) => (
                   <MenuItem
                     key={s.id}
@@ -1549,7 +1631,7 @@ export function BoardCanvas({
                     }}
                   />
                 ))}
-              {menuCard?.kind === 'column' && menuCard.statusId && (
+              {!several && menuCard?.kind === 'column' && menuCard.statusId && (
                 <MenuItem
                   label="Unlink status"
                   onSelect={() => {
@@ -1563,7 +1645,7 @@ export function BoardCanvas({
                   <MenuItem
                     label="Move to Unsorted"
                     onSelect={() => {
-                      park([menuCard.id]);
+                      park(targets);
                       setMenu(null);
                     }}
                   />
@@ -1575,8 +1657,8 @@ export function BoardCanvas({
                       key={target.id}
                       label={`Move to ${target.title}`}
                       onSelect={() => {
-                        detach(doc, [menuCard.id]);
-                        moveCards.mutate({ ids: [menuCard.id], to: target.id });
+                        detach(doc, targets);
+                        moveCards.mutate({ ids: targets, to: target.id });
                         setMenu(null);
                       }}
                     />
@@ -1586,37 +1668,41 @@ export function BoardCanvas({
                       key={label}
                       label={label}
                       onSelect={() => {
-                        copyFromMenu(menuCard.id, label === 'Cut');
+                        copyFromMenu(targets, label === 'Cut');
                         setMenu(null);
                       }}
                     />
                   ))}
-                  <MenuItem
-                    label="Duplicate"
-                    onSelect={() => {
-                      duplicate(menuCard);
-                      setMenu(null);
-                    }}
-                  />
-                  {/* A stacked card's order is its place in the column. */}
-                  {!menuCard.columnId && (
+                  {!several && (
                     <>
                       <MenuItem
-                        label="Bring to front"
+                        label="Duplicate"
                         onSelect={() => {
-                          undo.stopCapturing();
-                          orderCard(doc, menuCard.id, 'front');
+                          duplicate(menuCard);
                           setMenu(null);
                         }}
                       />
-                      <MenuItem
-                        label="Send to back"
-                        onSelect={() => {
-                          undo.stopCapturing();
-                          orderCard(doc, menuCard.id, 'back');
-                          setMenu(null);
-                        }}
-                      />
+                      {/* A stacked card's order is its place in the column. */}
+                      {!menuCard.columnId && (
+                        <>
+                          <MenuItem
+                            label="Bring to front"
+                            onSelect={() => {
+                              undo.stopCapturing();
+                              orderCard(doc, menuCard.id, 'front');
+                              setMenu(null);
+                            }}
+                          />
+                          <MenuItem
+                            label="Send to back"
+                            onSelect={() => {
+                              undo.stopCapturing();
+                              orderCard(doc, menuCard.id, 'back');
+                              setMenu(null);
+                            }}
+                          />
+                        </>
+                      )}
                     </>
                   )}
                 </>
@@ -1625,7 +1711,7 @@ export function BoardCanvas({
                 <MenuItem
                   label="Move to trash"
                   onSelect={() => {
-                    remove([menuCard.id]);
+                    remove(targets);
                     setMenu(null);
                   }}
                 />
