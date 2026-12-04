@@ -13,7 +13,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ## Resume here
 
-**State (2026-12-04):** `origin/develop` holds the work up to paste and drop (PRs #108 to #111, merged). Not merged yet: align and connect (`feat/align-connect`, PR #112 open), then card colour and lock (`feat/card-colour-lock`, pushed, no PR open), then card labels (`feat/card-labels`, pushed, no PR open). Start new work from the newest of these branches until they are merged.
+**State (2026-12-04):** `origin/develop` holds the work up to align and connect (PRs #108 to #112, merged). Not merged yet: card colour and lock (`feat/card-colour-lock`, PR #113 open), then card labels (`feat/card-labels`, pushed, no PR open). Start new work from the newest of these branches until they are merged.
 
 **Decision (2026-11-27, owner):** the three-PC run of section 13 (Step 5.10, manual part), the `v0.1.0` tag and the real-Host install wait until the project's code is complete.
 
