@@ -101,7 +101,7 @@ export function pasteCards(
 
   doc.transact(() => {
     for (const card of cards) {
-      const { z: _z, reactions: _reactions, unsorted: _unsorted, ...rest } = card;
+      const { z: _z, reactions: _reactions, unsorted: _unsorted, locked: _locked, ...rest } = card;
       const next = {
         ...rest,
         id: ids.get(card.id)!,

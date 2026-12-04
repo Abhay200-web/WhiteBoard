@@ -450,6 +450,15 @@ export function dropCards(
 }
 
 /**
+ * The ids whose cards may leave their place on the board: not a locked card, nor a column holding
+ * one. Ids that are not cards pass.
+ */
+export function unheld(cards: readonly Card[], ids: Iterable<string>): string[] {
+  const held = new Set(cards.filter((c) => c.locked).flatMap((c) => [c.id, c.columnId]));
+  return [...ids].filter((id) => !held.has(id));
+}
+
+/**
  * Moves cards by hand of a command (align, arrow keys): unlike a drop, they join no column. A
  * stacked card stays where its column has it; attached line ends stay on their cards.
  */
@@ -462,7 +471,7 @@ export function shiftCards(
   const moving = new Set(moves.map((m) => m.id));
   doc.transact(() => {
     for (const card of shifted) {
-      if (!moving.has(card.id) || card.columnId) continue;
+      if (!moving.has(card.id) || card.columnId || card.locked) continue;
       patchCard(doc, card.id, card.kind === 'line' ? linePatch(card) : { x: card.x, y: card.y });
     }
   });
@@ -512,8 +521,8 @@ export function duplicateCard(doc: Y.Doc, id: string, offset: number): string | 
   const original = cards.find((c) => c.id === id);
   if (!original) return null;
   const copy = (card: Card, patch: Partial<Card>) => {
-    // Without its place in the pile, the copy goes on top like any new card.
-    const { z: _z, reactions: _reactions, ...rest } = card;
+    // Without its place in the pile, the copy goes on top like any new card; it is not locked.
+    const { z: _z, reactions: _reactions, locked: _locked, ...rest } = card;
     const next = { ...rest, ...patch, id: crypto.randomUUID() } as Card;
     writeCard(doc, next);
     return next.id;

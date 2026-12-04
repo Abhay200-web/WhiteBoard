@@ -55,6 +55,7 @@ import {
   rememberClip,
   type Clip,
 } from '../../lib/clipboard';
+import { PROJECT_COLORS } from '../../pages/projects/ProjectForm';
 import { attachToProject, fetchFileBlob, uploadFile } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
@@ -65,6 +66,7 @@ import {
   columnMembers,
   connectCards,
   shiftCards,
+  unheld,
   createUndoManager,
   detach,
   dropCards,
@@ -567,11 +569,13 @@ export function BoardCanvas({
         ? selected
         : selectIds(selected, [id], e.shiftKey ? 'add' : 'replace');
       setSelected(next);
+      // Locked cards stay selected but are not dragged.
+      const free = new Set([...next].filter((id) => !cardsById.get(id)?.locked));
       drag.current = {
         mode: 'move',
         start,
-        base: everything.filter((s) => next.has(s.id)),
-        ids: new Set(next),
+        base: everything.filter((s) => free.has(s.id)),
+        ids: free,
       };
     } else {
       if (e.target === e.currentTarget && !locked) {
@@ -712,7 +716,7 @@ export function BoardCanvas({
     }
     // Cards let go over a child board move into that board's Unsorted inbox.
     const into = d.mode === 'move' && previewRef.current.size > 0 && boardUnder(e, d.ids);
-    const moving = [...d.ids].filter((id) => cardsById.has(id));
+    const moving = unheld(cards, d.ids).filter((id) => cardsById.has(id));
     if (into && moving.length > 0) {
       detach(doc, moving);
       moveCards.mutate({ ids: moving, to: into.item.childBoardId });
@@ -965,7 +969,7 @@ export function BoardCanvas({
   /** The selected items that can be lined up: lines and stacked cards have their place already. */
   const alignable = everything.filter((s) => {
     const card = cardsById.get(s.id);
-    return selected.has(s.id) && card?.kind !== 'line' && !card?.columnId;
+    return selected.has(s.id) && card?.kind !== 'line' && !card?.columnId && !card?.locked;
   });
 
   function align(to: Alignment) {
@@ -980,9 +984,18 @@ export function BoardCanvas({
     setMenu(null);
   }
 
+  /** Gives cards the same colour or lock, as one undo step. */
+  function patchAll(ids: string[], patch: { tint: string | null } | { locked: boolean }) {
+    undo.stopCapturing();
+    doc.transact(() => {
+      for (const id of ids) patchCard(doc, id, patch);
+    });
+    setMenu(null);
+  }
+
   /** Moves cards to the trash, as one undo step. */
   function remove(ids: Iterable<string>) {
-    const going = new Set(ids);
+    const going = new Set(unheld(cards, ids));
     undo.stopCapturing();
     doc.transact(() => {
       for (const id of going) {
@@ -1023,7 +1036,7 @@ export function BoardCanvas({
 
   /** Moves cards off the canvas into the Unsorted inbox, as one undo step. */
   function park(ids: Iterable<string>) {
-    const parked = [...ids].filter((id) => cardsById.has(id));
+    const parked = unheld(cards, ids).filter((id) => cardsById.has(id));
     undo.stopCapturing();
     doc.transact(() => {
       detach(doc, parked);
@@ -1183,6 +1196,9 @@ export function BoardCanvas({
   const several = selected.size > 1;
   /** The cards a menu command is for: all the selected ones when it was opened on one of them. */
   const targets = [...selected].filter((id) => cardsById.has(id));
+  /** Those of them that may be taken off their place. */
+  const leaving = unheld(cards, targets);
+  const lockAll = targets.some((id) => !cardsById.get(id)!.locked);
 
   return (
     <div
@@ -1410,6 +1426,22 @@ export function BoardCanvas({
                     dropBoard === shape.id && 'ring-4 ring-accent',
                   )}
                 >
+                  {card?.tint && !isLine && (
+                    <span
+                      data-tint={card.tint}
+                      style={{ background: card.tint }}
+                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1.5"
+                    />
+                  )}
+                  {card?.locked && (
+                    <span
+                      role="img"
+                      aria-label="Locked"
+                      className="pointer-events-none absolute right-1 top-1.5 z-10 text-xs"
+                    >
+                      🔒
+                    </span>
+                  )}
                   {card && (
                     <CardBody
                       card={card}
@@ -1495,6 +1527,7 @@ export function BoardCanvas({
           )}
 
           {selectedLine &&
+            !selectedLine.locked &&
             !locked &&
             lineEnds(selectedLine).map((point, i) => {
               const at = boardToScreen(view, point);
@@ -1509,7 +1542,7 @@ export function BoardCanvas({
               );
             })}
 
-          {selectedShape && !selectedLine && (
+          {selectedShape && !selectedLine && !cardsById.get(selectedShape.id)?.locked && (
             <div
               data-handle="se"
               aria-label="Resize"
@@ -1602,6 +1635,9 @@ export function BoardCanvas({
                   onSelect={connect}
                 />
               )}
+              {menuCard && targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                <ColourPicker onPick={(tint) => patchAll(targets, { tint })} />
+              )}
               {menuCard && (
                 <ReactionPicker
                   onPick={(emoji) => {
@@ -1643,7 +1679,12 @@ export function BoardCanvas({
               {menuCard && (
                 <>
                   <MenuItem
+                    label={lockAll ? 'Lock position' : 'Unlock position'}
+                    onSelect={() => patchAll(targets, { locked: lockAll })}
+                  />
+                  <MenuItem
                     label="Move to Unsorted"
+                    disabled={leaving.length === 0}
                     onSelect={() => {
                       park(targets);
                       setMenu(null);
@@ -1656,9 +1697,10 @@ export function BoardCanvas({
                     <MenuItem
                       key={target.id}
                       label={`Move to ${target.title}`}
+                      disabled={leaving.length === 0}
                       onSelect={() => {
-                        detach(doc, targets);
-                        moveCards.mutate({ ids: targets, to: target.id });
+                        detach(doc, leaving);
+                        moveCards.mutate({ ids: leaving, to: target.id });
                         setMenu(null);
                       }}
                     />
@@ -1667,6 +1709,7 @@ export function BoardCanvas({
                     <MenuItem
                       key={label}
                       label={label}
+                      disabled={label === 'Cut' && leaving.length === 0}
                       onSelect={() => {
                         copyFromMenu(targets, label === 'Cut');
                         setMenu(null);
@@ -1710,6 +1753,7 @@ export function BoardCanvas({
               {menuCard && (
                 <MenuItem
                   label="Move to trash"
+                  disabled={leaving.length === 0}
                   onSelect={() => {
                     remove(targets);
                     setMenu(null);
@@ -1810,6 +1854,28 @@ export function BoardCanvas({
         />
       )}
     </div>
+  );
+}
+
+/** The row of colours in a card's right-click menu, for the strip along its top. */
+function ColourPicker({ onPick }: { onPick: (tint: string | null) => void }) {
+  return (
+    <li role="none" className="flex gap-1 border-b border-line px-2 py-1">
+      {[{ name: 'None', value: null }, ...PROJECT_COLORS].map(({ name, value }) => (
+        <button
+          key={name}
+          type="button"
+          role="menuitem"
+          aria-label={value ? `Colour ${name}` : 'No colour'}
+          title={name}
+          onClick={() => onPick(value)}
+          style={{ background: value ?? undefined }}
+          className="size-5 rounded border border-line text-xs leading-none text-muted"
+        >
+          {value ? '' : '✕'}
+        </button>
+      ))}
+    </li>
   );
 }
 

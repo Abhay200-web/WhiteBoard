@@ -10,6 +10,7 @@ import {
   detach,
   connectCards,
   shiftCards,
+  unheld,
   dropCards,
   duplicateCard,
   emptyTrash,
@@ -459,5 +460,40 @@ describe('commands on several cards', () => {
     expect(shown('a')).toMatchObject({ x: 920, y: 64 });
     expect(shown('a').columnId).toBeUndefined();
     expect(shown('b')).toMatchObject({ x: 908, columnId: 'col' });
+  });
+});
+
+describe('locked cards', () => {
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 900,
+    y: 0,
+    width: 260,
+    height: 120,
+    title: 'Ideas',
+  };
+
+  it('stay put, and so does a column holding one', () => {
+    const doc = new Y.Doc();
+    for (const card of [{ ...note, id: 'a' }, { ...note, id: 'b' }, column]) writeCard(doc, card);
+    dropCards(doc, [{ id: 'b', x: 920, y: 60 }]);
+    patchCard(doc, 'b', { locked: true });
+    expect(unheld(readCards(doc), ['a', 'b', 'col', 'a-child-board'])).toEqual([
+      'a',
+      'a-child-board',
+    ]);
+    patchCard(doc, 'a', { locked: true, x: 0, y: 0 });
+    shiftCards(doc, [{ id: 'a', x: 50, y: 50 }]);
+    expect(readCards(doc).find((c) => c.id === 'a')).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('are copied unlocked, with their colour', () => {
+    const doc = new Y.Doc();
+    writeCard(doc, { ...note, id: 'a', locked: true, tint: '#3366cc' });
+    const copy = duplicateCard(doc, 'a', 24)!;
+    const made = readCards(doc).find((c) => c.id === copy)!;
+    expect(made.tint).toBe('#3366cc');
+    expect(made.locked).toBeUndefined();
   });
 });

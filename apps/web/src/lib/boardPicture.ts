@@ -265,6 +265,12 @@ export function drawBoard(ctx: Ctx, input: PictureInput, bounds: Rect, scale: nu
   ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
   for (const c of input.cards) {
     card(ctx, c, input);
+    if (c.tint && c.kind !== 'line') {
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.width, 6, [8, 8, 0, 0]);
+      ctx.fillStyle = c.tint;
+      ctx.fill();
+    }
     if (c.reactions?.length) {
       const text = reactionGroups(c.reactions)
         .map((g) => `${g.emoji} ${g.people.length}`)
