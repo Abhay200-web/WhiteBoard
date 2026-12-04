@@ -402,3 +402,21 @@ describe('the trash', () => {
     expect(readTrash(doc)).toEqual([]);
   });
 });
+
+describe('stacking order', () => {
+  it('survives loading a board whose cards were added in separate sessions', () => {
+    // Which order a document loads its entries in depends on random session ids, so try often.
+    for (let run = 0; run < 20; run++) {
+      let saved = Y.encodeStateAsUpdate(new Y.Doc());
+      for (const id of ['first', 'second', 'third']) {
+        const session = new Y.Doc();
+        Y.applyUpdate(session, saved);
+        writeCard(session, { ...note, id });
+        saved = Y.encodeStateAsUpdate(session);
+      }
+      const loaded = new Y.Doc();
+      Y.applyUpdate(loaded, saved);
+      expect(readCards(loaded).map((c) => c.id)).toEqual(['first', 'second', 'third']);
+    }
+  });
+});

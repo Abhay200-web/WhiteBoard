@@ -7,6 +7,9 @@ const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
     rows: [
       ['Drag the background', 'Move around'],
       ['Mouse wheel', 'Zoom'],
+      ['Double-click the empty board', 'New note'],
+      ['Right-click the empty board', 'Add cards, show or hide the grid'],
+      ['Ctrl + A', 'Select everything'],
       ['Ctrl + Alt + P', 'Start or stop presenting (Esc also stops)'],
       ['?', 'Show this list'],
     ],
