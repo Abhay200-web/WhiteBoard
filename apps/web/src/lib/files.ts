@@ -1,6 +1,6 @@
 import { apiErrorSchema, fileSchema, type FileInfo } from '@whiteboard/core';
 
-import { ApiError, getHostUrl, getToken, setToken } from './api';
+import { api, ApiError, getHostUrl, getToken, setToken } from './api';
 
 interface UploadControls {
   onProgress: (fraction: number) => void;
@@ -56,6 +56,10 @@ export function uploadFile(file: File, { onProgress, signal }: UploadControls): 
     xhr.send(body);
   });
 }
+
+/** Adds an uploaded file to a project, so everyone on it can see it. Managers and admins only. */
+export const attachToProject = (projectId: string, fileId: string) =>
+  api(`/projects/${projectId}/files`, { method: 'POST', body: { fileId, kind: 'reference' } });
 
 /**
  * Downloads a protected file (`/files/:id/content` or `/thumbnail`) with the session token, for

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BOARD_ITEM_SIZE,
   EMPTY_RICH_TEXT_DOC,
+  linkPreviewSchema,
   MAX_NOTE_TEXT,
   documentLines,
   richTextDocSchema,
@@ -41,7 +42,17 @@ import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { boardPng, pictureBounds, type PictureTask } from '../../lib/boardPicture';
 import { useDocVersion } from '../../lib/boardSync';
-import { fetchFileBlob } from '../../lib/files';
+import {
+  CARDS_TYPE,
+  clipText,
+  copyCards,
+  parseClip,
+  pasteCards,
+  recallClip,
+  rememberClip,
+  type Clip,
+} from '../../lib/clipboard';
+import { attachToProject, fetchFileBlob, uploadFile } from '../../lib/files';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
 import { taskSchema, type Task } from '@whiteboard/core';
@@ -116,8 +127,8 @@ const LINE_PAD = 8;
 /** Dots on the board are this far apart, in board units. */
 const DOT_SPACING = 3 * GRID;
 
-/** The room the menu on the empty board needs, so that it opens inside the canvas. */
-const BOARD_MENU = { width: 190, height: 420 };
+/** Files dropped or pasted together are laid out this far apart, in board units. */
+const FILE_STEP = 32;
 
 /** Two presses on the empty board closer than this, in pixels, are at the same spot. */
 const SAME_SPOT = 6;
@@ -218,6 +229,10 @@ export function BoardCanvas({
   const drag = useRef<Drag | null>(null);
   /** The last press: on a card (its id), or on the empty board (where it was). */
   const lastPress = useRef<{ id: string; at: number; point?: Point } | null>(null);
+  /** The pointer's place on the surface while it is over it: where a paste goes. */
+  const hover = useRef<Point | null>(null);
+  /** Something about the last paste worth telling. */
+  const [notice, setNotice] = useState<string | null>(null);
   /** Where a card asked for through a dialog goes; the middle of the view when not set. */
   const [dialogAt, setDialogAt] = useState<Point>();
   const previewRef = useRef(preview);
@@ -333,6 +348,8 @@ export function BoardCanvas({
     const el = surface.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      // A menu too tall for the canvas scrolls instead.
+      if ((e.target as Element).closest('[role=menu]')) return;
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const at = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -390,6 +407,90 @@ export function BoardCanvas({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // Cut, copy and paste with the system clipboard. Quiet while something is being written.
+  useEffect(() => {
+    const busy = (e: ClipboardEvent) =>
+      !!(editing || openDocument || dialog) ||
+      (e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.closest('input, textarea, [contenteditable]')));
+    const onCopy = (e: ClipboardEvent) => {
+      // Words marked on the page are copied as usual.
+      if (busy(e) || window.getSelection()?.toString()) return;
+      const clip = clipOf(selected);
+      if (!clip || !e.clipboardData) return;
+      e.preventDefault();
+      rememberClip(clip);
+      e.clipboardData.setData(CARDS_TYPE, JSON.stringify(clip));
+      e.clipboardData.setData('text/plain', clipText(clip.cards));
+      if (e.type === 'cut' && !locked) remove(selected);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const data = e.clipboardData;
+      if (busy(e) || locked || !data) return;
+      const at = screenToBoard(
+        viewRef.current,
+        hover.current ?? { x: size.width / 2, y: size.height / 2 },
+      );
+      const clip = parseClip(data.getData(CARDS_TYPE));
+      const files = [...data.files];
+      const text = data.getData('text/plain').trim();
+      if (!clip && files.length === 0 && !text) return;
+      e.preventDefault();
+      if (clip) paste(clip, at);
+      else if (files.length > 0) addFiles.mutate({ files, at });
+      else if (/^https?:\/\/\S+$/i.test(text)) addPastedLink.mutate({ url: text, at });
+      else addPastedNote(text, at);
+    };
+    window.addEventListener('copy', onCopy);
+    window.addEventListener('cut', onCopy);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('cut', onCopy);
+      window.removeEventListener('paste', onPaste);
+    };
+  });
+
+  /** The chosen cards as they would go on the clipboard, or null when none is a card. */
+  function clipOf(ids: Iterable<string>): Clip | null {
+    const copied = copyCards(cards, ids);
+    return copied.length > 0 ? { projectId, cards: copied } : null;
+  }
+
+  /** Copy or cut from a menu: kept for the menu's Paste, and put on the system clipboard too. */
+  function copyFromMenu(id: string, cut: boolean) {
+    const clip = clipOf([id]);
+    if (!clip) return;
+    rememberClip(clip);
+    // The browser then asks the listener above for what to copy.
+    document.execCommand?.('copy');
+    if (cut) remove([id]);
+  }
+
+  function paste(clip: Clip, at: Point) {
+    undo.stopCapturing();
+    const { ids, left } = pasteCards(doc, clip, projectId, at);
+    setSelected(new Set(ids));
+    setNotice(
+      left > 0 ? `Pictures, files and tasks stay in their own project: ${left} not pasted.` : null,
+    );
+  }
+
+  function addPastedNote(text: string, at: Point) {
+    const { width, height } = SIZE.note;
+    const id = crypto.randomUUID();
+    undo.stopCapturing();
+    writeCard(doc, {
+      id,
+      kind: 'note',
+      ...centreFor(width, height, at),
+      width,
+      height,
+      text: text.slice(0, MAX_NOTE_TEXT),
+    });
+    setSelected(new Set([id]));
+  }
 
   function pointIn(e: { clientX: number; clientY: number }) {
     const rect = surface.current!.getBoundingClientRect();
@@ -481,6 +582,7 @@ export function BoardCanvas({
   }
 
   function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    hover.current = pointIn(e);
     const d = drag.current;
     if (!d) return;
     const p = pointIn(e);
@@ -777,6 +879,7 @@ export function BoardCanvas({
   function addFileCard(
     kind: 'image' | 'file',
     file: { fileId: string; name: string; mimeType: string },
+    at?: Point,
   ) {
     const { width, height } = SIZE[kind];
     const id = crypto.randomUUID();
@@ -785,7 +888,7 @@ export function BoardCanvas({
         ? {
             id,
             kind,
-            ...centreFor(width, height),
+            ...centreFor(width, height, at),
             width,
             height,
             fileId: file.fileId,
@@ -794,7 +897,7 @@ export function BoardCanvas({
         : {
             id,
             kind,
-            ...centreFor(width, height),
+            ...centreFor(width, height, at),
             width,
             height,
             fileId: file.fileId,
@@ -802,15 +905,17 @@ export function BoardCanvas({
             mimeType: file.mimeType,
           };
     writeCard(doc, card);
+    // Like any card put down there, it joins a column it lands on.
+    if (at) dropCards(doc, [card]);
     setDialog(null);
   }
 
-  function addLinkCard(preview: LinkPreview) {
+  function addLinkCard(preview: LinkPreview, at = dialogAt) {
     const { width, height } = SIZE.link;
     writeCard(doc, {
       id: crypto.randomUUID(),
       kind: 'link',
-      ...centreFor(width, height, dialogAt),
+      ...centreFor(width, height, at),
       width,
       height,
       url: preview.url,
@@ -920,6 +1025,38 @@ export function BoardCanvas({
       }
     },
     onSuccess: () => setSelected(new Set()),
+  });
+
+  // Files dropped or pasted onto the board are uploaded one by one and added to the project.
+  const addFiles = useMutation({
+    mutationFn: async ({ files, at }: { files: File[]; at: Point }) => {
+      for (const [i, file] of files.entries()) {
+        const info = await uploadFile(file, {
+          onProgress: () => {},
+          signal: new AbortController().signal,
+        });
+        await attachToProject(projectId, info.id);
+        addFileCard(
+          info.mimeType.startsWith('image/') ? 'image' : 'file',
+          { fileId: info.id, name: info.name, mimeType: info.mimeType },
+          { x: at.x + i * FILE_STEP, y: at.y + i * FILE_STEP },
+        );
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['project-files', projectId] }),
+  });
+
+  // A pasted web address becomes a link card, with the page's title if the Host can read it.
+  const addPastedLink = useMutation({
+    mutationFn: async ({ url, at }: { url: string; at: Point }) => {
+      const preview = await api(`/boards/${boardId}/link-preview`, {
+        method: 'POST',
+        body: { url },
+        schema: linkPreviewSchema,
+      }).catch(() => null);
+      if (preview) addLinkCard(preview, at);
+      else if (URL.canParse(url)) addLinkCard({ url, title: '', description: '' }, at);
+    },
   });
 
   const statuses = useStatuses(projectId);
@@ -1108,6 +1245,17 @@ export function BoardCanvas({
           {picture.error.message}
         </p>
       )}
+      {addFiles.isPending && <p className="text-sm text-muted">Uploading…</p>}
+      {errorText(addFiles.error) && (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(addFiles.error)}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-muted">
+          {notice}
+        </p>
+      )}
       {errorText(trashBoard.error) && (
         <p role="alert" className="text-sm text-danger">
           {errorText(trashBoard.error)}
@@ -1121,10 +1269,16 @@ export function BoardCanvas({
           aria-label="Board canvas"
           onDragOver={(e) => {
             const { types } = e.dataTransfer;
-            if (types.includes(UNSORTED_DRAG_TYPE) || types.includes(TRASH_DRAG_TYPE))
+            if ([UNSORTED_DRAG_TYPE, TRASH_DRAG_TYPE, 'Files'].some((t) => types.includes(t)))
               e.preventDefault();
           }}
           onDrop={(e) => {
+            const files = [...e.dataTransfer.files];
+            if (files.length > 0) {
+              e.preventDefault();
+              if (!locked) addFiles.mutate({ files, at: screenToBoard(view, pointIn(e)) });
+              return;
+            }
             const parked = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
             const deleted = e.dataTransfer.getData(TRASH_DRAG_TYPE);
             if (!parked && !deleted) return;
@@ -1151,6 +1305,7 @@ export function BoardCanvas({
           }
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
+          onPointerLeave={() => (hover.current = null)}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           className="relative min-h-[60vh] flex-1 touch-none overflow-hidden rounded-lg border border-line bg-surface-2"
@@ -1317,15 +1472,15 @@ export function BoardCanvas({
             <ul
               role="menu"
               aria-label={boardMenu ? 'Board actions' : 'Item actions'}
-              style={
-                boardMenu
-                  ? {
-                      left: Math.max(0, Math.min(menu.x, size.width - BOARD_MENU.width)),
-                      top: Math.max(0, Math.min(menu.y, size.height - BOARD_MENU.height)),
-                    }
-                  : { left: menu.x, top: menu.y }
-              }
-              className="absolute z-10 min-w-40 rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
+              // Opened inside the canvas, however close to its edge the press was.
+              ref={(el) => {
+                if (!el) return;
+                const area = el.parentElement!;
+                const fit = (at: number, room: number) => `${Math.max(0, Math.min(at, room))}px`;
+                el.style.left = fit(menu.x, area.clientWidth - el.offsetWidth);
+                el.style.top = fit(menu.y, area.clientHeight - el.offsetHeight);
+              }}
+              className="absolute z-10 max-h-full min-w-40 overflow-y-auto rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
               onPointerDown={(e) => e.stopPropagation()}
             >
               {boardMenu &&
@@ -1355,6 +1510,17 @@ export function BoardCanvas({
                     }}
                   />
                 ))}
+              {boardMenu && (
+                <MenuItem
+                  label="Paste"
+                  disabled={!recallClip()}
+                  onSelect={() => {
+                    setMenu(null);
+                    const clip = recallClip();
+                    if (clip) paste(clip, screenToBoard(view, boardMenu));
+                  }}
+                />
+              )}
               {menuCard && (
                 <ReactionPicker
                   onPick={(emoji) => {
@@ -1411,6 +1577,16 @@ export function BoardCanvas({
                       onSelect={() => {
                         detach(doc, [menuCard.id]);
                         moveCards.mutate({ ids: [menuCard.id], to: target.id });
+                        setMenu(null);
+                      }}
+                    />
+                  ))}
+                  {(['Cut', 'Copy'] as const).map((label) => (
+                    <MenuItem
+                      key={label}
+                      label={label}
+                      onSelect={() => {
+                        copyFromMenu(menuCard.id, label === 'Cut');
                         setMenu(null);
                       }}
                     />

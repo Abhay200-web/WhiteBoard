@@ -9,7 +9,7 @@ import { Button, Field, FileUploader, Input, Modal } from '@whiteboard/ui';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api';
-import { uploadFile } from '../../lib/files';
+import { attachToProject, uploadFile } from '../../lib/files';
 
 /** Asks for a web address; the Host reads the page's title and description. */
 export function LinkDialog({
@@ -80,11 +80,7 @@ export function FilePickDialog({
     queryFn: () => api(`/projects/${projectId}/files`, { schema: projectFileListSchema }),
   });
   const attach = useMutation({
-    mutationFn: (fileId: string) =>
-      api(`/projects/${projectId}/files`, {
-        method: 'POST',
-        body: { fileId, kind: 'reference' },
-      }),
+    mutationFn: (fileId: string) => attachToProject(projectId, fileId),
   });
   const usable = (f: ProjectFile) => kind === 'file' || /^image\//.test(f.mimeType);
 
