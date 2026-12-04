@@ -450,6 +450,59 @@ export function dropCards(
 }
 
 /**
+ * Moves cards by hand of a command (align, arrow keys): unlike a drop, they join no column. A
+ * stacked card stays where its column has it; attached line ends stay on their cards.
+ */
+export function shiftCards(
+  doc: Y.Doc,
+  moves: readonly { id: string; x: number; y: number }[],
+): void {
+  const cards = readCards(doc);
+  const shifted = movedCards(cards, new Map(moves.map(({ id, x, y }) => [id, { x, y }])));
+  const moving = new Set(moves.map((m) => m.id));
+  doc.transact(() => {
+    for (const card of shifted) {
+      if (!moving.has(card.id) || card.columnId) continue;
+      patchCard(doc, card.id, card.kind === 'line' ? linePatch(card) : { x: card.x, y: card.y });
+    }
+  });
+}
+
+/**
+ * Draws arrows between cards, each to the next from left to right, attached so that they follow.
+ * Cards already joined are not joined twice. Returns the new arrows' ids.
+ */
+export function connectCards(doc: Y.Doc, ids: Iterable<string>): string[] {
+  const cards = readCards(doc);
+  const chosen = new Set(ids);
+  const row = cards
+    .filter((c) => chosen.has(c.id) && canHold(c))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  const joined = (a: string, b: string) =>
+    cards.some(
+      (c) => c.kind === 'line' && ((c.from === a && c.to === b) || (c.from === b && c.to === a)),
+    );
+  const made: string[] = [];
+  doc.transact(() => {
+    row.slice(1).forEach((to, i) => {
+      const from = row[i]!;
+      // A column and a card in it are already one thing.
+      if (joined(from.id, to.id) || from.columnId === to.id || to.columnId === from.id) return;
+      const id = crypto.randomUUID();
+      const start = middleOf(from);
+      const blank = { id, kind: 'line' as const, x: 0, y: 0, width: 1, height: 1 };
+      writeCard(doc, {
+        ...lineBetween({ ...blank, reversed: false, arrow: true }, start, middleOf(to)),
+        from: from.id,
+        to: to.id,
+      });
+      made.push(id);
+    });
+  });
+  return made;
+}
+
+/**
  * Copies a card and returns the copy's id. A copy of a stacked card goes just below it; a column is
  * copied with its cards; any other copy sits a little aside from the original.
  */
