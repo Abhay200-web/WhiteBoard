@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { boardDetailSchema } from '@whiteboard/core';
-import { Spinner } from '@whiteboard/ui';
+import { cn, Spinner } from '@whiteboard/ui';
 import { Link, useParams } from 'react-router';
 
 import { BoardCanvas } from '../../components/board/BoardCanvas';
@@ -44,7 +44,7 @@ export function BoardPage({ boardId }: { boardId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2">
         <nav aria-label="Board trail" className="flex flex-wrap items-center gap-1 text-sm">
           {board.breadcrumbs.map((crumb, i) => (
             <span key={crumb.id} className="flex items-center gap-1">
@@ -62,7 +62,16 @@ export function BoardPage({ boardId }: { boardId: string }) {
           ))}
         </nav>
         <div className="flex items-center gap-3 text-xs">
-          <span aria-label="Connection">{status}</span>
+          <span aria-label="Connection" className="flex items-center gap-1.5 text-muted">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-2 rounded-full',
+                live.online && live.synced ? 'bg-success' : 'bg-muted',
+              )}
+            />
+            {status}
+          </span>
           {live.peers.length > 0 && (
             <ul aria-label="Also on this board" className="flex items-center gap-1">
               {live.peers.map((p) => (
