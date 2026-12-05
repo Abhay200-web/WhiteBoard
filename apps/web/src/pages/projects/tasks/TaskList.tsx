@@ -6,7 +6,7 @@ import {
   type Task,
   type TaskFilter,
 } from '@whiteboard/core';
-import { Button, Card, Select, Spinner } from '@whiteboard/ui';
+import { Button, Card, cn, Select, Spinner } from '@whiteboard/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -58,7 +58,7 @@ function NewTask({ projectId }: { projectId: string }) {
 
 function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-surface-2">
       <button
         type="button"
         className="min-w-0 flex-1 truncate text-left font-medium text-accent underline"
@@ -110,16 +110,22 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
               <option value="priority">Priority</option>
             </Select>
           )}
-          {(['list', 'board', 'calendar'] as const).map((v) => (
-            <Button
-              key={v}
-              variant={view === v ? 'secondary' : 'ghost'}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-            >
-              {VIEW_LABEL[v]}
-            </Button>
-          ))}
+          <div className="flex rounded-md border border-line p-0.5" role="group" aria-label="View">
+            {(['list', 'board', 'calendar'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  'rounded px-3 py-1 text-sm',
+                  view === v ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text',
+                )}
+              >
+                {VIEW_LABEL[v]}
+              </button>
+            ))}
+          </div>
           <Button variant="ghost" loading={download.isPending} onClick={() => download.mutate()}>
             Calendar file
           </Button>
@@ -175,7 +181,7 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
                 <StatusDot color={status.color} />
                 {status.name} ({column.length})
               </h3>
-              <ul className="divide-y divide-line">
+              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
                 {column.map((t) => (
                   <TaskRow key={t.id} task={t} onOpen={() => setOpenId(t.id)} />
                 ))}

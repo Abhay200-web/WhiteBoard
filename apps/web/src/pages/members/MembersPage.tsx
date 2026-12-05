@@ -56,7 +56,7 @@ export function MembersPage() {
           </p>
         ) : (
           <table className="w-full text-sm">
-            <thead className="text-left text-muted">
+            <thead className="bg-surface-2 text-left text-muted">
               <tr className="border-b border-line">
                 <th className="px-4 py-2 font-medium">Name</th>
                 <th className="px-4 py-2 font-medium">Role</th>

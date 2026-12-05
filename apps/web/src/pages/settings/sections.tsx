@@ -14,6 +14,7 @@ import { useHostInfo } from '../../auth/guards';
 import { ChangePasswordForm } from '../../components/ChangePasswordForm';
 import { FormError } from '../../components/AuthShell';
 import { api, ApiError, errorText, getHostUrl } from '../../lib/api';
+import { readTheme, saveTheme, type Theme } from '../../lib/theme';
 
 const TEMPLATES = ['board-templates'];
 const BOARD_SETTINGS = ['board-settings'];
@@ -124,6 +125,33 @@ function NewBoardsCard() {
   );
 }
 
+/** Light, dark or the system's choice, kept on this PC or browser only. */
+export function AppearanceCard() {
+  const [theme, setTheme] = useState(readTheme);
+  return (
+    <Card>
+      <h2 className="font-semibold">Appearance</h2>
+      <p className="mt-1 text-sm text-muted">Saved on this computer only.</p>
+      <div className="mt-3">
+        <Field label="Theme">
+          <Select
+            value={theme}
+            onChange={(e) => {
+              const next = e.target.value as Theme;
+              saveTheme(next);
+              setTheme(next);
+            }}
+          >
+            <option value="system">Match system</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </Select>
+        </Field>
+      </div>
+    </Card>
+  );
+}
+
 export function AccountSection() {
   const { user } = useAuth();
   if (!user) return null;
@@ -138,6 +166,7 @@ export function AccountSection() {
         </dl>
         <EditProfileForm name={user.name} email={user.email} />
       </Card>
+      <AppearanceCard />
       <NewBoardsCard />
       <Card>
         <h2 className="mb-4 font-semibold">Change password</h2>

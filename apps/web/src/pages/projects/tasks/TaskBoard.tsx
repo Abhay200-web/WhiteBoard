@@ -61,7 +61,7 @@ export function TaskBoard({
             key={status.id}
             aria-label={status.name}
             className={cn(
-              'flex min-h-24 flex-col gap-2 rounded-md bg-surface-2 p-2',
+              'flex min-h-24 flex-col gap-2 rounded-lg bg-surface-2 p-2',
               dragging && (accepts(status) ? 'ring-2 ring-accent' : 'opacity-50'),
             )}
             onDragOver={(e) => {
@@ -84,7 +84,7 @@ export function TaskBoard({
                 onDragEnd={() => setDragging(null)}
                 onDrop={(e) => drop(e, status, task)}
                 className={cn(
-                  'flex flex-col gap-1 rounded-md border border-line bg-surface p-2 text-xs',
+                  'flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 text-xs shadow-sm',
                   canDrag(task) && 'cursor-grab',
                 )}
               >
