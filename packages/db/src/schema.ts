@@ -282,6 +282,23 @@ export const subtasks = sqliteTable(
   (t) => [index('subtasks_task_idx').on(t.taskId)],
 );
 
+/** `taskId` cannot start until `dependsOnId` is done (both in one project; no cycles). */
+export const taskDependencies = sqliteTable(
+  'task_dependencies',
+  {
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    dependsOnId: text('depends_on_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.dependsOnId] }),
+    index('task_dependencies_on_idx').on(t.dependsOnId),
+  ],
+);
+
 /** Already-uploaded files attached to a task. Members of the task's project can read them. */
 export const taskFiles = sqliteTable(
   'task_files',

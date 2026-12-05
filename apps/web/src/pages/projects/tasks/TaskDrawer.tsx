@@ -27,6 +27,7 @@ import { PRIORITY_LABEL, toDateTimeInput } from '../format';
 import { AddTitleForm } from './AddTitleForm';
 import { patchTask, tasksKey, useUpdateTask } from './queries';
 import { TaskComments, TaskHistory } from './TaskActivity';
+import { TaskDependencies } from './TaskDependencies';
 import { TaskDeliverables } from './TaskDeliverables';
 
 /**
@@ -138,6 +139,7 @@ export function TaskDrawer({
   const update = useUpdateTask(project.id);
   const description = useRef<RichTextDoc | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+  const startInput = useRef<HTMLInputElement>(null);
   const dueInput = useRef<HTMLInputElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const patch = (change: Partial<Task> | null) =>
@@ -191,6 +193,15 @@ export function TaskDrawer({
     update.mutate({ id: task.id, dueAt }, { onError: () => (input.value = saved) });
   }
 
+  /** The start date, saved like the due date. The Host refuses a start after the due date. */
+  function saveStart() {
+    const input = startInput.current;
+    const saved = toDateTimeInput(task.startAt);
+    if (!input || input.validity.badInput || input.value === saved) return;
+    const startAt = input.value ? new Date(input.value).getTime() : null;
+    update.mutate({ id: task.id, startAt }, { onError: () => (input.value = saved) });
+  }
+
   function saveDescription() {
     if (!description.current) return;
     const doc = description.current;
@@ -201,6 +212,7 @@ export function TaskDrawer({
   function close() {
     if (canManage) {
       saveTitle();
+      saveStart();
       saveDue();
       saveDescription();
     }
@@ -216,7 +228,7 @@ export function TaskDrawer({
           </Field>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-4">
           <Field label="Status">
             <Select
               value={task.statusId}
@@ -244,6 +256,15 @@ export function TaskDrawer({
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field label="Start">
+            <Input
+              ref={startInput}
+              type="datetime-local"
+              defaultValue={toDateTimeInput(task.startAt)}
+              disabled={!canManage}
+              onBlur={saveStart}
+            />
           </Field>
           <Field label="Due">
             <Input
@@ -307,6 +328,11 @@ export function TaskDrawer({
               })
             }
           />
+        </div>
+
+        <div>
+          <h3 className="mb-1.5 text-sm font-medium">Dependencies</h3>
+          <TaskDependencies task={task} projectId={project.id} canManage={canManage} />
         </div>
 
         <div>

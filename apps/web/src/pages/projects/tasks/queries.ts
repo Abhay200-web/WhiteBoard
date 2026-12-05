@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
+  dependencyEdgeListSchema,
   savedFilterListSchema,
   savedFilterSchema,
   taskListSchema,
@@ -17,6 +18,13 @@ export const useStatuses = (projectId: string) =>
   useQuery({
     queryKey: ['statuses', projectId],
     queryFn: () => api(`/projects/${projectId}/statuses`, { schema: taskStatusListSchema }),
+  });
+
+/** Every "waits for" link in the project (for the timeline's arrows). */
+export const useDependencies = (projectId: string) =>
+  useQuery({
+    queryKey: ['dependencies', projectId],
+    queryFn: () => api(`/projects/${projectId}/dependencies`, { schema: dependencyEdgeListSchema }),
   });
 
 export const useTasks = (projectId: string) =>
@@ -43,7 +51,7 @@ export function patchTask(
 }
 
 type TaskPatch = Partial<
-  Pick<Task, 'title' | 'description' | 'priority' | 'dueAt' | 'statusId' | 'sortKey'>
+  Pick<Task, 'title' | 'description' | 'priority' | 'startAt' | 'dueAt' | 'statusId' | 'sortKey'>
 >;
 
 /**
