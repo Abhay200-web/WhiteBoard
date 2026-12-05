@@ -7,6 +7,7 @@ import {
   PROJECT_FILE_KINDS,
   PROJECT_MEMBER_ROLES,
   PROJECT_STATUSES,
+  RECURRENCES,
   REVIEW_DECISIONS,
   TASK_PRIORITIES,
   TASK_STATUS_KINDS,
@@ -241,6 +242,7 @@ export const tasks = sqliteTable(
     priority: text('priority', { enum: TASK_PRIORITIES }).notNull().default('medium'),
     startAt: integer('start_at', { mode: 'timestamp_ms' }),
     dueAt: integer('due_at', { mode: 'timestamp_ms' }),
+    recurrence: text('recurrence', { enum: RECURRENCES }),
     sortKey: integer('sort_key').notNull(),
     createdBy: text('created_by')
       .notNull()

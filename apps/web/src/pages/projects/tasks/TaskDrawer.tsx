@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   canMoveTask,
+  RECURRENCES,
   subtaskListSchema,
   taskSchema,
   TASK_PRIORITIES,
   type ProjectDetail,
+  type Recurrence,
   type Subtask,
   type Task,
   type TaskPriority,
@@ -23,7 +25,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { FormError } from '../../../components/AuthShell';
 import { api, errorText } from '../../../lib/api';
 import { AttachedFiles } from '../AttachedFiles';
-import { PRIORITY_LABEL, toDateTimeInput } from '../format';
+import { PRIORITY_LABEL, RECURRENCE_LABEL, toDateTimeInput } from '../format';
 import { AddTitleForm } from './AddTitleForm';
 import { patchTask, tasksKey, useUpdateTask } from './queries';
 import { TaskComments, TaskHistory } from './TaskActivity';
@@ -276,6 +278,26 @@ export function TaskDrawer({
             />
           </Field>
         </div>
+        <Field label="Repeats">
+          <Select
+            className="w-56"
+            value={task.recurrence ?? ''}
+            disabled={!canManage}
+            onChange={(e) =>
+              update.mutate({
+                id: task.id,
+                recurrence: e.target.value ? (e.target.value as Recurrence) : null,
+              })
+            }
+          >
+            <option value="">Does not repeat</option>
+            {RECURRENCES.map((r) => (
+              <option key={r} value={r}>
+                {RECURRENCE_LABEL[r]}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <FormError message={errorText(update.error, setAssignees.error, remove.error)} />
 
         <fieldset>

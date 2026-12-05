@@ -7,6 +7,7 @@ import {
   TASK_STATUS_KINDS,
   type TaskStatusKind,
 } from './projects';
+import { recurrenceSchema } from './recurrence';
 
 /** Gap between sort keys (Host and web), so a card can later be dropped between two others. */
 export const SORT_STEP = 1000;
@@ -80,6 +81,8 @@ export const taskSchema = z.object({
   priority: z.enum(TASK_PRIORITIES),
   startAt: z.number().int().nullable(),
   dueAt: z.number().int().nullable(),
+  /** How it repeats: a new copy is made when it is done. `null` for a one-off task. */
+  recurrence: recurrenceSchema,
   /** Order inside its status column, ascending. */
   sortKey: z.number().int(),
   createdBy: z.string(),
@@ -110,6 +113,7 @@ const taskFields = {
   priority: z.enum(TASK_PRIORITIES),
   startAt: z.number().int().nullable(),
   dueAt: z.number().int().nullable(),
+  recurrence: recurrenceSchema,
   statusId: z.string().min(1),
   sortKey: z.number().int(),
 };
@@ -122,6 +126,7 @@ export const createTaskRequestSchema = z
     priority: taskFields.priority.default('medium'),
     startAt: taskFields.startAt.optional(),
     dueAt: taskFields.dueAt.optional(),
+    recurrence: taskFields.recurrence.optional(),
     statusId: taskFields.statusId.optional(),
     assigneeIds: z.array(z.string().min(1)).max(50).default([]),
   })
