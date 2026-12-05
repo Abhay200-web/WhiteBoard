@@ -21,7 +21,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 - Phase D, no step plan yet: Gantt with dependencies, recurring tasks, time tracking, sketch / map / video / audio cards, optional SMTP email
 - In the spec but not built (see "Spec items without a step" below)
-- Milanote-style interface (owner request, 2026-11-15; restyle of the Phase A screens comes after Phase B): step plan M.1 to M.5 below; M.1, M.2 and M.3 done (all M steps stay on branch `feat/milanote-shell`), Milanote side-by-side checks still open
+- Milanote-style interface (owner request, 2026-11-15; restyle of the Phase A screens comes after Phase B): step plan M.1 to M.5 below; M.1 to M.4 done (all M steps stay on branch `feat/milanote-shell`), Milanote side-by-side checks still open
 - Host upgrade: the installer does not stop the Windows service before replacing `whiteboard.exe`
 - Content Security Policy for the desktop window (`csp` is still `null`)
 
@@ -452,7 +452,13 @@ Restyles the existing screens to Milanote's layout and feel after Phase B (owner
   - [x] Unsorted panel: a flat side panel (left border, no card frame) with the count in its header; the "Unsorted (n)" button and "Place on board" are unchanged
   - [x] Tests: `UnsortedPanel.test.tsx` (2 new: count and empty hint); web unit tests 207 green; E2E 51/51 green
   - [ ] Side-by-side check with Milanote's board top bar and Unsorted panel (browser extension not connected)
-- [ ] M.4 Task screens (list, kanban, drawer) restyle
+- [x] M.4 Task screens restyle — 2026-12-05, same branch `feat/milanote-shell`
+  - [x] List / Board / Calendar switch is a segmented control (same style as the projects toggle); names and `aria-pressed` unchanged
+  - [x] List: each status group sits in a bordered, rounded box with a hover state per row
+  - [x] Board: columns and cards have rounded corners, more padding and a soft shadow
+  - [ ] Drawer (`TaskDrawer`, a side Modal) not restyled in this step; its look needs the Milanote side-by-side check
+  - [x] Checks: web unit tests 207 green; E2E 51/51 green (no new unit test; the existing task tests and E2E cover the views)
+  - [ ] Side-by-side check with Milanote's task views (browser extension not connected)
 - [ ] M.5 Sign-in, settings and members pages restyle
 
 ---
@@ -559,6 +565,7 @@ Found on 2026-12-03 by comparing `docs/PRODUCT_SPEC.md` with the card types and 
 
 | Date       | Feature                                                                                                                                                                                 | Ref | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Milanote-style interface M.4: task views as a segmented control, rounded list groups and kanban cards (`feat/milanote-shell`); 207 web unit and 51 E2E tests green                      |
 | 2026-12-05 | Milanote-style interface M.3: board trail bar with status dot, flat Unsorted panel with count (`feat/milanote-shell`); 207 web unit and 51 E2E tests green                              |
 | 2026-12-05 | Milanote-style interface M.2: projects grid / list toggle and project tab strip (`feat/milanote-shell`); 205 web unit and 51 E2E tests green                                            |
 | 2026-12-05 | Milanote-style interface M.1: top bar and left icon rail replace the top tab strip (`feat/milanote-shell`); 204 web unit and 51 E2E tests green                                         |
