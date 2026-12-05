@@ -1,4 +1,4 @@
-import type { ProjectMemberRole, ProjectStatus, TaskPriority } from '@whiteboard/core';
+import type { ProjectMemberRole, ProjectStatus, Recurrence, TaskPriority } from '@whiteboard/core';
 
 export const STATUS_LABEL: Record<ProjectStatus, string> = {
   draft: 'Draft',
@@ -27,6 +27,12 @@ export const PRIORITY_LABEL: Record<TaskPriority, string> = {
   medium: 'Medium',
   high: 'High',
   urgent: 'Urgent',
+};
+
+export const RECURRENCE_LABEL: Record<Recurrence, string> = {
+  daily: 'Every day',
+  weekly: 'Every week',
+  monthly: 'Every month',
 };
 
 export function formatDate(ms: number | null): string {

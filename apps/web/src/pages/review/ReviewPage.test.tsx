@@ -25,6 +25,7 @@ const TASK = {
   priority: 'high',
   startAt: null,
   dueAt: null,
+  recurrence: null,
   sortKey: 1000,
   createdBy: 'u2',
   createdAt: 1,
