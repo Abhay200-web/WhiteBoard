@@ -26,14 +26,19 @@ test('a task waits for another, the timeline shows it, and removing the link cle
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T12:00`;
   };
-  for (const [title, offset] of [
-    ['Sketch', 0],
-    ['Ink', 1],
+  // Sketch runs from two days ago to today; Ink has only a due date (tomorrow).
+  for (const [title, start, due] of [
+    ['Sketch', -2, 0],
+    ['Ink', null, 1],
   ] as const) {
     await page.getByLabel('New task title').fill(title);
     await page.getByRole('button', { name: 'Add task' }).click();
     await page.getByRole('button', { name: title, exact: true }).click();
-    await page.getByLabel('Due').fill(day(offset));
+    if (start !== null) {
+      await page.getByLabel('Start', { exact: true }).fill(day(start));
+      await page.getByLabel('Start', { exact: true }).press('Tab');
+    }
+    await page.getByLabel('Due').fill(day(due));
     await page.getByLabel('Due').press('Tab');
     await page.getByRole('button', { name: 'Close' }).click();
   }
@@ -52,6 +57,10 @@ test('a task waits for another, the timeline shows it, and removing the link cle
   await expect(page.getByRole('button', { name: /^Ink, / })).toBeVisible();
   await expect(page.locator('svg line')).toHaveCount(1);
   await expect(page.getByTitle('Today')).toHaveCount(1);
+  // The start date from the drawer makes Sketch's bar longer than Ink's one-day bar.
+  const sketchBar = await page.getByRole('button', { name: /^Sketch, / }).boundingBox();
+  const inkBar = await page.getByRole('button', { name: /^Ink, / }).boundingBox();
+  expect(sketchBar!.width).toBeGreaterThan(inkBar!.width * 2);
 
   // A bar opens its task.
   await page.getByRole('button', { name: /^Ink, / }).click();

@@ -441,7 +441,8 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
   - [x] D.3 Dependency editor and timeline E2E — 2026-12-05, branch `feat/phase-d-timeline`
     - [x] "Dependencies" section in the task drawer (`TaskDependencies.tsx`): lists what the task waits for, with Remove for managers; "Add link" adds a task from the project's list. Refusals (loop, other project) show their message. Refreshes on task changes (`lib/events.ts`)
     - [x] E2E `smoke48-timeline`: Ink waits for Sketch from the drawer; the timeline shows both bars, one arrow and today's line; a bar opens its task; removing the link clears the arrow. E2E 52/52 green; web unit 213 green
-    - [ ] Not done: the drawer has no start-date field, so bars from the UI are one day wide unless a start date is set through the API. The Gantt needs that field (next step)
+    - [x] Start-date field in the drawer — 2026-12-05, branch `feat/phase-d-timeline`: a "Start" box beside Status, Priority and Due (managers edit, others see it); saved on leaving the box like Due; the Host's "due before start" refusal shows and the box goes back to the saved value. The timeline now draws real multi-day bars. E2E `smoke48-timeline` checks that Sketch's bar is wider than Ink's one-day bar. Server already accepted `startAt`; no server change
+    - [ ] Not done: the Gantt's arrows and bars are not dragged to change dates (dates change through the drawer only)
     - [ ] Not done: the list offers every other task, including ones that would make a loop; the Host refuses those with a message rather than hiding them
 - [ ] Recurring tasks
 - [ ] Time tracking

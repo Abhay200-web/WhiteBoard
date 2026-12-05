@@ -51,7 +51,7 @@ export function patchTask(
 }
 
 type TaskPatch = Partial<
-  Pick<Task, 'title' | 'description' | 'priority' | 'dueAt' | 'statusId' | 'sortKey'>
+  Pick<Task, 'title' | 'description' | 'priority' | 'startAt' | 'dueAt' | 'statusId' | 'sortKey'>
 >;
 
 /**
