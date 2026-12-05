@@ -90,6 +90,34 @@ describe('projects list', () => {
     );
   });
 
+  it('switches to a compact list and remembers the choice', async () => {
+    mockHost({}, MEMBER);
+    server.use(
+      http.get('*/projects', () =>
+        HttpResponse.json([
+          summary(),
+          summary({ id: 'p2', name: 'Packaging', myRole: 'artist', memberCount: 3 }),
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/projects', 'tok');
+    await screen.findByRole('list', { name: 'Projects' });
+    expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+    const list = screen.getByRole('list', { name: 'Projects' });
+    expect(within(list).getByText('Packaging')).toBeInTheDocument();
+    expect(within(list).getByText('3 people')).toBeInTheDocument();
+    expect(localStorage.getItem('projects.view')).toBe('list');
+    unmount();
+
+    renderApp('/projects', 'tok');
+    await screen.findByRole('list', { name: 'Projects' });
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+    localStorage.removeItem('projects.view');
+  });
+
   it('shows an empty message and no create button for freelancers', async () => {
     mockHost({}, GUEST);
     server.use(http.get('*/projects', () => HttpResponse.json([])));
