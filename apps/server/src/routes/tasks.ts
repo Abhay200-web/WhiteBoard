@@ -7,6 +7,7 @@ import {
   createSubtaskRequestSchema,
   createTaskRequestSchema,
   myTaskListSchema,
+  nextOccurrence,
   setAssigneesRequestSchema,
   SORT_STEP,
   subtaskListSchema,
@@ -17,6 +18,7 @@ import {
   type CalendarTask,
   updateTaskRequestSchema,
   type MyTask,
+  type Recurrence,
   type TaskEvent,
 } from '@whiteboard/core';
 import {
@@ -145,6 +147,7 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
         priority: row.priority,
         startAt: row.startAt?.getTime() ?? null,
         dueAt: row.dueAt?.getTime() ?? null,
+        recurrence: row.recurrence ?? null,
         sortKey: row.sortKey,
         createdBy: row.createdBy,
         createdAt: row.createdAt.getTime(),
@@ -311,6 +314,7 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
           priority: b.priority,
           startAt: b.startAt != null ? new Date(b.startAt) : null,
           dueAt: b.dueAt != null ? new Date(b.dueAt) : null,
+          recurrence: b.recurrence ?? null,
           sortKey: nextTaskKey(db, status.id),
           createdBy: request.auth!.user.id,
           createdAt: now,
@@ -358,6 +362,7 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
 
     let sortKey = b.sortKey;
     let moved: { from: string; to: string } | undefined;
+    let finished = false; // moved into a Done status from one that is not Done
     if (b.statusId !== undefined && b.statusId !== task.statusId) {
       const to = statusOf(task.projectId, b.statusId);
       if (!to) return badRequest(reply, 'Unknown status');
@@ -365,8 +370,11 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
       if (!canMoveTask(from.kind, to.kind, isManager)) return refuseMove(reply, to.name);
       sortKey ??= nextTaskKey(db, to.id);
       moved = { from: from.name, to: to.name };
+      finished = to.kind === 'done' && from.kind !== 'done';
     }
     const dueBefore = task.dueAt?.getTime() ?? null;
+    const nextCopies: string[] = [];
+    const rule = b.recurrence !== undefined ? b.recurrence : task.recurrence;
 
     db.transaction((tx) => {
       tx.update(tasks)
@@ -378,6 +386,7 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
             startAt: b.startAt != null ? new Date(b.startAt) : null,
           }),
           ...(b.dueAt !== undefined && { dueAt: b.dueAt != null ? new Date(b.dueAt) : null }),
+          ...(b.recurrence !== undefined && { recurrence: b.recurrence }),
           ...(b.statusId !== undefined && { statusId: b.statusId }),
           ...(sortKey !== undefined && { sortKey }),
           updatedAt: new Date(),
@@ -404,10 +413,74 @@ export const taskRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
       if (b.dueAt !== undefined && b.dueAt !== dueBefore) {
         record({ event: 'due', from: dueBefore, to: b.dueAt });
       }
+      if (finished && rule) {
+        const copy = spawnNextOccurrence(tx, task, auth.user.id, rule, startAt, dueAt);
+        if (copy) nextCopies.push(copy);
+      }
     });
     changed(task.projectId, task.id);
+    for (const copy of nextCopies) changed(task.projectId, copy);
     return reload(task.id);
   });
+
+  /**
+   * A repeating task that is finished makes its next copy: the same title, text, priority and
+   * people, the dates one period later, in the first To-do column. The checklist and files are
+   * not copied. Returns the new task's id, or null when the project has no To-do column.
+   */
+  function spawnNextOccurrence(
+    tx: Tx,
+    task: TaskRow,
+    actorId: string,
+    rule: Recurrence,
+    startAt: number | null,
+    dueAt: number | null,
+  ): string | null {
+    const todo = tx
+      .select()
+      .from(taskStatuses)
+      .where(and(eq(taskStatuses.projectId, task.projectId), eq(taskStatuses.kind, 'todo')))
+      .orderBy(asc(taskStatuses.sortKey))
+      .get();
+    if (!todo) return null;
+    const people = tx
+      .select({ userId: taskAssignees.userId })
+      .from(taskAssignees)
+      .where(eq(taskAssignees.taskId, task.id))
+      .all()
+      .map((row) => row.userId);
+    const id = randomUUID();
+    const now = new Date();
+    tx.insert(tasks)
+      .values({
+        id,
+        projectId: task.projectId,
+        statusId: todo.id,
+        title: task.title,
+        description: task.description,
+        priority: task.priority,
+        startAt: startAt != null ? new Date(nextOccurrence(startAt, rule)) : null,
+        dueAt: dueAt != null ? new Date(nextOccurrence(dueAt, rule)) : null,
+        recurrence: rule,
+        sortKey: nextTaskKey(db, todo.id),
+        createdBy: actorId,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    writeAssignees(tx, id, people);
+    recordHistory(tx, id, actorId, { event: 'created' });
+    if (people.length > 0) {
+      notify(tx, hub, {
+        to: people,
+        actorId,
+        kind: 'assigned',
+        projectId: task.projectId,
+        taskId: id,
+      });
+    }
+    return id;
+  }
 
   /**
    * A dropped card can get the same sort key as a neighbour once no gap is left between them.

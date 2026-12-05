@@ -29,6 +29,7 @@ import { deliverableRoutes } from './routes/deliverables';
 import { pinRoutes } from './routes/pins';
 import { fingerprintOf } from './tls';
 import { statusRoutes } from './routes/statuses';
+import { dependencyRoutes } from './routes/dependencies';
 import { taskRoutes } from './routes/tasks';
 
 export interface AppOptions {
@@ -108,6 +109,7 @@ export function buildApp({
 
   app.register(statusRoutes, { db, hub });
   app.register(taskRoutes, { db, hub });
+  app.register(dependencyRoutes, { db, hub });
   app.register(deliverableRoutes, { db, hub });
   app.register(pinRoutes, { db });
   app.register(activityRoutes, { db, hub });

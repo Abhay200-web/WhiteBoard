@@ -25,9 +25,14 @@ export function UnsortedPanel({
     <aside
       ref={ref}
       aria-label="Unsorted"
-      className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-surface p-3"
+      className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-surface p-3"
     >
-      <h2 className="text-sm font-semibold">Unsorted</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Unsorted</h2>
+        <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">
+          {cards.length}
+        </span>
+      </div>
       {cards.length === 0 && (
         <p className="text-sm text-muted">Drag a card here to put it aside for later.</p>
       )}

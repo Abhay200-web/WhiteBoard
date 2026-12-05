@@ -12,9 +12,12 @@ export function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-screen place-items-center p-6">
-      <Card className="w-full max-w-md">
-        <p className="text-xs font-semibold tracking-wide text-accent uppercase">Whiteboard</p>
+    <main className="grid min-h-screen place-items-center bg-bg p-6">
+      <Card className="w-full max-w-md p-8">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <span aria-hidden="true" className="size-3.5 rounded-sm bg-accent" />
+          Whiteboard
+        </p>
         <h1 className="mt-1 text-xl font-semibold">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
         <div className="mt-6">{children}</div>

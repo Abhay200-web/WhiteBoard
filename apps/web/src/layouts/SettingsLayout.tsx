@@ -17,7 +17,10 @@ export function SettingsLayout() {
     <div>
       <h1 className="text-xl font-semibold">Settings</h1>
       <div className="mt-6 grid gap-6 md:grid-cols-[12rem_1fr]">
-        <nav aria-label="Settings sections" className="flex gap-1 md:flex-col">
+        <nav
+          aria-label="Settings sections"
+          className="flex gap-1 md:flex-col md:border-r md:border-line md:pr-4"
+        >
           {sections.map((s) => (
             <NavLink
               key={s.to}

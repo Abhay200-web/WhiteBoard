@@ -19,6 +19,7 @@ const task = (id: string, title: string): Task => ({
   priority: 'medium',
   startAt: null,
   dueAt: null,
+  recurrence: null,
   sortKey: 1000,
   createdBy: 'u3',
   createdAt: 1,

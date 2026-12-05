@@ -88,20 +88,32 @@ export function ProjectPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <div className="flex gap-4 text-sm">
-          <Link to="/projects" className="text-accent underline">
-            Back to projects
-          </Link>
-          <Link to={`/projects/${p.id}/canvas`} className="text-accent underline">
-            Open board
-          </Link>
-          <Link to={`/projects/${p.id}/dashboard`} className="text-accent underline">
-            Dashboard
-          </Link>
-        </div>
+        <Link to="/projects" className="text-sm text-muted hover:text-text">
+          ← Back to projects
+        </Link>
         <div className="mt-3">
           <PageCover project={p} />
         </div>
+        <nav aria-label="Project" className="mt-4 flex gap-1 border-b border-line text-sm">
+          <span
+            aria-current="page"
+            className="-mb-px border-b-2 border-accent px-3 py-2 font-medium"
+          >
+            Overview
+          </span>
+          <Link
+            to={`/projects/${p.id}/canvas`}
+            className="-mb-px border-b-2 border-transparent px-3 py-2 text-muted hover:text-text"
+          >
+            Open board
+          </Link>
+          <Link
+            to={`/projects/${p.id}/dashboard`}
+            className="-mb-px border-b-2 border-transparent px-3 py-2 text-muted hover:text-text"
+          >
+            Dashboard
+          </Link>
+        </nav>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold">{p.name}</h1>

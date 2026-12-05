@@ -1,32 +1,25 @@
-/* Whiteboard design tokens. Light by default, dark via the OS setting. */
+/* Whiteboard design tokens, each as light-dark(light, dark). Follows the OS setting unless
+   data-theme on <html> picks one side. */
 :root {
-  --wb-bg: #f7f7f5;
-  --wb-surface: #ffffff;
-  --wb-surface-2: #f0efeb;
-  --wb-border: #e2e0da;
-  --wb-text: #1c1b19;
-  --wb-muted: #6b6a65;
-  --wb-accent: #4f46e5;
-  --wb-accent-hover: #4338ca;
-  --wb-accent-fg: #ffffff;
-  --wb-danger: #c62828;
-  --wb-success: #2e7d32;
-  --wb-ring: #4f46e5;
+  color-scheme: light dark;
+  --wb-bg: light-dark(#f7f7f5, #121211);
+  --wb-surface: light-dark(#ffffff, #1b1b19);
+  --wb-surface-2: light-dark(#f0efeb, #242421);
+  --wb-border: light-dark(#e2e0da, #33332f);
+  --wb-text: light-dark(#1c1b19, #ecebe6);
+  --wb-muted: light-dark(#6b6a65, #9a9890);
+  --wb-accent: light-dark(#4f46e5, #7c75ff);
+  --wb-accent-hover: light-dark(#4338ca, #9690ff);
+  --wb-accent-fg: light-dark(#ffffff, #11101f);
+  --wb-danger: light-dark(#c62828, #ef6b6b);
+  --wb-success: light-dark(#2e7d32, #6fcf74);
+  --wb-ring: light-dark(#4f46e5, #7c75ff);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --wb-bg: #121211;
-    --wb-surface: #1b1b19;
-    --wb-surface-2: #242421;
-    --wb-border: #33332f;
-    --wb-text: #ecebe6;
-    --wb-muted: #9a9890;
-    --wb-accent: #7c75ff;
-    --wb-accent-hover: #9690ff;
-    --wb-accent-fg: #11101f;
-    --wb-danger: #ef6b6b;
-    --wb-success: #6fcf74;
-    --wb-ring: #7c75ff;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }

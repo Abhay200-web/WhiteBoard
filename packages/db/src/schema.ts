@@ -7,6 +7,7 @@ import {
   PROJECT_FILE_KINDS,
   PROJECT_MEMBER_ROLES,
   PROJECT_STATUSES,
+  RECURRENCES,
   REVIEW_DECISIONS,
   TASK_PRIORITIES,
   TASK_STATUS_KINDS,
@@ -241,6 +242,7 @@ export const tasks = sqliteTable(
     priority: text('priority', { enum: TASK_PRIORITIES }).notNull().default('medium'),
     startAt: integer('start_at', { mode: 'timestamp_ms' }),
     dueAt: integer('due_at', { mode: 'timestamp_ms' }),
+    recurrence: text('recurrence', { enum: RECURRENCES }),
     sortKey: integer('sort_key').notNull(),
     createdBy: text('created_by')
       .notNull()
@@ -280,6 +282,23 @@ export const subtasks = sqliteTable(
     sortKey: integer('sort_key').notNull(),
   },
   (t) => [index('subtasks_task_idx').on(t.taskId)],
+);
+
+/** `taskId` cannot start until `dependsOnId` is done (both in one project; no cycles). */
+export const taskDependencies = sqliteTable(
+  'task_dependencies',
+  {
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    dependsOnId: text('depends_on_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.dependsOnId] }),
+    index('task_dependencies_on_idx').on(t.dependsOnId),
+  ],
 );
 
 /** Already-uploaded files attached to a task. Members of the task's project can read them. */

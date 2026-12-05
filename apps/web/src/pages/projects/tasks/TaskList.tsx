@@ -6,7 +6,7 @@ import {
   type Task,
   type TaskFilter,
 } from '@whiteboard/core';
-import { Button, Card, Select, Spinner } from '@whiteboard/ui';
+import { Button, Card, cn, Select, Spinner } from '@whiteboard/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -15,18 +15,24 @@ import { FormError } from '../../../components/AuthShell';
 import { api, downloadFile, errorText } from '../../../lib/api';
 import { AddTitleForm } from './AddTitleForm';
 import { applyTaskFilter } from './filters';
-import { tasksKey, useStatuses, useTasks, useUpdateTask } from './queries';
+import { tasksKey, useDependencies, useStatuses, useTasks, useUpdateTask } from './queries';
 import { StatusDot } from './StatusDot';
 import { TaskBoard } from './TaskBoard';
 import { TaskCalendar } from './TaskCalendar';
 import { TaskDrawer } from './TaskDrawer';
 import { TaskFilters } from './TaskFilters';
 import { TaskMeta } from './TaskMeta';
+import { TaskTimeline } from './TaskTimeline';
 
 type SortBy = 'board' | 'due' | 'priority';
-type View = 'list' | 'board' | 'calendar';
+type View = 'list' | 'board' | 'calendar' | 'timeline';
 
-const VIEW_LABEL: Record<View, string> = { list: 'List', board: 'Board', calendar: 'Calendar' };
+const VIEW_LABEL: Record<View, string> = {
+  list: 'List',
+  board: 'Board',
+  calendar: 'Calendar',
+  timeline: 'Timeline',
+};
 
 const SORTERS: Record<SortBy, (a: Task, b: Task) => number> = {
   board: (a, b) => a.sortKey - b.sortKey,
@@ -58,7 +64,7 @@ function NewTask({ projectId }: { projectId: string }) {
 
 function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-surface-2">
       <button
         type="button"
         className="min-w-0 flex-1 truncate text-left font-medium text-accent underline"
@@ -80,6 +86,7 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
   const statuses = useStatuses(project.id);
   const tasks = useTasks(project.id);
   const update = useUpdateTask(project.id);
+  const dependencies = useDependencies(project.id);
   const download = useMutation({
     mutationFn: () => downloadFile(`/projects/${project.id}/tasks.ics`),
   });
@@ -110,16 +117,22 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
               <option value="priority">Priority</option>
             </Select>
           )}
-          {(['list', 'board', 'calendar'] as const).map((v) => (
-            <Button
-              key={v}
-              variant={view === v ? 'secondary' : 'ghost'}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-            >
-              {VIEW_LABEL[v]}
-            </Button>
-          ))}
+          <div className="flex rounded-md border border-line p-0.5" role="group" aria-label="View">
+            {(['list', 'board', 'calendar', 'timeline'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  'rounded px-3 py-1 text-sm',
+                  view === v ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text',
+                )}
+              >
+                {VIEW_LABEL[v]}
+              </button>
+            ))}
+          </div>
           <Button variant="ghost" loading={download.isPending} onClick={() => download.mutate()}>
             Calendar file
           </Button>
@@ -148,6 +161,13 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
       {view === 'calendar' && shown && (
         <TaskCalendar tasks={shown} onOpen={(t) => setOpenId(t.id)} />
       )}
+      {view === 'timeline' && shown && (
+        <TaskTimeline
+          tasks={shown}
+          edges={dependencies.data ?? []}
+          onOpen={(t) => setOpenId(t.id)}
+        />
+      )}
       {view === 'board' && shown && statuses.data && (
         <TaskBoard
           tasks={shown}
@@ -175,7 +195,7 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
                 <StatusDot color={status.color} />
                 {status.name} ({column.length})
               </h3>
-              <ul className="divide-y divide-line">
+              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
                 {column.map((t) => (
                   <TaskRow key={t.id} task={t} onOpen={() => setOpenId(t.id)} />
                 ))}
