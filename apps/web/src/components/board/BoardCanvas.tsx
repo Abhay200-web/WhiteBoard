@@ -1453,6 +1453,13 @@ export function BoardCanvas({
                     dropBoard === shape.id && 'ring-4 ring-accent',
                   )}
                 >
+                  {card?.kind === 'column' && card.tint && (
+                    <span
+                      data-column-tint={card.tint}
+                      style={{ background: card.tint + '26' }}
+                      className="pointer-events-none absolute inset-0 rounded-lg"
+                    />
+                  )}
                   {card?.tint && !isLine && (
                     <span
                       data-tint={card.tint}
