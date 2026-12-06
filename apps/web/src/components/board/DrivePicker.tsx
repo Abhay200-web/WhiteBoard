@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { driveItemListSchema, type DriveItem } from '@whiteboard/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { driveItemListSchema, driveItemSchema, type DriveItem } from '@whiteboard/core';
 import { Button, Modal } from '@whiteboard/ui';
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 
 import { api, errorText } from '../../lib/api';
+import { uploadToDrive } from '../../lib/files';
 import { formatBytes } from '../../pages/settings/HostSection';
 
 const FOLDER = 'application/vnd.google-apps.folder';
@@ -26,6 +27,31 @@ export function DrivePicker({
     { id: null, name: 'Shared with you' },
   ]);
   const here = path[path.length - 1]!;
+  const queryClient = useQueryClient();
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['drive-items', here.id] });
+  const createFolder = useMutation({
+    mutationFn: (name: string) =>
+      api('/drive/folders', {
+        method: 'POST',
+        body: { parentId: here.id, name },
+        schema: driveItemSchema,
+      }),
+    onSuccess: () => {
+      setNewFolder(null);
+      void refresh();
+    },
+  });
+  const upload = useMutation({
+    mutationFn: (file: File) =>
+      uploadToDrive(here.id!, file, { onProgress: () => {}, signal: new AbortController().signal }),
+    onSuccess: () => void refresh(),
+  });
+  function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) upload.mutate(file);
+  }
   const items = useQuery({
     queryKey: ['drive-items', here.id],
     queryFn: () =>
@@ -50,6 +76,51 @@ export function DrivePicker({
           </span>
         ))}
       </nav>
+
+      {here.id !== null && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {newFolder === null ? (
+            <Button variant="secondary" onClick={() => setNewFolder('')}>
+              New folder
+            </Button>
+          ) : (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (newFolder.trim()) createFolder.mutate(newFolder.trim());
+              }}
+            >
+              <input
+                aria-label="New folder name"
+                value={newFolder}
+                onChange={(event) => setNewFolder(event.target.value)}
+                className="rounded border border-line px-2 py-1 text-sm"
+                autoFocus
+              />
+              <Button type="submit" loading={createFolder.isPending}>
+                Create
+              </Button>
+            </form>
+          )}
+          <label className="text-sm">
+            <span className="sr-only">Upload a file into this folder</span>
+            <input
+              type="file"
+              aria-label="Upload a file into this folder"
+              onChange={onFile}
+              disabled={upload.isPending}
+              className="text-sm"
+            />
+          </label>
+        </div>
+      )}
+      {(createFolder.error || upload.error) && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {errorText(createFolder.error, upload.error)}
+        </p>
+      )}
+      {upload.isPending && <p className="mt-2 text-sm text-muted">Uploading…</p>}
 
       {items.isPending && <p className="mt-3 text-sm text-muted">Loading…</p>}
       {items.error && (

@@ -1,11 +1,28 @@
-import type { DriveConnection, DriveItemList } from '@whiteboard/core';
+import multipart from '@fastify/multipart';
+import {
+  driveCreateFolderSchema,
+  type DriveConnection,
+  type DriveItemList,
+} from '@whiteboard/core';
 import type { Db } from '@whiteboard/db';
 import type { FastifyPluginAsync } from 'fastify';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rm, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
-import { createDriveClient, DriveError, type DriveClient } from '../drive/api';
+import {
+  createDriveClient,
+  DriveError,
+  isDriveId,
+  type DriveClient,
+  type DriveItem,
+} from '../drive/api';
 import { readDriveKey, removeDriveKey, saveDriveKey } from '../drive/key';
 import { authenticate, requireRole, sendError } from '../plugins/auth';
+import { getMaxUploadBytes } from './files';
 
 /**
  * Google Drive as shared storage. The Host signs in as one service account, and the company
@@ -18,6 +35,8 @@ export const driveRoutes: FastifyPluginAsync<{ db: Db; dataDir: string }> = asyn
 ) => {
   const owner = [authenticate(db), requireRole(['owner'])];
   const staff = [authenticate(db), requireRole(['owner', 'admin', 'member'])];
+  // Uploads arrive as multipart, one file at a time (the same limits as the Host's file uploads).
+  await app.register(multipart, { limits: { files: 1, fields: 0, parts: 2 } });
 
   // One client for the Host, so its access token is reused. Dropped when the key changes.
   let client: DriveClient | null = null;
@@ -69,6 +88,73 @@ export const driveRoutes: FastifyPluginAsync<{ db: Db; dataDir: string }> = asyn
     } catch (err) {
       return driveFailure(reply, err);
     }
+  });
+
+  app.post('/drive/folders', { preHandler: staff }, async (request, reply) => {
+    const drive = await driveClient();
+    if (!drive) return notConnected(reply);
+    const parsed = driveCreateFolderSchema.safeParse(request.body);
+    if (!parsed.success || !isDriveId(parsed.data.parentId)) {
+      return sendError(reply, 400, 'invalid_request', 'Give a folder name and a valid folder');
+    }
+    try {
+      const item = await drive.createFolder(parsed.data.parentId, parsed.data.name);
+      return reply.code(201).send(item);
+    } catch (err) {
+      return driveFailure(reply, err);
+    }
+  });
+
+  /**
+   * Uploads one file into a Drive folder. The file is first saved to a temporary file on the
+   * Host (so its size is known and the Host's upload limit applies), then sent to Google.
+   */
+  app.post('/drive/files', { preHandler: staff }, async (request, reply) => {
+    const drive = await driveClient();
+    if (!drive) return notConnected(reply);
+    const { folderId } = request.query as { folderId?: string };
+    if (!folderId || !isDriveId(folderId)) {
+      return sendError(reply, 400, 'invalid_request', 'Choose a folder to upload into');
+    }
+    if (!request.isMultipart()) {
+      return sendError(reply, 400, 'invalid_request', 'Send the file as multipart/form-data');
+    }
+    const maxBytes = getMaxUploadBytes(db);
+    const part = await request.file({ limits: { fileSize: maxBytes } });
+    if (!part) return sendError(reply, 400, 'invalid_request', 'No file was sent');
+
+    const tmpDir = path.join(dataDir, 'tmp');
+    await mkdir(tmpDir, { recursive: true });
+    const tmp = path.join(tmpDir, randomUUID());
+    const name = (part.filename || 'file').slice(0, 255);
+    // The temporary copy is removed before the reply is sent, so nothing is left behind.
+    let outcome: { item: DriveItem } | { tooLarge: true } | { error: unknown };
+    try {
+      await pipeline(part.file, createWriteStream(tmp));
+      if (part.file.truncated) {
+        outcome = { tooLarge: true };
+      } else {
+        const { size } = await stat(tmp);
+        outcome = {
+          item: await drive.uploadFile(
+            folderId,
+            name,
+            part.mimetype || 'application/octet-stream',
+            size,
+            Readable.toWeb(createReadStream(tmp)) as ReadableStream<Uint8Array>,
+          ),
+        };
+      }
+    } catch (error) {
+      outcome = { error };
+    } finally {
+      await rm(tmp, { force: true });
+    }
+    if ('error' in outcome) return driveFailure(reply, outcome.error);
+    if ('tooLarge' in outcome) {
+      return sendError(reply, 413, 'file_too_large', `Files can be at most ${maxBytes} bytes`);
+    }
+    return reply.code(201).send(outcome.item);
   });
 
   app.get('/drive/items', { preHandler: staff }, async (request, reply) => {

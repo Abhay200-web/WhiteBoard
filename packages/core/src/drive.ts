@@ -35,3 +35,10 @@ export type DriveKey = z.infer<typeof driveKeySchema>;
 
 /** The number of items shared with the service account, from the owner's connection test. */
 export const driveTestSchema = z.object({ sharedItems: z.number().int() });
+
+/** A new folder inside a Drive folder the person can see. */
+export const driveCreateFolderSchema = z.object({
+  parentId: z.string().min(1).max(200),
+  name: z.string().trim().min(1).max(200),
+});
+export type DriveCreateFolder = z.infer<typeof driveCreateFolderSchema>;

@@ -3,10 +3,14 @@ import { createSign } from 'node:crypto';
 import type { DriveKey } from '@whiteboard/core';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
 /** Full Drive access, so the service account can read and write the folders shared with it. */
 const SCOPE = 'https://www.googleapis.com/auth/drive';
 /** Google ids are letters, digits, '-' and '_'. Anything else never reaches a query. */
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
+/** Whether a string can be a Google Drive id (checked before it reaches a query or a URL). */
+export const isDriveId = (id: string) => ID.test(id);
 
 /** A failed call to Google. The message is safe to show; it never contains the key. */
 export class DriveError extends Error {
@@ -72,17 +76,70 @@ export function createDriveClient(key: DriveKey, { fetchFn = fetch, now = () => 
     return token.value;
   }
 
-  async function call(url: string): Promise<Response> {
+  async function call(url: string, init: RequestInit = {}): Promise<Response> {
     const res = await fetchFn(url, {
-      headers: { authorization: `Bearer ${await accessToken()}` },
+      ...init,
+      headers: {
+        ...(init.headers as Record<string, string> | undefined),
+        authorization: `Bearer ${await accessToken()}`,
+      },
     });
     if (!res.ok) throw new DriveError(502, `Google Drive refused the request (${res.status})`);
     return res;
   }
 
+  /** Creates a folder inside `parentId`. */
+  async function createFolder(parentId: string, name: string): Promise<DriveItem> {
+    if (!ID.test(parentId)) throw new DriveError(400, 'That folder id is not valid');
+    const params = new URLSearchParams({ fields: FIELDS, supportsAllDrives: 'true' });
+    const res = await call(`${DRIVE}/files?${params}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
+    });
+    return toItem((await res.json()) as RawFile);
+  }
+
+  /**
+   * Uploads a file into `parentId` as a resumable upload. The bytes are sent as one stream, so a
+   * large file is not held in memory. The Host knows the size before it starts.
+   */
+  async function uploadFile(
+    parentId: string,
+    name: string,
+    mimeType: string,
+    size: number,
+    body: ReadableStream<Uint8Array>,
+  ): Promise<DriveItem> {
+    if (!ID.test(parentId)) throw new DriveError(400, 'That folder id is not valid');
+    const start = await call(
+      `${UPLOAD}/files?${new URLSearchParams({ uploadType: 'resumable', supportsAllDrives: 'true', fields: FIELDS })}`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-upload-content-type': mimeType,
+          'x-upload-content-length': String(size),
+        },
+        body: JSON.stringify({ name, parents: [parentId] }),
+      },
+    );
+    const location = start.headers.get('location');
+    if (!location) throw new DriveError(502, 'Google Drive did not open the upload');
+    const sent = await call(location, {
+      method: 'PUT',
+      headers: { 'content-type': mimeType, 'content-length': String(size) },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    return toItem((await sent.json()) as RawFile);
+  }
+
   const FIELDS = 'id,name,mimeType,size,modifiedTime';
 
   const client = {
+    createFolder,
+    uploadFile,
     /** Items in a folder, or in everything shared with the service account when `folderId` is omitted. */
     async listItems(folderId?: string): Promise<DriveItem[]> {
       if (folderId !== undefined && !ID.test(folderId)) {

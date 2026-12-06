@@ -4,6 +4,9 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { hostSettings } from '@whiteboard/db';
+import { readdir } from 'node:fs/promises';
+
 import { bearer, createTestHost, seedUser, setupOwner, type TestHost } from '../test-helpers';
 
 const TOKEN_URI = 'https://oauth2.googleapis.com/token';
@@ -33,7 +36,12 @@ let driveFailure: number | null;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-function fakeGoogle(url: string, init?: RequestInit): Response {
+/** The bytes the fake Google received in the last upload. */
+let uploadedBytes: string | null;
+/** The metadata the Host sent when it opened the last upload. */
+let uploadMetadata: { name: string; parents: string[] } | null;
+
+async function fakeGoogle(url: string, init?: RequestInit): Promise<Response> {
   const headers = Object.fromEntries(
     Object.entries((init?.headers ?? {}) as Record<string, string>),
   );
@@ -44,6 +52,30 @@ function fakeGoogle(url: string, init?: RequestInit): Response {
   });
   if (url === TOKEN_URI) return json({ access_token: 'tok-1', expires_in: 3600 });
   if (driveFailure) return json({ error: 'nope' }, driveFailure);
+  if (init?.method === 'POST' && url.startsWith('https://www.googleapis.com/drive/v3/files?')) {
+    const sent = JSON.parse(String(init.body));
+    return json({
+      id: 'newfolder',
+      name: sent.name,
+      mimeType: 'application/vnd.google-apps.folder',
+    });
+  }
+  if (init?.method === 'POST' && url.includes('/upload/drive/v3/files?uploadType=resumable')) {
+    uploadMetadata = JSON.parse(String(init.body));
+    return new Response('', {
+      status: 200,
+      headers: { location: 'https://upload.example/session1' },
+    });
+  }
+  if (init?.method === 'PUT' && url === 'https://upload.example/session1') {
+    uploadedBytes = await new Response(init.body as ReadableStream).text();
+    return json({
+      id: 'up1',
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      size: String(uploadedBytes.length),
+    });
+  }
   const u = new URL(url);
   if (u.pathname === '/drive/v3/files' && !u.searchParams.has('alt')) {
     const q = u.searchParams.get('q') ?? '';
@@ -100,6 +132,8 @@ beforeEach(async () => {
   guest = await seedUser(host.db, owner.workspaceId, 'guest');
   calls = [];
   driveFailure = null;
+  uploadedBytes = null;
+  uploadMetadata = null;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => fakeGoogle(url, init)),
@@ -244,5 +278,101 @@ describe('browsing and viewing Drive files', () => {
     expect(res.statusCode).toBe(502);
     expect(res.json().message).toBe('Google Drive refused the request (403)');
     expect(res.body).not.toContain('PRIVATE KEY');
+  });
+});
+
+describe('creating folders and uploading files', () => {
+  beforeEach(connect);
+
+  const multipartBody = (content: string) => {
+    const boundary = 'wb-test-boundary';
+    const body =
+      `--${boundary}\r\n` +
+      'Content-Disposition: form-data; name="file"; filename="notes.txt"\r\n' +
+      'Content-Type: text/plain\r\n\r\n' +
+      `${content}\r\n--${boundary}--\r\n`;
+    return { body, contentType: `multipart/form-data; boundary=${boundary}` };
+  };
+
+  const upload = (token: string, folderId: string, content: string) => {
+    const { body, contentType } = multipartBody(content);
+    return host.app.inject({
+      method: 'POST',
+      url: `/drive/files?folderId=${folderId}`,
+      headers: { ...bearer(token), 'content-type': contentType },
+      payload: body,
+    });
+  };
+
+  it('a member creates a folder inside a folder, and it comes back as a folder', async () => {
+    const res = await call('POST', '/drive/folders', member.token, {
+      parentId: 'folder9',
+      name: 'Week 1',
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      id: 'newfolder',
+      name: 'Week 1',
+      mimeType: 'application/vnd.google-apps.folder',
+    });
+    const sent = calls.find(
+      (c) =>
+        c.url.startsWith('https://www.googleapis.com/drive/v3/files?') &&
+        c.body?.includes('Week 1'),
+    );
+    expect(JSON.parse(sent!.body!).parents).toEqual(['folder9']);
+  });
+
+  it('refuses a folder without a name or with a bad parent id', async () => {
+    expect(
+      (await call('POST', '/drive/folders', member.token, { parentId: 'folder9', name: '  ' }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await call('POST', '/drive/folders', member.token, { parentId: "x' or 'a", name: 'Bad' }))
+        .statusCode,
+    ).toBe(400);
+  });
+
+  it('guests cannot create folders or upload', async () => {
+    expect(
+      (await call('POST', '/drive/folders', guest.token, { parentId: 'folder9', name: 'No' }))
+        .statusCode,
+    ).toBe(403);
+    expect((await upload(guest.token, 'folder9', 'nope')).statusCode).toBe(403);
+  });
+
+  it('uploads a file into a folder: the name and folder go up first, then the bytes', async () => {
+    const res = await upload(member.token, 'folder9', 'hello drive');
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ id: 'up1', name: 'notes.txt', mimeType: 'text/plain' });
+    expect(uploadMetadata).toEqual({ name: 'notes.txt', parents: ['folder9'] });
+    expect(uploadedBytes).toBe('hello drive');
+    const start = calls.find((c) => c.url.includes('uploadType=resumable'))!;
+    expect(start.headers['x-upload-content-length']).toBe('11');
+  });
+
+  it('leaves no temporary copy of the upload on the Host', async () => {
+    await upload(member.token, 'folder9', 'temporary');
+    expect(await readdir(path.join(host.dataDir, 'tmp'))).toEqual([]);
+  });
+
+  it('refuses an upload over the Host limit and sends nothing to Google', async () => {
+    host.db.insert(hostSettings).values({ key: 'maxUploadBytes', value: 5 }).run();
+    const res = await upload(member.token, 'folder9', 'far too long for the limit');
+    expect(res.statusCode).toBe(413);
+    expect(calls.some((c) => c.url.includes('uploadType=resumable'))).toBe(false);
+    expect(await readdir(path.join(host.dataDir, 'tmp'))).toEqual([]);
+  });
+
+  it('refuses an upload without a folder, before reading the file', async () => {
+    const { body, contentType } = multipartBody('x');
+    const res = await host.app.inject({
+      method: 'POST',
+      url: '/drive/files',
+      headers: { ...bearer(member.token), 'content-type': contentType },
+      payload: body,
+    });
+    expect(res.statusCode).toBe(400);
   });
 });
