@@ -27,6 +27,7 @@ import {
 import { fetchFileBlob } from '../../lib/files';
 import { saveBlob, useFileLink } from '../FilePreview';
 import { CommentBody } from './CommentBody';
+import { DriveBody } from './DriveBody';
 import { TaskBody } from './TaskBody';
 
 /** What is inside a card, by kind. The place and size are drawn by the board around it. */
@@ -158,6 +159,8 @@ export function CardBody({
           {card.text || <span className="text-sm text-muted">Double-click to write a heading</span>}
         </p>
       );
+    case 'drive':
+      return <DriveBody fileId={card.fileId} name={card.name} mimeType={card.mimeType} />;
     case 'sketch':
       if (editing) {
         return (

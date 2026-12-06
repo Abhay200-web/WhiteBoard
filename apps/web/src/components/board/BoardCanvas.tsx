@@ -8,6 +8,7 @@ import {
   richTextDocSchema,
   type BoardItem,
   type Card,
+  type DriveItem,
   type LinkPreview,
 } from '@whiteboard/core';
 import {
@@ -96,6 +97,7 @@ import {
   writePlacement,
 } from '../../lib/cards';
 import { CardBody } from './CardBody';
+import { DrivePicker } from './DrivePicker';
 import { FilePickDialog, LinkDialog } from './AddDialogs';
 import { ApplyTemplateDialog, NewBoardDialog, SaveTemplateDialog } from './TemplateDialogs';
 import { DocumentDialog } from './DocumentDialog';
@@ -116,6 +118,7 @@ const SIZE = {
   heading: { width: 320, height: 56 },
   swatch: { width: 180, height: 150 },
   sketch: { width: 240, height: 180 },
+  drive: { width: 240, height: 180 },
   comment: { width: 280, height: 240 },
   image: { width: 240, height: 180 },
   file: { width: 240, height: 88 },
@@ -229,6 +232,7 @@ export function BoardCanvas({
     | 'link'
     | 'image'
     | 'file'
+    | 'drive'
     | 'task'
     | 'board'
     | 'template'
@@ -810,6 +814,22 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addDriveCard(item: DriveItem) {
+    const { width, height } = SIZE.drive;
+    const id = crypto.randomUUID();
+    writeCard(doc, {
+      id,
+      kind: 'drive',
+      ...centreFor(width, height),
+      width,
+      height,
+      fileId: item.id,
+      name: item.name,
+      mimeType: item.mimeType,
+    });
+    setSelected(new Set([id]));
+  }
+
   function addSketch() {
     const { width, height } = SIZE.sketch;
     const id = crypto.randomUUID();
@@ -1247,6 +1267,9 @@ export function BoardCanvas({
         </Button>
         <Button variant="secondary" onClick={addSketch}>
           Sketch
+        </Button>
+        <Button variant="secondary" onClick={() => setDialog('drive')}>
+          Drive
         </Button>
         <Button variant="secondary" onClick={() => addTodo()}>
           To-do
@@ -1878,6 +1901,15 @@ export function BoardCanvas({
           boardId={boardId}
           at={centreFor(BOARD_ITEM_SIZE.width, BOARD_ITEM_SIZE.height, dialogAt)}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'drive' && (
+        <DrivePicker
+          onClose={() => setDialog(null)}
+          onPick={(item) => {
+            addDriveCard(item);
+            setDialog(null);
+          }}
         />
       )}
       {dialog === 'template' && (

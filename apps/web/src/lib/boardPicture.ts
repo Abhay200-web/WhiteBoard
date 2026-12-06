@@ -161,6 +161,11 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
           COLOR.text,
         ),
       );
+    case 'drive':
+      return box(ctx, c, COLOR.card, () => {
+        const below = textBlock(ctx, c.name, c, PAD, BOLD, COLOR.text);
+        textBlock(ctx, c.mimeType, c, below, SMALL, COLOR.muted);
+      });
     case 'sketch':
       return box(ctx, c, COLOR.card, () => {
         ctx.lineWidth = 3;

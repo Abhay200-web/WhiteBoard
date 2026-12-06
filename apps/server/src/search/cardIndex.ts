@@ -16,6 +16,8 @@ export function cardWords(card: Card): { title: string; body: string } | null {
       return { title: card.title, body: '' };
     case 'link':
       return { title: card.title || card.url, body: card.description };
+    case 'drive':
+      return { title: card.name, body: '' };
     case 'image':
     case 'file':
       return { title: card.name, body: '' };

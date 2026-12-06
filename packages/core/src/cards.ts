@@ -13,6 +13,7 @@ export const CARD_KINDS = [
   'heading',
   'swatch',
   'sketch',
+  'drive',
   'comment',
   'image',
   'file',
@@ -108,6 +109,15 @@ export const sketchCardSchema = z.object({
   ...place,
   kind: z.literal('sketch'),
   strokes: z.array(sketchStrokeSchema).max(SKETCH_MAX_STROKES),
+});
+
+/** A file in Google Drive, shown on the board. The bytes stay in Drive; the Host streams them. */
+export const driveCardSchema = z.object({
+  ...place,
+  kind: z.literal('drive'),
+  fileId: z.string().min(1).max(200),
+  name: z.string().max(300),
+  mimeType: z.string().max(200),
 });
 
 /** One reply in a comment card's thread. The author's name is kept as written at the time. */
@@ -227,6 +237,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
   headingCardSchema,
   swatchCardSchema,
   sketchCardSchema,
+  driveCardSchema,
   commentCardSchema,
   imageCardSchema,
   fileCardSchema,

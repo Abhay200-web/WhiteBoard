@@ -34,6 +34,9 @@ function mockBackups(overrides: Record<string, unknown> = {}) {
     http.get('*/host/settings', () =>
       HttpResponse.json({ backupDir: 'D:\\Backups', maxUploadBytes: 2 * 1024 ** 3 }),
     ),
+    http.get('*/host/drive', () =>
+      HttpResponse.json({ connected: false, serviceAccountEmail: null }),
+    ),
   );
 }
 
@@ -84,6 +87,9 @@ describe('Host settings', () => {
       }),
       http.get('*/host/settings', () =>
         HttpResponse.json({ backupDir: 'D:\\Backups', maxUploadBytes: 2 * 1024 ** 3 }),
+      ),
+      http.get('*/host/drive', () =>
+        HttpResponse.json({ connected: false, serviceAccountEmail: null }),
       ),
     );
     const user = userEvent.setup();

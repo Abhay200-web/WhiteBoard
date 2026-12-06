@@ -32,3 +32,6 @@ export const driveKeySchema = z.object({
   token_uri: z.string().url(),
 });
 export type DriveKey = z.infer<typeof driveKeySchema>;
+
+/** The number of items shared with the service account, from the owner's connection test. */
+export const driveTestSchema = z.object({ sharedItems: z.number().int() });
