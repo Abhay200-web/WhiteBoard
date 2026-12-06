@@ -27,6 +27,7 @@ export function cardWords(card: Card): { title: string; body: string } | null {
       return { title: card.title, body: documentPlainText(card.doc) };
     case 'line':
     case 'task': // a task is found by its own row
+    case 'sketch': // a drawing has no words to search
     case 'comment': // replies are not searched yet
       return null;
   }

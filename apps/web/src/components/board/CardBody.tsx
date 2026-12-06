@@ -8,6 +8,9 @@ import {
   type Card,
   type CardReply,
   type TodoItem,
+  SKETCH_MAX_POINTS,
+  SKETCH_MAX_STROKES,
+  type SketchStroke,
 } from '@whiteboard/core';
 import { RichTextEditor, RichTextView, type RichTextDoc } from '@whiteboard/editor';
 import { Button } from '@whiteboard/ui';
@@ -39,6 +42,7 @@ export function CardBody({
   onCells,
   onTodo,
   onNote,
+  onStrokes,
   onDoneEditing,
 }: {
   card: Card;
@@ -59,6 +63,8 @@ export function CardBody({
   onCells: (cells: string[][]) => void;
   /** The new title and items of a to-do card. */
   onTodo: (title: string, items: TodoItem[]) => void;
+  /** The new strokes of a sketch card. */
+  onStrokes: (strokes: SketchStroke[]) => void;
   onDoneEditing: () => void;
 }) {
   switch (card.kind) {
@@ -152,6 +158,19 @@ export function CardBody({
           {card.text || <span className="text-sm text-muted">Double-click to write a heading</span>}
         </p>
       );
+    case 'sketch':
+      if (editing) {
+        return (
+          <SketchEditor
+            strokes={card.strokes}
+            width={card.width}
+            height={card.height}
+            onChange={onStrokes}
+            onDone={onDoneEditing}
+          />
+        );
+      }
+      return <SketchView strokes={card.strokes} width={card.width} height={card.height} />;
     case 'swatch':
       if (editing) {
         return (
@@ -464,6 +483,171 @@ function TableEditor({
  * value. Saves when focus leaves both, so opening the picker does not close the editor. A typed
  * code that is not a hex colour is refused when it is saved (`editField` in `lib/cards.ts`).
  */
+const SKETCH_COLOURS = ['#1e1e1e', '#e53935', '#1e88e5', '#43a047'] as const;
+const SKETCH_WIDTH = 3;
+
+/** An SVG path through a stroke's points. A single point is drawn as a dot. */
+function sketchPath(points: [number, number][]) {
+  const [first] = points;
+  const pts = points.length === 1 && first ? [first, first] : points;
+  return pts.map(([x, y], i) => (i === 0 ? 'M' : 'L') + x + ' ' + y).join(' ');
+}
+
+function roundUnit(value: number) {
+  return Math.round(value * 10) / 10;
+}
+
+/** A sketch as it reads on the board: the strokes only. */
+function SketchView({
+  strokes,
+  width,
+  height,
+}: {
+  strokes: SketchStroke[];
+  width: number;
+  height: number;
+}) {
+  if (strokes.length === 0) {
+    return (
+      <p className="flex h-full w-full items-center justify-center text-sm text-muted">
+        Double-click to draw
+      </p>
+    );
+  }
+  return (
+    <svg aria-label="Sketch" viewBox={'0 0 ' + width + ' ' + height} className="h-full w-full">
+      {strokes.map((s, i) => (
+        <path
+          key={i}
+          d={sketchPath(s.points)}
+          fill="none"
+          stroke={s.color}
+          strokeWidth={SKETCH_WIDTH}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** Drawing on a sketch card: drag with the pen, pick a colour, clear, or finish. */
+function SketchEditor({
+  strokes,
+  width,
+  height,
+  onChange,
+  onDone,
+}: {
+  strokes: SketchStroke[];
+  width: number;
+  height: number;
+  onChange: (strokes: SketchStroke[]) => void;
+  onDone: () => void;
+}) {
+  const [colour, setColour] = useState<string>(SKETCH_COLOURS[0]);
+  const [current, setCurrent] = useState<[number, number][] | null>(null);
+  // The strokes as this editor has drawn them. Kept here, not read back from the card, so a save
+  // that has not reached the card yet is not written over by the next stroke.
+  const [drawn, setDrawn] = useState(strokes);
+  const surface = useRef<SVGSVGElement>(null);
+  const full = drawn.length >= SKETCH_MAX_STROKES;
+
+  // A point in the card's own units. The screen transform of the drawing area also covers the
+  // letterboxing and any board zoom, so the pen lands where it is drawn.
+  function at(clientX: number, clientY: number): [number, number] {
+    const matrix = surface.current?.getScreenCTM();
+    if (!matrix) return [0, 0];
+    const p = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+    return [roundUnit(p.x), roundUnit(p.y)];
+  }
+
+  function finish() {
+    if (!current) return;
+    const next = [...drawn, { color: colour, points: current }];
+    setDrawn(next);
+    setCurrent(null);
+    onChange(next);
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1.5 px-2 py-1">
+        {SKETCH_COLOURS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={'Pen ' + c}
+            aria-pressed={colour === c}
+            onClick={() => setColour(c)}
+            className="h-5 w-5 rounded-full border border-line"
+            style={{
+              backgroundColor: c,
+              outline: colour === c ? '2px solid currentColor' : 'none',
+              outlineOffset: 1,
+            }}
+          />
+        ))}
+        <span className="flex-1" />
+        <Button
+          variant="ghost"
+          disabled={drawn.length === 0}
+          onClick={() => {
+            setDrawn([]);
+            onChange([]);
+          }}
+        >
+          Clear
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+      <svg
+        ref={surface}
+        aria-label="Sketch surface"
+        viewBox={'0 0 ' + width + ' ' + height}
+        className="min-h-0 flex-1 touch-none cursor-crosshair"
+        onPointerDown={(e) => {
+          if (full || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setCurrent([at(e.clientX, e.clientY)]);
+        }}
+        onPointerMove={(e) => {
+          if (!current) return;
+          const p = at(e.clientX, e.clientY);
+          setCurrent((c) => (c && c.length < SKETCH_MAX_POINTS ? [...c, p] : c));
+        }}
+        onPointerUp={finish}
+        onPointerCancel={() => setCurrent(null)}
+      >
+        {drawn.map((s, i) => (
+          <path
+            key={i}
+            d={sketchPath(s.points)}
+            fill="none"
+            stroke={s.color}
+            strokeWidth={SKETCH_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+        {current && (
+          <path
+            d={sketchPath(current)}
+            fill="none"
+            stroke={colour}
+            strokeWidth={SKETCH_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+      {full && <p className="px-2 pb-1 text-xs text-muted">This sketch is full.</p>}
+    </div>
+  );
+}
+
 function SwatchEditor({ color, onCommit }: { color: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(color);
   return (

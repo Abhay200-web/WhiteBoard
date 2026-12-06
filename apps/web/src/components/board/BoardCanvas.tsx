@@ -115,6 +115,7 @@ const SIZE = {
   note: { width: 220, height: 140 },
   heading: { width: 320, height: 56 },
   swatch: { width: 180, height: 150 },
+  sketch: { width: 240, height: 180 },
   comment: { width: 280, height: 240 },
   image: { width: 240, height: 180 },
   file: { width: 240, height: 88 },
@@ -538,6 +539,7 @@ export function BoardCanvas({
       card?.kind === 'column' ||
       card?.kind === 'heading' ||
       card?.kind === 'swatch' ||
+      card?.kind === 'sketch' ||
       card?.kind === 'table' ||
       card?.kind === 'todo'
     )
@@ -808,6 +810,14 @@ export function BoardCanvas({
     setEditing(id);
   }
 
+  function addSketch() {
+    const { width, height } = SIZE.sketch;
+    const id = crypto.randomUUID();
+    writeCard(doc, { id, kind: 'sketch', ...centreFor(width, height), width, height, strokes: [] });
+    setSelected(new Set([id]));
+    setEditing(id);
+  }
+
   function addSwatch() {
     const { width, height } = SIZE.swatch;
     const id = crypto.randomUUID();
@@ -1042,6 +1052,7 @@ export function BoardCanvas({
         onCells={() => {}}
         onTodo={() => {}}
         onNote={() => {}}
+        onStrokes={() => {}}
         onDoneEditing={() => {}}
       />
     );
@@ -1233,6 +1244,9 @@ export function BoardCanvas({
         </Button>
         <Button variant="secondary" onClick={addSwatch}>
           Colour
+        </Button>
+        <Button variant="secondary" onClick={addSketch}>
+          Sketch
         </Button>
         <Button variant="secondary" onClick={() => addTodo()}>
           To-do
@@ -1481,6 +1495,7 @@ export function BoardCanvas({
                         });
                       }}
                       onCells={(cells) => patchCard(doc, card.id, { cells })}
+                      onStrokes={(strokes) => patchCard(doc, card.id, { strokes })}
                       onTodo={(title, items) => {
                         // Each save or tick is its own undo step, however quickly it follows the last one.
                         undo.stopCapturing();

@@ -458,7 +458,11 @@ Steps are proposed here (the master plan lists the items without a breakdown); e
   - [x] "Time" section in the task drawer (`TaskTime.tsx`): Start / Stop timer, total, list of runs with who and when
   - [x] Tests: `routes/time.test.ts` (7); `TaskTime.test.ts` (1, duration text); E2E `smoke50-time`. Server 268, web unit 217, core 26, E2E 54 green
   - [ ] Not done: a total on list rows or the dashboard; editing or deleting a run by hand; time against estimates; a timer left running overnight is not stopped automatically; side-by-side check with Milanote (the drawer section follows the drawer's look)
-- [ ] Sketch / draw, map, video and audio cards
+- [~] Sketch / draw, map, video and audio cards — sketch done 2026-12-06 (branch `fix/drawer-change-order`); map, video and audio open
+  - [x] Sketch card: a free drawing on the board (`sketch` kind in `packages/core/src/cards.ts`, limits 500 strokes and 5000 points each). Double-click or Done to finish; Pen colours, Clear. Drawn in place on the card, not in a dialog as the spec describes (P2). Shown in the PNG export and the board templates; no words to search
+  - [x] Tests: `sketch.test.ts` (4 core), `CardBody.test.tsx` (updated), E2E `smoke51-sketch` (two strokes survive a reload). Full E2E 55 green
+  - [ ] Not done for sketches: a size or line-width choice, erasing one stroke, undo that splits strokes, a modal editor as the spec describes
+  - [ ] Open decision for the owner: map, video and audio cards are "paste a link, show an embedded player" (spec §3.2), which loads YouTube, Vimeo, Spotify or SoundCloud inside the app. Needs your OK on privacy and on the desktop window’s security settings before building
 - [ ] Optional email through the company's own SMTP account
 
 ---

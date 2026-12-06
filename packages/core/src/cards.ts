@@ -12,6 +12,7 @@ export const CARD_KINDS = [
   'note',
   'heading',
   'swatch',
+  'sketch',
   'comment',
   'image',
   'file',
@@ -86,6 +87,27 @@ export const swatchCardSchema = z.object({
   ...place,
   kind: z.literal('swatch'),
   color: z.string().regex(HEX_COLOUR),
+});
+
+/** Limits on a sketch: strokes per card and points per stroke. Checked when the card is read. */
+export const SKETCH_MAX_STROKES = 500;
+export const SKETCH_MAX_POINTS = 5000;
+
+/** One pen stroke of a sketch card. Points are in the card's own coordinates (0 to its width and height). */
+export const sketchStrokeSchema = z.object({
+  color: z.string().regex(HEX_COLOUR),
+  points: z
+    .array(z.tuple([z.number(), z.number()]))
+    .min(1)
+    .max(SKETCH_MAX_POINTS),
+});
+export type SketchStroke = z.infer<typeof sketchStrokeSchema>;
+
+/** A free drawing: the strokes drawn on it, each one a colour and its points. */
+export const sketchCardSchema = z.object({
+  ...place,
+  kind: z.literal('sketch'),
+  strokes: z.array(sketchStrokeSchema).max(SKETCH_MAX_STROKES),
 });
 
 /** One reply in a comment card's thread. The author's name is kept as written at the time. */
@@ -204,6 +226,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
   headingCardSchema,
   swatchCardSchema,
+  sketchCardSchema,
   commentCardSchema,
   imageCardSchema,
   fileCardSchema,

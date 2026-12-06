@@ -161,6 +161,21 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
           COLOR.text,
         ),
       );
+    case 'sketch':
+      return box(ctx, c, COLOR.card, () => {
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const stroke of c.strokes) {
+          ctx.strokeStyle = stroke.color;
+          ctx.beginPath();
+          stroke.points.forEach(([x, y], i) => {
+            if (i === 0) ctx.moveTo(c.x + x, c.y + y);
+            else ctx.lineTo(c.x + x, c.y + y);
+          });
+          ctx.stroke();
+        }
+      });
     case 'swatch':
       return box(ctx, c, COLOR.card, () => {
         const block = c.height - 2 * LINE_HEIGHT - PAD; // the colour block above the two labels
