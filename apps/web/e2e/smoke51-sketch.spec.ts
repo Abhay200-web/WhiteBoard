@@ -42,11 +42,17 @@ test('a sketch keeps its strokes after a reload', async ({ page }) => {
   await stroke([30, 100], [180, 80]);
   await expect(page.locator('svg[aria-label="Sketch surface"] path')).toHaveCount(2);
 
+  // Erase the first stroke by clicking on its middle (the line from (20,30) to (200,60)).
+  await page.getByRole('button', { name: 'Erase' }).click();
+  await page.mouse.click(box.x + 110, box.y + 45);
+  await expect(page.locator('svg[aria-label="Sketch surface"] path')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Erase' }).click();
+
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByLabel('Sketch surface')).toHaveCount(0);
-  await expect(page.locator('svg[aria-label="Sketch"] path')).toHaveCount(2);
+  await expect(page.locator('svg[aria-label="Sketch"] path')).toHaveCount(1);
 
   await page.reload();
   await expect(page.getByLabel('Connection')).toHaveText('Live', { timeout: 15_000 });
-  await expect(page.locator('svg[aria-label="Sketch"] path')).toHaveCount(2);
+  await expect(page.locator('svg[aria-label="Sketch"] path')).toHaveCount(1);
 });

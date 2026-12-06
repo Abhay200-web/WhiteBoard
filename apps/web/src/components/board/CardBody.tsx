@@ -550,6 +550,8 @@ function SketchEditor({
 }) {
   const [colour, setColour] = useState<string>(SKETCH_COLOURS[0]);
   const [current, setCurrent] = useState<[number, number][] | null>(null);
+  // While erasing, a click on a stroke removes that stroke.
+  const [erasing, setErasing] = useState(false);
   // The strokes as this editor has drawn them. Kept here, not read back from the card, so a save
   // that has not reached the card yet is not written over by the next stroke.
   const [drawn, setDrawn] = useState(strokes);
@@ -563,6 +565,12 @@ function SketchEditor({
     if (!matrix) return [0, 0];
     const p = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
     return [roundUnit(p.x), roundUnit(p.y)];
+  }
+
+  function removeStroke(index: number) {
+    const next = drawn.filter((_, i) => i !== index);
+    setDrawn(next);
+    onChange(next);
   }
 
   function finish() {
@@ -593,6 +601,13 @@ function SketchEditor({
         ))}
         <span className="flex-1" />
         <Button
+          variant={erasing ? 'secondary' : 'ghost'}
+          aria-pressed={erasing}
+          onClick={() => setErasing((on) => !on)}
+        >
+          Erase
+        </Button>
+        <Button
           variant="ghost"
           disabled={drawn.length === 0}
           onClick={() => {
@@ -612,7 +627,7 @@ function SketchEditor({
         viewBox={'0 0 ' + width + ' ' + height}
         className="min-h-0 flex-1 touch-none cursor-crosshair"
         onPointerDown={(e) => {
-          if (full || e.button !== 0) return;
+          if (full || erasing || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           setCurrent([at(e.clientX, e.clientY)]);
         }}
@@ -631,6 +646,8 @@ function SketchEditor({
             fill="none"
             stroke={s.color}
             strokeWidth={SKETCH_WIDTH}
+            style={erasing ? { pointerEvents: 'stroke', cursor: 'pointer' } : undefined}
+            onPointerDown={erasing ? () => removeStroke(i) : undefined}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
