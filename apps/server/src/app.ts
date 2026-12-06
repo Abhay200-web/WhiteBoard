@@ -10,6 +10,7 @@ import { backupRoutes } from './routes/backups';
 import { onEventsConnection } from './routes/events';
 import { createCollab, type CollabOptions } from './realtime/collab';
 import { routeUpgrades } from './realtime/router';
+import { driveRoutes } from './routes/drive';
 import { fileRoutes } from './routes/files';
 import { hostRoutes } from './routes/host';
 import { updateRoutes } from './routes/update';
@@ -96,6 +97,7 @@ export function buildApp({
   app.register(inviteRoutes, { db, rateLimit: authRateLimit });
   app.register(memberRoutes, { db, hub });
   app.register(fileRoutes, { db, dataDir });
+  app.register(driveRoutes, { db, dataDir });
   app.register(backupRoutes, { db, dataDir });
   app.register(notificationRoutes, { db });
   app.register(projectRoutes, { db, hub });
