@@ -13,6 +13,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ## Resume here
 
+**Decision (2026-12-06, owner): Google Drive as shared storage, live link.** Reverses the "no Google integrations" line in the master plan. Owner answers: import a copy or live link (answer 1 says import a copy; the first line of the same message said live link, so confirm); read and write; the account may be personal or the company's (decide at connect time, the code does not depend on it); the team should see the shared folders and images inside the app.
+
+**Finding (2026-12-06, checked in Google's docs):** the sign-in that needs no web address (device flow, "limited-input device") allows only `drive.file` and `drive.appdata`. `drive.file` sees only files the app created or that a person picks through it, so it cannot browse the shared folders. Full `drive` needs a browser sign-in with a registered web or loopback address; the office Host has only plain HTTP on a LAN address and an HTTPS certificate that is not trusted by Google.
+
+**Options to choose from before building:**
+
+- A. Service account (recommended): one Google service account, whose key file the Host keeps; the company shares its Drive folders with that account's email. No sign-in, no redirect address, no token expiry; the app shows the shared folders to everyone who uses it, with read and write.
+- B. Browser sign-in through the Desktop app: the Desktop app catches the sign-in on a loopback address (127.0.0.1) and keeps the token. Full `drive` scope; needs Google app verification for outside users and may expire tokens for apps still in testing (to verify in the OAuth consent docs).
+
+**Next step once chosen:** Drive connection on the Host (settings page, key or sign-in), folder browser in the board and project files, import copy (copy into the Host's file store, reusing the file pipeline) or live link as decided, read and write, tests with a mocked Drive API, E2E. It needs the owner to create the Google Cloud project and share the folders; I cannot do those steps.
+
+**Status of earlier steps (2026-12-06):** branch `fix/drawer-change-order` holds: drawer change order fix (a43885c), time tracking (df036c6), sketch card (705e3f7), column colour (bb91eda). Not pushed; merging is the owner's.
+
 **State (2026-12-05):** everything up to card labels is merged into `develop` (PRs #108 to #114) and `develop` into `main` (PR #115). Not merged yet: the theme setting (`feat/theme-setting`, committed, not pushed). Start new work from it until it is merged.
 
 **Decision (2026-11-27, owner):** the three-PC run of section 13 (Step 5.10, manual part), the `v0.1.0` tag and the real-Host install wait until the project's code is complete.
