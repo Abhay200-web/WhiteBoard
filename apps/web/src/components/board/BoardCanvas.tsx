@@ -1732,6 +1732,15 @@ export function BoardCanvas({
                     }}
                   />
                 ))}
+              {!several && menuCard?.kind === 'column' && (
+                <MenuItem
+                  label={menuCard.collapsed ? 'Expand column' : 'Collapse column'}
+                  onSelect={() => {
+                    patchCard(doc, menuCard.id, { collapsed: !menuCard.collapsed });
+                    setMenu(null);
+                  }}
+                />
+              )}
               {!several && menuCard?.kind === 'column' && menuCard.statusId && (
                 <MenuItem
                   label="Unlink status"

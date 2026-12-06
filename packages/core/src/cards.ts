@@ -170,6 +170,8 @@ export const columnCardSchema = z.object({
   title: z.string().max(120),
   /** A task status this column stands for: a task dropped here moves to that status. Optional. */
   statusId: z.string().min(1).nullish(),
+  /** Collapsed: only its title shows, and the cards stacked in it are hidden. */
+  collapsed: z.boolean().optional(),
 });
 
 /** A task from the project, shown on the board. Its details are read from the task itself. */
