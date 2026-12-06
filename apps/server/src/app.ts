@@ -31,6 +31,7 @@ import { fingerprintOf } from './tls';
 import { statusRoutes } from './routes/statuses';
 import { dependencyRoutes } from './routes/dependencies';
 import { taskRoutes } from './routes/tasks';
+import { timeRoutes } from './routes/time';
 
 export interface AppOptions {
   db: Db;
@@ -110,6 +111,7 @@ export function buildApp({
   app.register(statusRoutes, { db, hub });
   app.register(taskRoutes, { db, hub });
   app.register(dependencyRoutes, { db, hub });
+  app.register(timeRoutes, { db, hub });
   app.register(deliverableRoutes, { db, hub });
   app.register(pinRoutes, { db });
   app.register(activityRoutes, { db, hub });
