@@ -12,6 +12,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 
 import { useAuth } from '../../auth/AuthProvider';
+import { DriveCard } from './DriveCard';
 import { UpdateCard } from './UpdateCard';
 import { FormError } from '../../components/AuthShell';
 import { api, ApiError } from '../../lib/api';
@@ -289,6 +290,7 @@ export function HostSection() {
     <div className="flex max-w-xl flex-col gap-6">
       <BackupCard status={backups.data} />
       <StorageForm settings={settings.data} />
+      <DriveCard />
       <RestoreCard status={backups.data} />
       <UpdateCard />
     </div>

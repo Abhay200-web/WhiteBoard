@@ -19,7 +19,10 @@ function fakeContext() {
         if (name === 'measureText') return (s: string) => ({ width: s.length * 7 });
         return (...args: unknown[]) => calls.push({ name, args });
       },
-      set: () => true,
+      set: (_target, name: string, value: unknown) => {
+        calls.push({ name: `set ${name}`, args: [value] });
+        return true;
+      },
     },
   ) as unknown as CanvasRenderingContext2D;
   const texts = () => calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
@@ -40,6 +43,20 @@ function input(cards: Card[], extra: Partial<PictureInput> = {}): PictureInput {
 }
 
 describe('board picture', () => {
+  it('tints a whole column in the picture, as on the screen', () => {
+    const { ctx, calls } = fakeContext();
+    drawBoard(
+      ctx,
+      input([
+        { ...place, id: 'c', kind: 'column', title: 'Doing', statusId: 's1', tint: '#3366ff' },
+      ]),
+      place,
+      1,
+    );
+    expect(calls.map((c) => [c.name, c.args[0]])).toContainEqual(['set fillStyle', '#3366ff26']);
+    expect(calls.map((c) => [c.name, c.args[0]])).toContainEqual(['set fillStyle', '#3366ff']);
+  });
+
   it('covers every item with a margin, and stays a small blank picture when empty', () => {
     expect(
       pictureBounds([

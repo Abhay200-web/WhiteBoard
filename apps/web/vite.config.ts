@@ -22,6 +22,7 @@ export default defineConfig({
         '/members',
         '/invites',
         '/files',
+        '/drive',
         '/backups',
         '/projects',
         '/boards',

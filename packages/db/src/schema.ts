@@ -301,6 +301,23 @@ export const taskDependencies = sqliteTable(
   ],
 );
 
+/** A timer run on a task by one person. `endedAt` is null while the timer is running. */
+export const timeEntries = sqliteTable(
+  'time_entries',
+  {
+    id: text('id').primaryKey(),
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+    endedAt: integer('ended_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('time_entries_task_idx').on(t.taskId)],
+);
+
 /** Already-uploaded files attached to a task. Members of the task's project can read them. */
 export const taskFiles = sqliteTable(
   'task_files',

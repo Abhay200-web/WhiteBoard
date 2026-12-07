@@ -64,6 +64,24 @@ type TaskPatch = Partial<
   >
 >;
 
+/** The last request queued for each task. A new request waits for it, so changes arrive in order. */
+const taskQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `send` after the earlier requests for the same task have finished, so the Host sees
+ * one task's changes in the order they were made (a Done status is not applied before the
+ * due date changed in front of it). Requests for other tasks are not held up.
+ */
+export function inTaskOrder<T>(taskId: string, send: () => Promise<T>): Promise<T> {
+  const run = (taskQueues.get(taskId) ?? Promise.resolve()).then(send);
+  const tail = run.catch(() => undefined);
+  taskQueues.set(taskId, tail);
+  void tail.then(() => {
+    if (taskQueues.get(taskId) === tail) taskQueues.delete(taskId);
+  });
+  return run;
+}
+
 /**
  * `PATCH /tasks/:id`, shown at once. If the Host refuses, only the fields this change touched
  * on this task go back, so other changes made meanwhile (another card dragged) are kept.
@@ -73,7 +91,9 @@ export function useUpdateTask(projectId: string) {
   const key = tasksKey(projectId);
   return useMutation({
     mutationFn: ({ id, ...patch }: TaskPatch & { id: string }) =>
-      api(`/tasks/${id}`, { method: 'PATCH', body: patch, schema: taskSchema }),
+      inTaskOrder(id, () =>
+        api(`/tasks/${id}`, { method: 'PATCH', body: patch, schema: taskSchema }),
+      ),
     onMutate: async ({ id, ...patch }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const before = queryClient.getQueryData<Task[]>(key)?.find((t) => t.id === id);

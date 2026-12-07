@@ -161,6 +161,26 @@ function card(ctx: Ctx, c: Card, input: PictureInput) {
           COLOR.text,
         ),
       );
+    case 'drive':
+      return box(ctx, c, COLOR.card, () => {
+        const below = textBlock(ctx, c.name, c, PAD, BOLD, COLOR.text);
+        textBlock(ctx, c.mimeType, c, below, SMALL, COLOR.muted);
+      });
+    case 'sketch':
+      return box(ctx, c, COLOR.card, () => {
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const stroke of c.strokes) {
+          ctx.strokeStyle = stroke.color;
+          ctx.beginPath();
+          stroke.points.forEach(([x, y], i) => {
+            if (i === 0) ctx.moveTo(c.x + x, c.y + y);
+            else ctx.lineTo(c.x + x, c.y + y);
+          });
+          ctx.stroke();
+        }
+      });
     case 'swatch':
       return box(ctx, c, COLOR.card, () => {
         const block = c.height - 2 * LINE_HEIGHT - PAD; // the colour block above the two labels
@@ -290,6 +310,13 @@ export function drawBoard(ctx: Ctx, input: PictureInput, bounds: Rect, scale: nu
   ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
   for (const c of input.cards) {
     card(ctx, c, input);
+    // A column is tinted all over, as on the screen (translucent), with a solid strip on top.
+    if (c.kind === 'column' && c.tint) {
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.width, c.height, 8);
+      ctx.fillStyle = c.tint + '26';
+      ctx.fill();
+    }
     if (c.tint && c.kind !== 'line') {
       ctx.beginPath();
       ctx.roundRect(c.x, c.y, c.width, 6, [8, 8, 0, 0]);
