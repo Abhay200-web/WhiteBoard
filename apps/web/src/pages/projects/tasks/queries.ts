@@ -59,6 +59,7 @@ type TaskPatch = Partial<
     | 'startAt'
     | 'dueAt'
     | 'recurrence'
+    | 'pinned'
     | 'statusId'
     | 'sortKey'
   >

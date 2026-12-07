@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Step 5.2 through the real UI against a real Host: Bea sends a poster for review, the manager
 // asks for changes, Bea sends version 2, and the manager approves it. Runs after smoke3-tasks.spec.ts.
@@ -17,7 +17,7 @@ test('send for review, ask for changes, send again, approve', async ({ page, bro
   await signInOwner(page);
   const bea = await join(browser, await createInvite(page, 'guest'), 'Bea', 'bea@free.test');
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Poster series');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -83,7 +83,7 @@ test('send for review, ask for changes, send again, approve', async ({ page, bro
   await expect(page.getByText('Poster v2')).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByText('Nothing is waiting for review on this task.')).toBeVisible();
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: /Poster series/ }).click();
   await page.getByRole('button', { name: 'Board' }).click();
   await expect(page.getByRole('region', { name: 'Approved' })).toContainText('Poster');

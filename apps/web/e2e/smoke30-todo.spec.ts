@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // A to-do card on a board: Enter adds items, Escape saves, a tick is saved at once and can be
 // undone, and everything is still there after a reload. Runs after smoke29.
 test('a to-do card: add items, tick one, undo, reload keeps it', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('To-do card');
   await page.getByRole('button', { name: 'Create project' }).click();

@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // A card is given a colour and locked from its right-click menu; locked, it does not move, resize
 // or go to the trash, and it stays so after a reload. Runs after smoke44-align-connect.spec.ts.
@@ -8,7 +8,7 @@ const box = async (what: Locator) => (await what.boundingBox())!;
 
 test('colour a card and lock it in place', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Colour and lock');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -20,7 +20,7 @@ test('colour a card and lock it in place', async ({ page }) => {
   const canvas = await box(page.getByRole('region', { name: 'Board canvas' }));
   await page.mouse.dblclick(canvas.x + 200, canvas.y + 150);
   await page.getByLabel('Note text').fill('Keep me');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   const note = items.filter({ hasText: 'Keep me' });
 
   await note.click({ button: 'right' });

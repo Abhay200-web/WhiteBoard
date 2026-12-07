@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // The right-click menu changes which of two overlapping cards is on top, and the order is kept.
 // Runs after smoke30-todo.spec.ts.
 test('send to back and bring to front change which card is on top', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Card order');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -18,7 +18,7 @@ test('send to back and bring to front change which card is on top', async ({ pag
   for (const text of ['Below', 'Above']) {
     await page.getByRole('button', { name: 'Note', exact: true }).click();
     await page.getByLabel('Note text').fill(text);
-    await page.getByText('Drag the background').click();
+    await page.getByLabel('Connection').click();
   }
   const cards = page.locator('[data-item]');
   await expect(cards).toHaveText(['Below', 'Above']);

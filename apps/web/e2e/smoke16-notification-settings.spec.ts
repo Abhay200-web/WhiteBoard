@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, notification settings, through the real UI: a member turns one kind off and
 // hears nothing of it, then turns it back on and hears the next one live.
@@ -8,7 +8,7 @@ import { createInvite, join, signInOwner } from './helpers';
 test.describe.configure({ mode: 'serial' });
 
 async function projectWithMember(page: Page, name: string) {
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill(name);
   await page.getByRole('button', { name: 'Create project' }).click();

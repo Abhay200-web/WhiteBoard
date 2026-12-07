@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // The Unsorted inbox of a board: park a card from its menu or by dragging it onto the panel, and
 // bring it back by dragging it out or with Place on board. Runs after smoke34-reactions.spec.ts.
 test('park cards in Unsorted and bring them back', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Inbox');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -16,7 +16,7 @@ test('park cards in Unsorted and bring them back', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByLabel('Note text').fill('For later');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   const onBoard = page.locator('[data-item]');
   const panel = page.getByRole('complementary', { name: 'Unsorted' });
 

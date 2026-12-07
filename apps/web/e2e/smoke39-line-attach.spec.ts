@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, moreTool, openProjects } from './helpers';
 
 // Line ends attach to cards: drag each end of an arrow onto a note, move a note and the arrow
 // follows; delete it and the arrow stays. Runs after smoke38-column-stack.spec.ts.
@@ -20,7 +20,7 @@ const middle = async (what: Locator) => {
 
 test('an arrow attached to two notes follows them', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Attached lines');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -36,7 +36,7 @@ test('an arrow attached to two notes follows them', async ({ page }) => {
   ] as const) {
     await page.getByRole('button', { name: 'Note', exact: true }).click();
     await page.getByLabel('Note text').fill(text);
-    await page.getByText('Drag the background').click();
+    await page.getByLabel('Connection').click();
     const b = await box(items.filter({ hasText: text }));
     await drag(page, { x: b.x + 40, y: b.y + 12 }, canvas.x + x, canvas.y + 60);
   }
@@ -44,7 +44,7 @@ test('an arrow attached to two notes follows them', async ({ page }) => {
   const second = items.filter({ hasText: 'End here' });
 
   // A new arrow is selected, with a handle on each end.
-  await page.getByRole('button', { name: 'Arrow', exact: true }).click();
+  await moreTool(page, 'Arrow');
   const start = page.getByLabel('Line start');
   const end = page.getByLabel('Line end');
   for (const [handle, note] of [

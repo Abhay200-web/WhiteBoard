@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, moreTool, openProjects } from './helpers';
 
 // Phase C step 6, phase 2 (document card): a document opens on its own page, its text is kept
 // across a reload, the toolbar adds a link, an emoji and a mention, and the document downloads as
@@ -10,7 +10,7 @@ test.describe.configure({ mode: 'serial' });
 test('a document opens on its own page, keeps its text, and downloads', async ({ page }) => {
   test.setTimeout(180_000);
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Page story');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -19,7 +19,7 @@ test('a document opens on its own page, keeps its text, and downloads', async ({
   await expect(page.getByLabel('Connection')).toHaveText('Live', { timeout: 15_000 });
 
   // A document in its dialog, with a title and a line of text.
-  await page.getByRole('button', { name: 'Document', exact: true }).click();
+  await moreTool(page, 'Document');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill('Spring plan');
   await dialog.getByRole('textbox', { name: 'Document text' }).click();

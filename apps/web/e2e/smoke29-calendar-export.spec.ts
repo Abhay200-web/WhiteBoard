@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase D, calendar export, through the real UI: a task with a due date is downloaded as a calendar
 // file (.ics) from the project's task list, and the file holds that task as an event. Runs after
@@ -13,7 +13,7 @@ test('the project task list downloads a calendar file with the dated task', asyn
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Calendar story');
   await page.getByRole('button', { name: 'Create project' }).click();

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Labels are typed onto a card from its right-click menu, offered to the next card, taken off
 // again, and still there after a reload. Runs after smoke45-colour-lock.spec.ts.
 test('label cards', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Card labels');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -22,7 +22,7 @@ test('label cards', async ({ page }) => {
   ] as const) {
     await page.mouse.dblclick(canvas.x + x, canvas.y + 120);
     await page.getByLabel('Note text').fill(text);
-    await page.getByText('Drag the background').click();
+    await page.getByLabel('Connection').click();
   }
   const dialog = page.getByRole('dialog', { name: 'Labels' });
   const open = async (text: string) => {

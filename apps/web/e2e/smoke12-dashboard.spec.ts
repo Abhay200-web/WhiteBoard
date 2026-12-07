@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 3, dashboard and reporting, through the real UI: a task due yesterday shows as
 // overdue, the open count and progress follow the tasks, and the dashboard opens from the project.
@@ -11,7 +11,7 @@ test('dashboard counts open, overdue and done tasks for the project', async ({ p
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Dashboard story');
   await page.getByRole('button', { name: 'Create project' }).click();

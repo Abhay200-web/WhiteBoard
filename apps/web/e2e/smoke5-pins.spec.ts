@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Step 5.4 through the real UI against a real Host: the manager drops a pin on Cy's banner and
 // writes to its thread, then Cy opens the same version, answers and resolves the pin.
@@ -17,7 +17,7 @@ test('drop a pin, answer in its thread, resolve it', async ({ page, browser }) =
   await signInOwner(page);
   const cy = await join(browser, await createInvite(page, 'guest'), 'Cy', 'cy@free.test');
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Banner pins');
   await page.getByRole('button', { name: 'Create project' }).click();

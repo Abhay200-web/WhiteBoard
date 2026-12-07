@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase D step D.6, repeating tasks, through the real UI: a task set to repeat weekly is marked
 // Done, and a copy waits in To do with its due date a week later. Runs after smoke48-timeline.spec.ts.
@@ -10,7 +10,7 @@ test('a finished weekly task leaves its next copy in To do, a week later', async
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Recurring story');
   await page.getByRole('button', { name: 'Create project' }).click();

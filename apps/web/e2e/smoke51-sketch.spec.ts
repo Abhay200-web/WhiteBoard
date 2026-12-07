@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase D sketch card, through the real UI: add a sketch to a board, draw two strokes in two
 // colours, finish, and check they are still there after a reload (saved on the Host).
@@ -11,7 +11,7 @@ test('a sketch keeps its strokes after a reload', async ({ page }) => {
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Sketch story');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -22,7 +22,7 @@ test('a sketch keeps its strokes after a reload', async ({ page }) => {
 
   await page
     .getByRole('toolbar', { name: 'Add to board' })
-    .getByRole('button', { name: 'Sketch' })
+    .getByRole('button', { name: 'Draw' })
     .click();
 
   const surface = page.getByLabel('Sketch surface');

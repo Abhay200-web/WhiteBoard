@@ -42,3 +42,21 @@ export async function join(browser: Browser, code: string, name: string, email: 
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
   return { context, page };
 }
+
+/** Adds from the board toolbar's "More" tools (Heading, Colour, Arrow, Document, Task, ...). */
+export async function moreTool(page: Page, name: string) {
+  await page.getByRole('button', { name: 'More tools' }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
+/** A command from one of the board's title-row menus. */
+export async function boardMenu(page: Page, menu: 'Export' | 'View', name: string) {
+  await page.getByRole('button', { name: `${menu} ▾` }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
+/** Opens the projects page from the top bar and waits for it, so Home's tiles are gone. */
+export async function openProjects(page: Page) {
+  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
+}

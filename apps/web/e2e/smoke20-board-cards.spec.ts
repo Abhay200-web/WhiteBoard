@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, moreTool, openProjects } from './helpers';
 
 // Phase C step 6, polish: every text card on a board (note, heading, colour, column, table) keeps
 // its text after a reload, and a double-click on the card reopens its editor with that text. Each
@@ -11,7 +11,7 @@ test.describe.configure({ mode: 'serial' });
 test('every text card keeps its text, and a double-click reopens its editor', async ({ page }) => {
   test.setTimeout(180_000);
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Card edits');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -30,7 +30,7 @@ test('every text card keeps its text, and a double-click reopens its editor', as
   await page.keyboard.press('Escape');
 
   // Heading
-  await page.getByRole('button', { name: 'Heading', exact: true }).click();
+  await moreTool(page, 'Heading');
   await page.getByLabel('Heading text').fill('Heading kept');
   await page.keyboard.press('Escape');
   await page.reload();
@@ -40,7 +40,7 @@ test('every text card keeps its text, and a double-click reopens its editor', as
   await page.keyboard.press('Escape');
 
   // Colour
-  await page.getByRole('button', { name: 'Colour', exact: true }).click();
+  await moreTool(page, 'Colour');
   await page.getByLabel('Colour code').fill('#c0392b');
   await page.keyboard.press('Escape');
   await page.reload();

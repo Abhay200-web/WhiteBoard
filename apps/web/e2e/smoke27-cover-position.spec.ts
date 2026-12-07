@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, phase 2 (cover position): the two sliders set where a cover picture is centred
 // when the project is created, the card and the page show it, and a change made in the edit
@@ -18,7 +18,7 @@ test('the cover position is set at creation, shown on the card, and changed in t
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Framed story');
   await page.getByLabel(/Choose a file/).setInputFiles({

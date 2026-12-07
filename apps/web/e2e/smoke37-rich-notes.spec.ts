@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
-// A note with formatting: bold and a bullet list are kept, shown on the card, followed live in a
+// A note with formatting: bold, a text colour and a bullet list are kept, shown on the card, followed live in a
 // second window, and still there after a reload. Runs after smoke36-move-card.spec.ts.
 test('write a formatted note and see it live in a second window', async ({ page, context }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Rich notes');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -22,6 +22,10 @@ test('write a formatted note and see it live in a second window', async ({ page,
   await page.getByRole('button', { name: 'Bold', exact: true }).click();
   await expect(box).toBeFocused();
   await page.keyboard.type('Urgent');
+  await page.getByRole('button', { name: 'Text colour', exact: true }).click();
+  await page.getByRole('button', { name: 'Red', exact: true }).click();
+  await expect(box).toBeFocused();
+  await page.keyboard.type(' now');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Bullet list', exact: true }).click();
   await expect(box).toBeFocused();
@@ -30,14 +34,17 @@ test('write a formatted note and see it live in a second window', async ({ page,
   await expect(box).toHaveCount(0);
 
   const note = page.locator('[data-item]');
-  await expect(note.locator('strong')).toHaveText('Urgent');
+  await expect(note.locator('strong')).toHaveText(['Urgent', 'now']);
+  await expect(note.locator('span[style*="color"]')).toHaveText('now');
+  await expect(note.locator('span[style*="color"]')).toHaveCSS('color', 'rgb(229, 72, 77)');
   await expect(note.locator('li')).toContainText('Sketch');
   await expect(note.locator('ul')).toHaveCSS('list-style-type', 'disc');
 
   const other = await context.newPage();
   await other.goto(page.url());
   const seen = other.locator('[data-item]');
-  await expect(seen.locator('strong')).toHaveText('Urgent', { timeout: 15_000 });
+  await expect(seen.locator('strong')).toHaveText(['Urgent', 'now'], { timeout: 15_000 });
+  await expect(seen.locator('span[style*="color"]')).toHaveText('now');
 
   // A change made here shows on the card already on screen there.
   await note.dblclick();
@@ -47,6 +54,7 @@ test('write a formatted note and see it live in a second window', async ({ page,
   await expect(seen).toContainText('today', { timeout: 15_000 });
 
   await page.reload();
-  await expect(note.locator('strong')).toHaveText('Urgent', { timeout: 15_000 });
+  await expect(note.locator('strong')).toHaveText(['Urgent', 'now'], { timeout: 15_000 });
+  await expect(note.locator('span[style*="color"]')).toHaveText('now');
   await expect(note).toContainText('today');
 });

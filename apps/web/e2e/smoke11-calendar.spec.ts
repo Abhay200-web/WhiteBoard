@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 2, calendar view and saved filters, through the real UI: a task with a due date
 // shows on its day, another without one is counted, a task opens from the calendar, and a saved
@@ -13,7 +13,7 @@ test('calendar shows tasks on their due day, and a saved view survives a reload'
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Calendar story');
   await page.getByRole('button', { name: 'Create project' }).click();

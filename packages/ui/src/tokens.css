@@ -1,19 +1,33 @@
-/* Whiteboard design tokens, each as light-dark(light, dark). Follows the OS setting unless
-   data-theme on <html> picks one side. */
+/* Whiteboard design tokens, each as light-dark(light, dark). Light is the default; data-theme on
+   <html> picks a side, and without it the OS setting decides ("Match system"). Light values are
+   measured from Milanote (docs/MILANOTE_LOOK.md). */
 :root {
   color-scheme: light dark;
-  --wb-bg: light-dark(#f7f7f5, #121211);
-  --wb-surface: light-dark(#ffffff, #1b1b19);
-  --wb-surface-2: light-dark(#f0efeb, #242421);
-  --wb-border: light-dark(#e2e0da, #33332f);
-  --wb-text: light-dark(#1c1b19, #ecebe6);
-  --wb-muted: light-dark(#6b6a65, #9a9890);
-  --wb-accent: light-dark(#4f46e5, #7c75ff);
-  --wb-accent-hover: light-dark(#4338ca, #9690ff);
-  --wb-accent-fg: light-dark(#ffffff, #11101f);
-  --wb-danger: light-dark(#c62828, #ef6b6b);
-  --wb-success: light-dark(#2e7d32, #6fcf74);
-  --wb-ring: light-dark(#4f46e5, #7c75ff);
+  --wb-bg: light-dark(#ebedee, #1c1f24);
+  --wb-surface: light-dark(#ffffff, #262a31);
+  --wb-surface-2: light-dark(#f4f5f6, #30353d);
+  --wb-border: light-dark(#dcdfe3, #3b414b);
+  --wb-text: light-dark(#323b4a, #e6e8eb);
+  --wb-muted: light-dark(#5f6672, #a9afb8);
+  --wb-faint: light-dark(#8d929a, #7d838d);
+  --wb-accent: light-dark(#f2542d, #ff7a52);
+  --wb-accent-hover: light-dark(#d9441f, #ff9473);
+  --wb-accent-fg: light-dark(#ffffff, #1c1f24);
+  --wb-danger: light-dark(#d93025, #ff6b61);
+  --wb-success: light-dark(#4eb85a, #6fcf7a);
+  --wb-ring: light-dark(#323b4a, #e6e8eb);
+  /* The canvas dot grid: a small dot every 9 px, as in Milanote. */
+  --wb-dots: radial-gradient(light-dark(#c9cdd2, #3b414b) 0.75px, transparent 1px);
+  /* What is selected on a board, and where a dragged card will land. */
+  --wb-select: #4ebafd;
+  /* A card on the canvas: a soft drop and a hairline in the canvas colour. */
+  --wb-card-shadow: 0 1px 2px rgba(27, 37, 54, 0.1), 0 0 0 1px var(--wb-bg);
+  /* Menus and popovers. */
+  --wb-menu-shadow:
+    0 8px 22px -6px rgba(27, 37, 54, 0.12), 0 14px 32px -4px rgba(27, 37, 54, 0.14),
+    0 2px 20px 4px rgba(27, 37, 54, 0.06);
+  /* The top bar's shadow. */
+  --wb-bar-shadow: 0 1px 2px rgba(27, 37, 54, 0.1);
 }
 
 :root[data-theme='light'] {

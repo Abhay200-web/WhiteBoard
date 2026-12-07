@@ -201,7 +201,8 @@ describe('app shell and settings', () => {
     server.use(http.post('*/auth/sign-out', () => new HttpResponse(null, { status: 204 })));
     const user = userEvent.setup();
     renderApp('/', 'tok');
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await user.click(await screen.findByRole('button', { name: 'Account' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(getToken()).toBeNull();
   });

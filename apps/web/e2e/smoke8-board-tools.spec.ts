@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Step B4b through the real UI against a real Host: columns, undo / redo and the right-click
 // menu on a board, with a second person on the same board. Runs after smoke7-boards.spec.ts.
@@ -15,7 +15,7 @@ test('column title is shared, undo and redo work, and the menu duplicates a note
   const nell = await join(browser, await createInvite(page, 'member'), 'Pia', 'pia@studio.test');
   const oto = await join(browser, await createInvite(page, 'guest'), 'Rui', 'rui@free.test');
 
-  await nell.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(nell.page);
   await nell.page.getByRole('link', { name: 'New project' }).click();
   await nell.page.getByLabel('Project name').fill('Tools story');
   await nell.page.getByRole('button', { name: 'Create project' }).click();
@@ -30,11 +30,11 @@ test('column title is shared, undo and redo work, and the menu duplicates a note
   // A column: type its title straight away.
   await nell.page.getByRole('button', { name: 'Column', exact: true }).click();
   await nell.page.getByLabel('Column title').fill('Ideas');
-  await nell.page.getByText('Drag the background').click();
+  await nell.page.getByLabel('Connection').click();
   await expect(nell.page.getByText('Ideas', { exact: true })).toBeVisible();
 
   // The other person sees the column and its title.
-  await oto.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(oto.page);
   await oto.page.getByRole('link', { name: /Tools story/ }).click();
   await oto.page.getByRole('link', { name: 'Open board' }).click();
   await expect(oto.page.getByText('Ideas', { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -42,7 +42,7 @@ test('column title is shared, undo and redo work, and the menu duplicates a note
   // A note, then undo removes it and redo brings it back.
   await nell.page.getByRole('button', { name: 'Note', exact: true }).click();
   await nell.page.getByLabel('Note text').fill('Keep me');
-  await nell.page.getByText('Drag the background').click();
+  await nell.page.getByLabel('Connection').click();
   await expect(nell.page.getByText('Keep me', { exact: true })).toBeVisible();
   await nell.page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(nell.page.getByText('Keep me', { exact: true })).toHaveCount(0);

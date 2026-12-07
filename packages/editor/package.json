@@ -17,6 +17,7 @@
     "@whiteboard/config": "workspace:*"
   },
   "dependencies": {
+    "@tiptap/extension-text-style": "^3.33.1",
     "@tiptap/pm": "^3.33.1",
     "@tiptap/react": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1",

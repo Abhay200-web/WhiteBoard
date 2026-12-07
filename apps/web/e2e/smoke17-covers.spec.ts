@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, project covers, through the real UI: a cover picture and a colour chosen when
 // creating a project show on its card and page, also for a member who did not upload the picture.
@@ -24,7 +24,7 @@ test('a cover picture shows on the card and the page, for every member', async (
   await signInOwner(page);
   const noor = await join(browser, await createInvite(page, 'member'), 'Noor', 'noor@studio.test');
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Covered story');
   await page.getByLabel(/Choose a file/).setInputFiles({
@@ -45,7 +45,7 @@ test('a cover picture shows on the card and the page, for every member', async (
   await expect(page.getByRole('list', { name: 'Project members' })).toContainText('Noor');
 
   // Noor never uploaded the picture, yet sees it as the project's cover.
-  await noor.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(noor.page);
   await loaded(noor.page.getByRole('img', { name: 'Covered story cover' }));
   await noor.page.getByRole('link', { name: /Covered story/ }).click();
   await loaded(noor.page.getByRole('img', { name: 'Covered story cover' }));
