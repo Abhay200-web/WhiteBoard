@@ -29,7 +29,7 @@ import {
   type Corner,
   type Viewport,
 } from '@whiteboard/canvas';
-import { Button, cn } from '@whiteboard/ui';
+import { cn } from '@whiteboard/ui';
 import {
   Fragment,
   useEffect,
@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { useNavigate } from 'react-router';
@@ -58,8 +59,12 @@ import {
 } from '../../lib/clipboard';
 import { PROJECT_COLORS } from '../../pages/projects/ProjectForm';
 import { attachToProject, fetchFileBlob, uploadFile } from '../../lib/files';
+import { initials, paleFor } from '../../lib/tiles';
+import { videoEmbedUrl } from '../../lib/video';
 import { taskQuery, useStatuses } from '../../pages/projects/tasks/queries';
 import { saveBlob } from '../FilePreview';
+import { MenuButton, MenuCommand } from '../MenuButton';
+import { BoardToolbar, TOOL_DRAG_TYPE } from './BoardTools';
 import { taskSchema, type Task } from '@whiteboard/core';
 import {
   canStack,
@@ -131,6 +136,9 @@ const SIZE = {
   todo: { width: 260, height: 120 },
 } as const;
 
+/** A link that plays as a video: a 16:9 player under the card's title bar. */
+const VIDEO_SIZE = { width: 400, height: 264 };
+
 /** How far a duplicate is offset from its original, in board units. */
 const DUPLICATE_OFFSET = 24;
 
@@ -138,7 +146,8 @@ const DUPLICATE_OFFSET = 24;
 const LINE_PAD = 8;
 
 /** Dots on the board are this far apart, in board units. */
-const DOT_SPACING = 3 * GRID;
+/** Milanote's dot grid: a dot every 9 px at full size. */
+const DOT_SPACING = 9;
 
 /** Files dropped or pasted together are laid out this far apart, in board units. */
 const FILE_STEP = 32;
@@ -188,6 +197,25 @@ type Point = { x: number; y: number };
  * The board surface: cards and child boards placed on it, panned, zoomed, selected, dragged,
  * resized, edited and undone. Every change is written to the live document, so everyone else sees it.
  */
+const HEADER_ICON =
+  'flex size-7 items-center justify-center rounded-md text-muted hover:bg-black/5 disabled:opacity-30';
+const HEADER_TEXT = 'rounded-md px-2 py-1 font-medium text-text hover:bg-black/5';
+
+function HeaderIcon({ d }: { d: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-[18px] fill-none stroke-current"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
 export function BoardCanvas({
   boardId,
   projectId,
@@ -195,6 +223,8 @@ export function BoardCanvas({
   doc,
   items,
   parent,
+  status,
+  aside,
 }: {
   boardId: string;
   projectId: string;
@@ -204,6 +234,10 @@ export function BoardCanvas({
   items: BoardItem[];
   /** The board this one sits on, if any. */
   parent?: { id: string; title: string };
+  /** Left of the title row: whether the board is live. */
+  status?: ReactNode;
+  /** Right of the title row, before undo and redo: who else is here, project links. */
+  aside?: ReactNode;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -794,6 +828,17 @@ export function BoardCanvas({
     setDialog(kind);
   }
 
+  /** A tool dragged from the toolbar and dropped at a board point. */
+  function dropTool(tool: string, at: Point) {
+    if (tool === 'note') addNote(at);
+    else if (tool === 'todo') addTodo(at);
+    else if (tool === 'line') addLine(false, at);
+    else if (tool === 'column') addColumn(at);
+    else if (tool === 'comment') addComment(at);
+    else if (tool === 'table') addTable(at);
+    else if (tool === 'link' || tool === 'board') openDialog(tool, at);
+  }
+
   function selectAll() {
     setSelected(new Set(everything.map((s) => s.id)));
   }
@@ -973,7 +1018,7 @@ export function BoardCanvas({
   }
 
   function addLinkCard(preview: LinkPreview, at = dialogAt) {
-    const { width, height } = SIZE.link;
+    const { width, height } = videoEmbedUrl(preview.url) ? VIDEO_SIZE : SIZE.link;
     writeCard(doc, {
       id: crypto.randomUUID(),
       kind: 'link',
@@ -1226,8 +1271,11 @@ export function BoardCanvas({
     setDialog(null);
   }
 
+  /** Board units between dots: doubled while they would sit closer than 6 px on screen. */
+  let dotStep = DOT_SPACING;
+  while (dotStep * view.zoom < 6) dotStep *= 2;
   /** Where the dot grid's tiles start, so that a dot falls on the board's own corner. */
-  const dots = boardToScreen(view, { x: -DOT_SPACING / 2, y: -DOT_SPACING / 2 });
+  const dots = boardToScreen(view, { x: -dotStep / 2, y: -dotStep / 2 });
   const selectedCard = selected.size === 1 ? [...selected][0]! : null;
   const selectedShape = selectedCard ? shown.find((s) => s.id === selectedCard) : undefined;
   const selectedDrawn = selectedCard ? drawnById.get(selectedCard) : undefined;
@@ -1245,664 +1293,714 @@ export function BoardCanvas({
   const lockAll = targets.some((id) => !cardsById.get(id)!.locked);
 
   return (
-    <div
-      className={cn(
-        'flex min-h-0 flex-1 flex-col gap-2',
-        presenting && 'fixed inset-0 z-40 bg-surface',
-      )}
-    >
-      <div
-        role="toolbar"
-        aria-label="Add to board"
-        className={cn('flex flex-wrap gap-2', presenting && 'hidden')}
-      >
-        <Button variant="secondary" onClick={() => addNote()}>
-          Note
-        </Button>
-        <Button variant="secondary" onClick={addHeading}>
-          Heading
-        </Button>
-        <Button variant="secondary" onClick={addSwatch}>
-          Colour
-        </Button>
-        <Button variant="secondary" onClick={addSketch}>
-          Sketch
-        </Button>
-        <Button variant="secondary" onClick={() => setDialog('drive')}>
-          Drive
-        </Button>
-        <Button variant="secondary" onClick={() => addTodo()}>
-          To-do
-        </Button>
-        <Button variant="secondary" onClick={() => addComment()}>
-          Comment
-        </Button>
-        <Button variant="secondary" onClick={() => addTable()}>
-          Table
-        </Button>
-        <Button variant="secondary" onClick={addDocument}>
-          Document
-        </Button>
-        <Button variant="secondary" onClick={() => addColumn()}>
-          Column
-        </Button>
-        <Button variant="secondary" onClick={() => addLine(false)}>
-          Line
-        </Button>
-        <Button variant="secondary" onClick={() => addLine(true)}>
-          Arrow
-        </Button>
-        <Button variant="secondary" onClick={() => setDialog('image')}>
-          Picture
-        </Button>
-        <Button variant="secondary" onClick={() => setDialog('file')}>
-          File
-        </Button>
-        <Button variant="secondary" onClick={() => openDialog('link')}>
-          Link
-        </Button>
-        <Button variant="secondary" onClick={() => setDialog('task')}>
-          Task
-        </Button>
-        <Button variant="secondary" onClick={() => openDialog('board')}>
-          Board
-        </Button>
-        <Button variant="ghost" onClick={() => setDialog('apply')}>
-          Apply template
-        </Button>
-        <Button variant="ghost" disabled={undo.undoStack.length === 0} onClick={() => undo.undo()}>
-          Undo
-        </Button>
-        <Button variant="ghost" disabled={undo.redoStack.length === 0} onClick={() => undo.redo()}>
-          Redo
-        </Button>
-        <Button
-          variant="ghost"
-          aria-pressed={panel === 'unsorted'}
-          onClick={() => setPanel((open) => (open === 'unsorted' ? null : 'unsorted'))}
-        >
-          Unsorted ({unsorted.length})
-        </Button>
-        <Button
-          variant="ghost"
-          aria-pressed={panel === 'trash'}
-          onClick={() => setPanel((open) => (open === 'trash' ? null : 'trash'))}
-        >
-          Trash ({trash.length})
-        </Button>
-        <Button variant="ghost" onClick={startPresenting}>
-          Present
-        </Button>
-        <Button variant="ghost" onClick={() => setDialog('shortcuts')}>
-          Shortcuts
-        </Button>
-        <Button variant="ghost" loading={picture.isPending} onClick={() => picture.mutate()}>
-          Download PNG
-        </Button>
-        {user?.role !== 'guest' && (
-          <Button variant="ghost" onClick={() => setDialog('template')}>
-            Save as template
-          </Button>
-        )}
-        <span className="self-center text-xs text-muted">
-          Drag the background to move around. Scroll to zoom. Right-click an item for more.
-        </span>
-      </div>
-      {errorText(moveTask.error) && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(moveTask.error)}
-        </p>
-      )}
-      {errorText(moveCards.error) && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(moveCards.error)}
-        </p>
-      )}
-      {picture.error && (
-        <p role="alert" className="text-sm text-danger">
-          {picture.error.message}
-        </p>
-      )}
-      {addFiles.isPending && <p className="text-sm text-muted">Uploading…</p>}
-      {errorText(addFiles.error) && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(addFiles.error)}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="text-sm text-muted">
-          {notice}
-        </p>
-      )}
-      {errorText(trashBoard.error) && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(trashBoard.error)}
-        </p>
-      )}
-
-      <div className="flex min-h-0 flex-1 gap-2">
-        <div
-          ref={surface}
-          role="region"
-          aria-label="Board canvas"
-          onDragOver={(e) => {
-            const { types } = e.dataTransfer;
-            if ([UNSORTED_DRAG_TYPE, TRASH_DRAG_TYPE, 'Files'].some((t) => types.includes(t)))
-              e.preventDefault();
+    <div className={cn('flex min-h-0 flex-1', presenting && 'fixed inset-0 z-40 bg-surface')}>
+      {!presenting && (
+        <BoardToolbar
+          tools={[
+            { label: 'Note', icon: 'note', onAdd: () => addNote(), drop: 'note' },
+            { label: 'Link', icon: 'link', onAdd: () => openDialog('link'), drop: 'link' },
+            { label: 'To-do', icon: 'todo', onAdd: () => addTodo(), drop: 'todo' },
+            { label: 'Line', icon: 'line', onAdd: () => addLine(false), drop: 'line' },
+            { label: 'Board', icon: 'board', onAdd: () => openDialog('board'), drop: 'board' },
+            { label: 'Column', icon: 'column', onAdd: () => addColumn(), drop: 'column' },
+            { label: 'Comment', icon: 'comment', onAdd: () => addComment(), drop: 'comment' },
+            { label: 'Table', icon: 'table', onAdd: () => addTable(), drop: 'table' },
+            { label: 'Draw', icon: 'draw', onAdd: addSketch },
+            { label: 'Add image', icon: 'image', onAdd: () => setDialog('image') },
+            { label: 'Upload', icon: 'upload', onAdd: () => setDialog('file') },
+          ]}
+          more={[
+            { label: 'Heading', icon: 'heading', onAdd: addHeading },
+            { label: 'Colour', icon: 'colour', onAdd: addSwatch },
+            { label: 'Arrow', icon: 'arrow', onAdd: () => addLine(true) },
+            { label: 'Document', icon: 'document', onAdd: addDocument },
+            { label: 'Task', icon: 'task', onAdd: () => setDialog('task') },
+            { label: 'Drive', icon: 'drive', onAdd: () => setDialog('drive') },
+            { label: 'Apply template', icon: 'template', onAdd: () => setDialog('apply') },
+          ]}
+          trash={{
+            count: trash.length,
+            open: panel === 'trash',
+            onToggle: () => setPanel((open) => (open === 'trash' ? null : 'trash')),
           }}
-          onDrop={(e) => {
-            const files = [...e.dataTransfer.files];
-            if (files.length > 0) {
-              e.preventDefault();
-              if (!locked) addFiles.mutate({ files, at: screenToBoard(view, pointIn(e)) });
-              return;
-            }
-            const parked = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
-            const deleted = e.dataTransfer.getData(TRASH_DRAG_TYPE);
-            if (!parked && !deleted) return;
-            e.preventDefault();
-            const at = screenToBoard(view, pointIn(e));
-            if (parked) place(parked, at);
-            else restore(deleted, at);
-          }}
-          onContextMenu={(e) => {
-            if (e.target !== e.currentTarget || locked) return;
-            e.preventDefault();
-            setSelected(new Set());
-            setMenu(pointIn(e));
-          }}
-          style={
-            readGrid(doc) && !presenting
-              ? {
-                  backgroundImage: 'radial-gradient(var(--color-line) 1.5px, transparent 1.5px)',
-                  backgroundSize: `${DOT_SPACING * view.zoom}px ${DOT_SPACING * view.zoom}px`,
-                  // The dots move with the board.
-                  backgroundPosition: `${dots.x}px ${dots.y}px`,
-                }
-              : undefined
-          }
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerLeave={() => (hover.current = null)}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          className="relative min-h-[60vh] flex-1 touch-none overflow-hidden rounded-lg border border-line bg-surface-2"
-        >
-          {onScreen.map((shape) => {
-            const at = boardToScreen(view, shape);
-            const card = drawnById.get(shape.id);
-            const isLine = card?.kind === 'line';
-            // A line is drawn with room around its ends, so that a level one is not cut off.
-            const around = isLine ? LINE_PAD : 0;
-            const placement = placementsById.get(shape.id);
-            const isSelected = selected.has(shape.id);
-            const writing = card?.kind === 'note' && editing === card.id;
-            return (
-              <Fragment key={shape.id}>
-                <div
-                  data-item={shape.id}
-                  // Presented with editing prevented: nothing on the card can be pressed or focused.
-                  inert={locked}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    // A press on one of several selected items acts on all of them.
-                    if (!selected.has(shape.id)) setSelected(new Set([shape.id]));
-                    const rect = surface.current!.getBoundingClientRect();
-                    setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: shape.id });
-                  }}
-                  style={{
-                    left: at.x - around,
-                    top: at.y - around,
-                    // A note being written is given room for its formatting buttons.
-                    width: Math.max(shape.width * view.zoom + 2 * around, writing ? 340 : 0),
-                    height: Math.max(shape.height * view.zoom + 2 * around, writing ? 240 : 0),
-                    // A card being dragged passes over the columns, not under them.
-                    zIndex: writing ? 10 : preview.has(shape.id) ? 5 : undefined,
-                  }}
-                  className={cn(
-                    'absolute select-none rounded-lg',
-                    // A line has no box: only its stroke can be pressed.
-                    isLine ? 'pointer-events-none' : 'overflow-hidden',
-                    // A heading is plain text until it is selected: no box, no fill.
-                    !isLine &&
-                      (card?.kind === 'heading' && !isSelected
-                        ? 'border border-transparent'
-                        : 'border bg-surface shadow-sm'),
-                    !isLine && isSelected && 'border-accent ring-2 ring-accent',
-                    !isLine && card?.kind !== 'heading' && !isSelected && 'border-line',
-                    attaching.includes(shape.id) && 'ring-4 ring-accent',
-                    card?.kind === 'column' && 'bg-surface-2',
-                    placement && 'bg-accent/5 font-medium',
-                    dropBoard === shape.id && 'ring-4 ring-accent',
-                  )}
-                >
-                  {card?.kind === 'column' && card.tint && (
-                    <span
-                      data-column-tint={card.tint}
-                      style={{ background: card.tint + '26' }}
-                      className="pointer-events-none absolute inset-0 rounded-lg"
-                    />
-                  )}
-                  {card?.tint && !isLine && (
-                    <span
-                      data-tint={card.tint}
-                      style={{ background: card.tint }}
-                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1.5"
-                    />
-                  )}
-                  {card?.locked && (
-                    <span
-                      role="img"
-                      aria-label="Locked"
-                      className="pointer-events-none absolute right-1 top-1.5 z-10 text-xs"
-                    >
-                      🔒
-                    </span>
-                  )}
-                  {card && (
-                    <CardBody
-                      card={card}
-                      boardId={boardId}
-                      projectId={projectId}
-                      linkedStatus={
-                        card.kind === 'column' && card.statusId
-                          ? statusName.get(card.statusId)
-                          : undefined
-                      }
-                      stacked={card.kind === 'column' ? columnMembers(cards, card.id).length : 0}
-                      editing={editing === card.id}
-                      onText={(value) => {
-                        const patch = editField(card, value);
-                        if (patch) patchCard(doc, card.id, patch);
+        />
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {!presenting && (
+          <div className="relative flex h-10 shrink-0 items-center gap-3 px-4">
+            <div className="flex min-w-0 items-center gap-3">{status}</div>
+            <h1 className="pointer-events-none absolute inset-x-0 mx-auto w-fit max-w-[40%] truncate text-center font-serif text-[19.8px] lining-nums font-semibold">
+              {title}
+            </h1>
+            <div className="ml-auto flex items-center gap-1 text-[10.8px]">
+              {aside}
+              <button
+                type="button"
+                aria-label="Undo"
+                title="Undo"
+                disabled={undo.undoStack.length === 0}
+                onClick={() => undo.undo()}
+                className={HEADER_ICON}
+              >
+                <HeaderIcon d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2" />
+              </button>
+              <button
+                type="button"
+                aria-label="Redo"
+                title="Redo"
+                disabled={undo.redoStack.length === 0}
+                onClick={() => undo.redo()}
+                className={HEADER_ICON}
+              >
+                <HeaderIcon d="M15 7l4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2" />
+              </button>
+              <MenuButton label="Export ▾" className={HEADER_TEXT}>
+                {(close) => (
+                  <>
+                    <MenuCommand
+                      disabled={picture.isPending}
+                      onClick={() => {
+                        close();
+                        picture.mutate();
                       }}
-                      onThread={(thread) => patchCard(doc, card.id, { thread })}
-                      onNote={(written) => {
-                        // Too long to keep formatted: the words are kept rather than the card lost.
-                        const fits = richTextDocSchema.safeParse(written).success;
-                        patchCard(doc, card.id, {
-                          text: documentLines(written).slice(0, MAX_NOTE_TEXT),
-                          doc: fits ? written : null,
+                    >
+                      Download PNG
+                    </MenuCommand>
+                    {user?.role !== 'guest' && (
+                      <MenuCommand
+                        onClick={() => {
+                          close();
+                          setDialog('template');
+                        }}
+                      >
+                        Save as template
+                      </MenuCommand>
+                    )}
+                  </>
+                )}
+              </MenuButton>
+              <MenuButton label="View ▾" className={HEADER_TEXT}>
+                {(close) => (
+                  <>
+                    <MenuCommand
+                      onClick={() => {
+                        close();
+                        startPresenting();
+                      }}
+                    >
+                      Present
+                    </MenuCommand>
+                    <MenuCommand
+                      onClick={() => {
+                        close();
+                        setDialog('shortcuts');
+                      }}
+                    >
+                      Shortcuts
+                    </MenuCommand>
+                  </>
+                )}
+              </MenuButton>
+            </div>
+          </div>
+        )}
+        {errorText(moveTask.error) && (
+          <p role="alert" className="text-sm text-danger">
+            {errorText(moveTask.error)}
+          </p>
+        )}
+        {errorText(moveCards.error) && (
+          <p role="alert" className="text-sm text-danger">
+            {errorText(moveCards.error)}
+          </p>
+        )}
+        {picture.error && (
+          <p role="alert" className="text-sm text-danger">
+            {picture.error.message}
+          </p>
+        )}
+        {addFiles.isPending && <p className="text-sm text-muted">Uploading…</p>}
+        {errorText(addFiles.error) && (
+          <p role="alert" className="text-sm text-danger">
+            {errorText(addFiles.error)}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="text-sm text-muted">
+            {notice}
+          </p>
+        )}
+        {errorText(trashBoard.error) && (
+          <p role="alert" className="text-sm text-danger">
+            {errorText(trashBoard.error)}
+          </p>
+        )}
+
+        <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-w-0 flex-1">
+            <div
+              ref={surface}
+              role="region"
+              aria-label="Board canvas"
+              onDragOver={(e) => {
+                const { types } = e.dataTransfer;
+                const takes = [UNSORTED_DRAG_TYPE, TRASH_DRAG_TYPE, TOOL_DRAG_TYPE, 'Files'];
+                if (takes.some((t) => types.includes(t))) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const files = [...e.dataTransfer.files];
+                if (files.length > 0) {
+                  e.preventDefault();
+                  if (!locked) addFiles.mutate({ files, at: screenToBoard(view, pointIn(e)) });
+                  return;
+                }
+                const tool = e.dataTransfer.getData(TOOL_DRAG_TYPE);
+                if (tool) {
+                  e.preventDefault();
+                  if (!locked) dropTool(tool, screenToBoard(view, pointIn(e)));
+                  return;
+                }
+                const parked = e.dataTransfer.getData(UNSORTED_DRAG_TYPE);
+                const deleted = e.dataTransfer.getData(TRASH_DRAG_TYPE);
+                if (!parked && !deleted) return;
+                e.preventDefault();
+                const at = screenToBoard(view, pointIn(e));
+                if (parked) place(parked, at);
+                else restore(deleted, at);
+              }}
+              onContextMenu={(e) => {
+                if (e.target !== e.currentTarget || locked) return;
+                e.preventDefault();
+                setSelected(new Set());
+                setMenu(pointIn(e));
+              }}
+              style={
+                readGrid(doc) && !presenting
+                  ? {
+                      backgroundImage: 'var(--wb-dots)',
+                      backgroundSize: `${dotStep * view.zoom}px ${dotStep * view.zoom}px`,
+                      // The dots move with the board.
+                      backgroundPosition: `${dots.x}px ${dots.y}px`,
+                    }
+                  : undefined
+              }
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerLeave={() => (hover.current = null)}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              className="relative min-h-0 flex-1 touch-none overflow-hidden bg-bg"
+            >
+              {onScreen.map((shape) => {
+                const at = boardToScreen(view, shape);
+                const card = drawnById.get(shape.id);
+                const isLine = card?.kind === 'line';
+                // A line is drawn with room around its ends, so that a level one is not cut off.
+                const around = isLine ? LINE_PAD : 0;
+                const placement = placementsById.get(shape.id);
+                const isSelected = selected.has(shape.id);
+                const writing = card?.kind === 'note' && editing === card.id;
+                return (
+                  <Fragment key={shape.id}>
+                    <div
+                      data-item={shape.id}
+                      // Presented with editing prevented: nothing on the card can be pressed or focused.
+                      inert={locked}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        // A press on one of several selected items acts on all of them.
+                        if (!selected.has(shape.id)) setSelected(new Set([shape.id]));
+                        const rect = surface.current!.getBoundingClientRect();
+                        setMenu({
+                          x: e.clientX - rect.left,
+                          y: e.clientY - rect.top,
+                          id: shape.id,
                         });
                       }}
-                      onCells={(cells) => patchCard(doc, card.id, { cells })}
-                      onStrokes={(strokes) => patchCard(doc, card.id, { strokes })}
-                      onTodo={(title, items) => {
-                        // Each save or tick is its own undo step, however quickly it follows the last one.
-                        undo.stopCapturing();
-                        // The card grows to show every item; it never shrinks by itself.
-                        const height = Math.max(card.height, todoHeight(title, items.length));
-                        patchCard(doc, card.id, { title, items, height });
+                      style={{
+                        left: at.x - around,
+                        top: at.y - around,
+                        // A note being written is given room for its formatting buttons.
+                        width: Math.max(shape.width * view.zoom + 2 * around, writing ? 340 : 0),
+                        height: Math.max(shape.height * view.zoom + 2 * around, writing ? 240 : 0),
+                        // A card being dragged passes over the columns, not under them.
+                        zIndex: writing ? 10 : preview.has(shape.id) ? 5 : undefined,
                       }}
-                      onDoneEditing={() => setEditing(null)}
-                    />
-                  )}
-                  {placement && (
-                    <p className="p-2 text-sm">
-                      <span aria-hidden="true">▣ </span>
-                      {placement.item.title}
-                    </p>
-                  )}
-                </div>
-                {card && (card.labels?.length || card.reactions?.length) ? (
-                  <div
-                    style={{ left: at.x, top: at.y + shape.height * view.zoom + 4 }}
-                    className="pointer-events-none absolute flex items-center gap-1"
-                  >
-                    <LabelTags labels={card.labels ?? []} />
-                    {card.reactions && card.reactions.length > 0 && (
-                      <div
-                        aria-label="Reactions"
-                        role="group"
-                        inert={locked}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        className="pointer-events-auto flex gap-1"
-                      >
-                        <ReactionChips
-                          reactions={card.reactions}
-                          userId={user?.id ?? ''}
-                          onToggle={(emoji) => react(card.id, emoji)}
+                      className={cn(
+                        'absolute select-none',
+                        // A line has no box: only its stroke can be pressed.
+                        isLine ? 'pointer-events-none' : 'overflow-hidden',
+                        // A heading is plain text until it is selected, and a board is a tile:
+                        // no box, no fill. Every other card is a square white card, as in Milanote.
+                        !isLine &&
+                          !placement &&
+                          !(card?.kind === 'heading' && !isSelected) &&
+                          'bg-surface shadow-card',
+                        !isLine && isSelected && 'ring-2 ring-select',
+                        attaching.includes(shape.id) && 'ring-4 ring-select',
+                        dropBoard === shape.id && 'ring-4 ring-select',
+                      )}
+                    >
+                      {card?.kind === 'column' && card.tint && (
+                        <span
+                          data-column-tint={card.tint}
+                          style={{ background: card.tint + '26' }}
+                          className="pointer-events-none absolute inset-0"
                         />
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-              </Fragment>
-            );
-          })}
-
-          {presenting && (
-            <PresentationBar
-              options={presenting.options}
-              onChange={changePresentation}
-              onStop={stopPresenting}
-            />
-          )}
-
-          {dropLine && (
-            <div
-              data-testid="drop-line"
-              aria-hidden="true"
-              style={{
-                left: boardToScreen(view, dropLine).x,
-                top: boardToScreen(view, dropLine).y - 2,
-                width: dropLine.width * view.zoom,
-              }}
-              className="pointer-events-none absolute z-10 h-1 rounded bg-accent"
-            />
-          )}
-
-          {selectedLine &&
-            !selectedLine.locked &&
-            !locked &&
-            lineEnds(selectedLine).map((point, i) => {
-              const at = boardToScreen(view, point);
-              return (
-                <div
-                  key={i}
-                  data-end={i === 0 ? 'from' : 'to'}
-                  aria-label={i === 0 ? 'Line start' : 'Line end'}
-                  style={{ left: at.x - 7, top: at.y - 7 }}
-                  className="absolute z-10 size-3.5 cursor-crosshair rounded-full border-2 border-accent bg-surface"
-                />
-              );
-            })}
-
-          {selectedShape && !selectedLine && !cardsById.get(selectedShape.id)?.locked && (
-            <div
-              data-handle="se"
-              aria-label="Resize"
-              style={{
-                left: boardToScreen(view, selectedShape).x + selectedShape.width * view.zoom - 6,
-                top: boardToScreen(view, selectedShape).y + selectedShape.height * view.zoom - 6,
-              }}
-              className="absolute size-3 cursor-nwse-resize rounded-sm bg-accent"
-            />
-          )}
-
-          {menu && (boardMenu || menuCard || menuPlacement) && (
-            <ul
-              role="menu"
-              aria-label={boardMenu ? 'Board actions' : 'Item actions'}
-              // Opened inside the canvas, however close to its edge the press was.
-              ref={(el) => {
-                if (!el) return;
-                const area = el.parentElement!;
-                const fit = (at: number, room: number) => `${Math.max(0, Math.min(at, room))}px`;
-                el.style.left = fit(menu.x, area.clientWidth - el.offsetWidth);
-                el.style.top = fit(menu.y, area.clientHeight - el.offsetHeight);
-              }}
-              className="absolute z-10 max-h-full min-w-40 overflow-y-auto rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              {boardMenu &&
-                (
-                  [
-                    ['New note', addNote],
-                    ['New to-do list', addTodo],
-                    ['New link', (at: Point) => openDialog('link', at)],
-                    ['New line', (at: Point) => addLine(false, at)],
-                    ['New board', (at: Point) => openDialog('board', at)],
-                    ['New comment', addComment],
-                    ['New column', addColumn],
-                    ['New table', addTable],
-                    ['Select all', selectAll],
-                    [
-                      readGrid(doc) ? 'Hide grid' : 'Show grid',
-                      () => writeGrid(doc, !readGrid(doc)),
-                    ],
-                  ] as const
-                ).map(([label, run]) => (
-                  <MenuItem
-                    key={label}
-                    label={label}
-                    onSelect={() => {
-                      setMenu(null);
-                      run(screenToBoard(view, boardMenu));
-                    }}
-                  />
-                ))}
-              {boardMenu && (
-                <MenuItem
-                  label="Paste"
-                  disabled={!recallClip()}
-                  onSelect={() => {
-                    setMenu(null);
-                    const clip = recallClip();
-                    if (clip) paste(clip, screenToBoard(view, boardMenu));
-                  }}
-                />
-              )}
-              {!boardMenu && several && (
-                <li role="none" className="border-b border-line pb-1">
-                  <p className="px-3 py-1 text-xs text-muted">Align</p>
-                  <ul role="none" className="grid grid-cols-3">
-                    {ALIGNMENTS.map((to) => (
-                      <li key={to} role="none">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          aria-label={`Align ${to}`}
-                          disabled={alignable.length < 2}
-                          onClick={() => align(to)}
-                          className="w-full rounded px-2 py-1 capitalize hover:bg-surface-2 disabled:opacity-40"
+                      )}
+                      {card?.tint && !isLine && (
+                        <span
+                          data-tint={card.tint}
+                          style={{ background: card.tint }}
+                          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1.5"
+                        />
+                      )}
+                      {card?.locked && (
+                        <span
+                          role="img"
+                          aria-label="Locked"
+                          className="pointer-events-none absolute right-1 top-1.5 z-10 text-xs"
                         >
-                          {to}
-                        </button>
-                      </li>
+                          🔒
+                        </span>
+                      )}
+                      {card && (
+                        <CardBody
+                          card={card}
+                          boardId={boardId}
+                          projectId={projectId}
+                          linkedStatus={
+                            card.kind === 'column' && card.statusId
+                              ? statusName.get(card.statusId)
+                              : undefined
+                          }
+                          stacked={
+                            card.kind === 'column' ? columnMembers(cards, card.id).length : 0
+                          }
+                          editing={editing === card.id}
+                          onText={(value) => {
+                            const patch = editField(card, value);
+                            if (patch) patchCard(doc, card.id, patch);
+                          }}
+                          onThread={(thread) => patchCard(doc, card.id, { thread })}
+                          onNote={(written) => {
+                            // Too long to keep formatted: the words are kept rather than the card lost.
+                            const fits = richTextDocSchema.safeParse(written).success;
+                            patchCard(doc, card.id, {
+                              text: documentLines(written).slice(0, MAX_NOTE_TEXT),
+                              doc: fits ? written : null,
+                            });
+                          }}
+                          onCells={(cells) => patchCard(doc, card.id, { cells })}
+                          onStrokes={(strokes) => patchCard(doc, card.id, { strokes })}
+                          onTodo={(title, items) => {
+                            // Each save or tick is its own undo step, however quickly it follows the last one.
+                            undo.stopCapturing();
+                            // The card grows to show every item; it never shrinks by itself.
+                            const height = Math.max(card.height, todoHeight(title, items.length));
+                            patchCard(doc, card.id, { title, items, height });
+                          }}
+                          onDoneEditing={() => setEditing(null)}
+                        />
+                      )}
+                      {placement && (
+                        <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center">
+                          <span
+                            aria-hidden="true"
+                            style={{ background: paleFor(placement.item.childBoardId) }}
+                            className="flex size-[65px] items-center justify-center rounded-[14.4px] text-lg font-semibold"
+                          >
+                            {initials(placement.item.title)}
+                          </span>
+                          <span className="max-w-full truncate text-[13.5px] leading-4 font-semibold">
+                            {placement.item.title}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {card && (card.labels?.length || card.reactions?.length) ? (
+                      <div
+                        style={{ left: at.x, top: at.y + shape.height * view.zoom + 4 }}
+                        className="pointer-events-none absolute flex items-center gap-1"
+                      >
+                        <LabelTags labels={card.labels ?? []} />
+                        {card.reactions && card.reactions.length > 0 && (
+                          <div
+                            aria-label="Reactions"
+                            role="group"
+                            inert={locked}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            className="pointer-events-auto flex gap-1"
+                          >
+                            <ReactionChips
+                              reactions={card.reactions}
+                              userId={user?.id ?? ''}
+                              onToggle={(emoji) => react(card.id, emoji)}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+
+              {presenting && (
+                <PresentationBar
+                  options={presenting.options}
+                  onChange={changePresentation}
+                  onStop={stopPresenting}
+                />
+              )}
+
+              {dropLine && (
+                <div
+                  data-testid="drop-line"
+                  aria-hidden="true"
+                  style={{
+                    left: boardToScreen(view, dropLine).x,
+                    top: boardToScreen(view, dropLine).y - 2,
+                    width: dropLine.width * view.zoom,
+                  }}
+                  className="pointer-events-none absolute z-10 h-1 rounded bg-select"
+                />
+              )}
+
+              {selectedLine &&
+                !selectedLine.locked &&
+                !locked &&
+                lineEnds(selectedLine).map((point, i) => {
+                  const at = boardToScreen(view, point);
+                  return (
+                    <div
+                      key={i}
+                      data-end={i === 0 ? 'from' : 'to'}
+                      aria-label={i === 0 ? 'Line start' : 'Line end'}
+                      style={{ left: at.x - 7, top: at.y - 7 }}
+                      className="absolute z-10 size-3.5 cursor-crosshair rounded-full border-2 border-select bg-surface"
+                    />
+                  );
+                })}
+
+              {selectedShape && !selectedLine && !cardsById.get(selectedShape.id)?.locked && (
+                <div
+                  data-handle="se"
+                  aria-label="Resize"
+                  style={{
+                    left:
+                      boardToScreen(view, selectedShape).x + selectedShape.width * view.zoom - 6,
+                    top:
+                      boardToScreen(view, selectedShape).y + selectedShape.height * view.zoom - 6,
+                  }}
+                  className="absolute size-3 cursor-nwse-resize rounded-sm bg-select"
+                />
+              )}
+
+              {menu && (boardMenu || menuCard || menuPlacement) && (
+                <ul
+                  role="menu"
+                  aria-label={boardMenu ? 'Board actions' : 'Item actions'}
+                  // Opened inside the canvas, however close to its edge the press was.
+                  ref={(el) => {
+                    if (!el) return;
+                    const area = el.parentElement!;
+                    const fit = (at: number, room: number) =>
+                      `${Math.max(0, Math.min(at, room))}px`;
+                    el.style.left = fit(menu.x, area.clientWidth - el.offsetWidth);
+                    el.style.top = fit(menu.y, area.clientHeight - el.offsetHeight);
+                  }}
+                  className="absolute z-10 max-h-full min-w-40 overflow-y-auto rounded-md border border-line bg-surface p-1 text-sm shadow-lg"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {boardMenu &&
+                    (
+                      [
+                        ['New note', addNote],
+                        ['New to-do list', addTodo],
+                        ['New link', (at: Point) => openDialog('link', at)],
+                        ['New line', (at: Point) => addLine(false, at)],
+                        ['New board', (at: Point) => openDialog('board', at)],
+                        ['New comment', addComment],
+                        ['New column', addColumn],
+                        ['New table', addTable],
+                        ['Select all', selectAll],
+                        [
+                          readGrid(doc) ? 'Hide grid' : 'Show grid',
+                          () => writeGrid(doc, !readGrid(doc)),
+                        ],
+                      ] as const
+                    ).map(([label, run]) => (
+                      <MenuItem
+                        key={label}
+                        label={label}
+                        onSelect={() => {
+                          setMenu(null);
+                          run(screenToBoard(view, boardMenu));
+                        }}
+                      />
                     ))}
-                  </ul>
-                </li>
-              )}
-              {!boardMenu && several && (
-                <MenuItem
-                  label="Connect with arrows"
-                  disabled={targets.length < 2}
-                  onSelect={connect}
-                />
-              )}
-              {menuCard && targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
-                <ColourPicker onPick={(tint) => patchAll(targets, { tint })} />
-              )}
-              {menuCard && (
-                <ReactionPicker
-                  onPick={(emoji) => {
-                    react(menuCard.id, emoji);
-                    setMenu(null);
-                  }}
-                />
-              )}
-              {!several && menuCard && (menuCard.kind === 'note' || menuCard.kind === 'column') && (
-                <MenuItem
-                  label="Rename"
-                  onSelect={() => {
-                    setEditing(menuCard.id);
-                    setMenu(null);
-                  }}
-                />
-              )}
-              {!several &&
-                menuCard?.kind === 'column' &&
-                (statuses.data ?? []).map((s) => (
-                  <MenuItem
-                    key={s.id}
-                    label={`Link to ${s.name}`}
-                    onSelect={() => {
-                      patchCard(doc, menuCard.id, { statusId: s.id });
-                      setMenu(null);
-                    }}
-                  />
-                ))}
-              {!several && menuCard?.kind === 'column' && (
-                <MenuItem
-                  label={menuCard.collapsed ? 'Expand column' : 'Collapse column'}
-                  onSelect={() => {
-                    patchCard(doc, menuCard.id, { collapsed: !menuCard.collapsed });
-                    setMenu(null);
-                  }}
-                />
-              )}
-              {!several && menuCard?.kind === 'column' && menuCard.statusId && (
-                <MenuItem
-                  label="Unlink status"
-                  onSelect={() => {
-                    patchCard(doc, menuCard.id, { statusId: null });
-                    setMenu(null);
-                  }}
-                />
-              )}
-              {menuCard && (
-                <>
-                  {targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                  {boardMenu && (
                     <MenuItem
-                      label="Labels"
+                      label="Paste"
+                      disabled={!recallClip()}
                       onSelect={() => {
-                        setLabelling(targets.filter((id) => cardsById.get(id)!.kind !== 'line'));
-                        setDialog('labels');
+                        setMenu(null);
+                        const clip = recallClip();
+                        if (clip) paste(clip, screenToBoard(view, boardMenu));
+                      }}
+                    />
+                  )}
+                  {!boardMenu && several && (
+                    <li role="none" className="border-b border-line pb-1">
+                      <p className="px-3 py-1 text-xs text-muted">Align</p>
+                      <ul role="none" className="grid grid-cols-3">
+                        {ALIGNMENTS.map((to) => (
+                          <li key={to} role="none">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              aria-label={`Align ${to}`}
+                              disabled={alignable.length < 2}
+                              onClick={() => align(to)}
+                              className="w-full rounded px-2 py-1 capitalize hover:bg-surface-2 disabled:opacity-40"
+                            >
+                              {to}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  )}
+                  {!boardMenu && several && (
+                    <MenuItem
+                      label="Connect with arrows"
+                      disabled={targets.length < 2}
+                      onSelect={connect}
+                    />
+                  )}
+                  {menuCard && targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                    <ColourPicker onPick={(tint) => patchAll(targets, { tint })} />
+                  )}
+                  {menuCard && (
+                    <ReactionPicker
+                      onPick={(emoji) => {
+                        react(menuCard.id, emoji);
                         setMenu(null);
                       }}
                     />
                   )}
-                  <MenuItem
-                    label={lockAll ? 'Lock position' : 'Unlock position'}
-                    onSelect={() => patchAll(targets, { locked: lockAll })}
-                  />
-                  <MenuItem
-                    label="Move to Unsorted"
-                    disabled={leaving.length === 0}
-                    onSelect={() => {
-                      park(targets);
-                      setMenu(null);
-                    }}
-                  />
-                  {[
-                    ...placements.map((p) => ({ id: p.item.childBoardId, title: p.item.title })),
-                    ...(parent ? [parent] : []),
-                  ].map((target) => (
-                    <MenuItem
-                      key={target.id}
-                      label={`Move to ${target.title}`}
-                      disabled={leaving.length === 0}
-                      onSelect={() => {
-                        detach(doc, leaving);
-                        moveCards.mutate({ ids: leaving, to: target.id });
-                        setMenu(null);
-                      }}
-                    />
-                  ))}
-                  {(['Cut', 'Copy'] as const).map((label) => (
-                    <MenuItem
-                      key={label}
-                      label={label}
-                      disabled={label === 'Cut' && leaving.length === 0}
-                      onSelect={() => {
-                        copyFromMenu(targets, label === 'Cut');
-                        setMenu(null);
-                      }}
-                    />
-                  ))}
-                  {!several && (
-                    <>
+                  {!several &&
+                    menuCard &&
+                    (menuCard.kind === 'note' || menuCard.kind === 'column') && (
                       <MenuItem
-                        label="Duplicate"
+                        label="Rename"
                         onSelect={() => {
-                          duplicate(menuCard);
+                          setEditing(menuCard.id);
                           setMenu(null);
                         }}
                       />
-                      {/* A stacked card's order is its place in the column. */}
-                      {!menuCard.columnId && (
+                    )}
+                  {!several &&
+                    menuCard?.kind === 'column' &&
+                    (statuses.data ?? []).map((s) => (
+                      <MenuItem
+                        key={s.id}
+                        label={`Link to ${s.name}`}
+                        onSelect={() => {
+                          patchCard(doc, menuCard.id, { statusId: s.id });
+                          setMenu(null);
+                        }}
+                      />
+                    ))}
+                  {!several && menuCard?.kind === 'column' && (
+                    <MenuItem
+                      label={menuCard.collapsed ? 'Expand column' : 'Collapse column'}
+                      onSelect={() => {
+                        patchCard(doc, menuCard.id, { collapsed: !menuCard.collapsed });
+                        setMenu(null);
+                      }}
+                    />
+                  )}
+                  {!several && menuCard?.kind === 'column' && menuCard.statusId && (
+                    <MenuItem
+                      label="Unlink status"
+                      onSelect={() => {
+                        patchCard(doc, menuCard.id, { statusId: null });
+                        setMenu(null);
+                      }}
+                    />
+                  )}
+                  {menuCard && (
+                    <>
+                      {targets.some((id) => cardsById.get(id)!.kind !== 'line') && (
+                        <MenuItem
+                          label="Labels"
+                          onSelect={() => {
+                            setLabelling(
+                              targets.filter((id) => cardsById.get(id)!.kind !== 'line'),
+                            );
+                            setDialog('labels');
+                            setMenu(null);
+                          }}
+                        />
+                      )}
+                      <MenuItem
+                        label={lockAll ? 'Lock position' : 'Unlock position'}
+                        onSelect={() => patchAll(targets, { locked: lockAll })}
+                      />
+                      <MenuItem
+                        label="Move to Unsorted"
+                        disabled={leaving.length === 0}
+                        onSelect={() => {
+                          park(targets);
+                          setMenu(null);
+                        }}
+                      />
+                      {[
+                        ...placements.map((p) => ({
+                          id: p.item.childBoardId,
+                          title: p.item.title,
+                        })),
+                        ...(parent ? [parent] : []),
+                      ].map((target) => (
+                        <MenuItem
+                          key={target.id}
+                          label={`Move to ${target.title}`}
+                          disabled={leaving.length === 0}
+                          onSelect={() => {
+                            detach(doc, leaving);
+                            moveCards.mutate({ ids: leaving, to: target.id });
+                            setMenu(null);
+                          }}
+                        />
+                      ))}
+                      {(['Cut', 'Copy'] as const).map((label) => (
+                        <MenuItem
+                          key={label}
+                          label={label}
+                          disabled={label === 'Cut' && leaving.length === 0}
+                          onSelect={() => {
+                            copyFromMenu(targets, label === 'Cut');
+                            setMenu(null);
+                          }}
+                        />
+                      ))}
+                      {!several && (
                         <>
                           <MenuItem
-                            label="Bring to front"
+                            label="Duplicate"
                             onSelect={() => {
-                              undo.stopCapturing();
-                              orderCard(doc, menuCard.id, 'front');
+                              duplicate(menuCard);
                               setMenu(null);
                             }}
                           />
-                          <MenuItem
-                            label="Send to back"
-                            onSelect={() => {
-                              undo.stopCapturing();
-                              orderCard(doc, menuCard.id, 'back');
-                              setMenu(null);
-                            }}
-                          />
+                          {/* A stacked card's order is its place in the column. */}
+                          {!menuCard.columnId && (
+                            <>
+                              <MenuItem
+                                label="Bring to front"
+                                onSelect={() => {
+                                  undo.stopCapturing();
+                                  orderCard(doc, menuCard.id, 'front');
+                                  setMenu(null);
+                                }}
+                              />
+                              <MenuItem
+                                label="Send to back"
+                                onSelect={() => {
+                                  undo.stopCapturing();
+                                  orderCard(doc, menuCard.id, 'back');
+                                  setMenu(null);
+                                }}
+                              />
+                            </>
+                          )}
                         </>
                       )}
                     </>
                   )}
-                </>
+                  {menuCard && (
+                    <MenuItem
+                      label="Move to trash"
+                      disabled={leaving.length === 0}
+                      onSelect={() => {
+                        remove(targets);
+                        setMenu(null);
+                      }}
+                    />
+                  )}
+                  {menuPlacement && (
+                    <MenuItem
+                      label="Open board"
+                      onSelect={() => navigate(`/boards/${menuPlacement.item.childBoardId}`)}
+                    />
+                  )}
+                  {menuPlacement && (
+                    <MenuItem
+                      label="Move board to trash"
+                      onSelect={() => {
+                        trashBoard.mutate(menuPlacement.item.childBoardId);
+                        setMenu(null);
+                      }}
+                    />
+                  )}
+                  <MenuItem
+                    label="Undo"
+                    disabled={undo.undoStack.length === 0}
+                    onSelect={() => {
+                      undo.undo();
+                      setMenu(null);
+                    }}
+                  />
+                  <MenuItem
+                    label="Redo"
+                    disabled={undo.redoStack.length === 0}
+                    onSelect={() => {
+                      undo.redo();
+                      setMenu(null);
+                    }}
+                  />
+                </ul>
               )}
-              {menuCard && (
-                <MenuItem
-                  label="Move to trash"
-                  disabled={leaving.length === 0}
-                  onSelect={() => {
-                    remove(targets);
-                    setMenu(null);
-                  }}
-                />
-              )}
-              {menuPlacement && (
-                <MenuItem
-                  label="Open board"
-                  onSelect={() => navigate(`/boards/${menuPlacement.item.childBoardId}`)}
-                />
-              )}
-              {menuPlacement && (
-                <MenuItem
-                  label="Move board to trash"
-                  onSelect={() => {
-                    trashBoard.mutate(menuPlacement.item.childBoardId);
-                    setMenu(null);
-                  }}
-                />
-              )}
-              <MenuItem
-                label="Undo"
-                disabled={undo.undoStack.length === 0}
-                onSelect={() => {
-                  undo.undo();
-                  setMenu(null);
-                }}
-              />
-              <MenuItem
-                label="Redo"
-                disabled={undo.redoStack.length === 0}
-                onSelect={() => {
-                  undo.redo();
-                  setMenu(null);
-                }}
-              />
-            </ul>
+            </div>
+            {!presenting && (
+              <button
+                type="button"
+                aria-label={`Unsorted (${unsorted.length})`}
+                aria-pressed={panel === 'unsorted'}
+                onClick={() => setPanel((open) => (open === 'unsorted' ? null : 'unsorted'))}
+                className="absolute top-3 right-3 z-10 rounded-full bg-surface px-3 py-1 text-[10.8px] font-semibold shadow-card"
+              >
+                {unsorted.length} Unsorted
+              </button>
+            )}
+          </div>
+
+          {openedDocument?.kind === 'document' && (
+            <DocumentDialog
+              card={openedDocument}
+              boardId={boardId}
+              projectId={projectId}
+              onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
+              onClose={() => setOpenDocument(null)}
+            />
+          )}
+          {panel === 'unsorted' && !presenting && (
+            <UnsortedPanel ref={inbox} cards={unsorted} onPlace={placeInView} preview={sideCard} />
+          )}
+          {panel === 'trash' && !presenting && (
+            <TrashPanel
+              trash={trash}
+              boards={<TrashedBoards projectId={projectId} />}
+              onRestore={restore}
+              onEmpty={() => {
+                undo.stopCapturing();
+                emptyTrash(doc);
+              }}
+              preview={sideCard}
+            />
           )}
         </div>
-
-        {openedDocument?.kind === 'document' && (
-          <DocumentDialog
-            card={openedDocument}
-            boardId={boardId}
-            projectId={projectId}
-            onChange={(patch) => patchCard(doc, openedDocument.id, patch)}
-            onClose={() => setOpenDocument(null)}
-          />
-        )}
-        {panel === 'unsorted' && !presenting && (
-          <UnsortedPanel ref={inbox} cards={unsorted} onPlace={placeInView} preview={sideCard} />
-        )}
-        {panel === 'trash' && !presenting && (
-          <TrashPanel
-            trash={trash}
-            boards={<TrashedBoards projectId={projectId} />}
-            onRestore={restore}
-            onEmpty={() => {
-              undo.stopCapturing();
-              emptyTrash(doc);
-            }}
-            preview={sideCard}
-          />
-        )}
       </div>
 
       {dialog === 'board' && (

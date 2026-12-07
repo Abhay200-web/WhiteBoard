@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Step B4a through the real UI against a real Host: a manager and a freelancer open the same
 // project board in two browsers; a note written by one appears on the other's screen with no
@@ -14,7 +14,7 @@ test('two people on one board see each other’s notes live', async ({ page, bro
   const nell = await join(browser, await createInvite(page, 'member'), 'Nell', 'nell@studio.test');
 
   // The manager (Nell) makes the project and adds the freelancer.
-  await nell.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(nell.page);
   await nell.page.getByRole('link', { name: 'New project' }).click();
   await nell.page.getByLabel('Project name').fill('Board story');
   await nell.page.getByRole('button', { name: 'Create project' }).click();
@@ -31,11 +31,11 @@ test('two people on one board see each other’s notes live', async ({ page, bro
   // The manager adds a note and writes in it.
   await nell.page.getByRole('button', { name: 'Note', exact: true }).click();
   await nell.page.getByLabel('Note text').fill('Moodboard idea');
-  await nell.page.getByText('Drag the background').click(); // leaves the note: the text is kept
+  await nell.page.getByLabel('Connection').click(); // leaves the note: the text is kept
   await expect(nell.page.getByText('Moodboard idea', { exact: true })).toBeVisible();
 
   // The freelancer opens the same board and sees the note, and who else is on the board.
-  await oto.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(oto.page);
   await oto.page.getByRole('link', { name: /Board story/ }).click();
   await oto.page.getByRole('link', { name: 'Open board' }).click();
   await expect(oto.page.getByText('Moodboard idea', { exact: true })).toBeVisible({
@@ -46,7 +46,7 @@ test('two people on one board see each other’s notes live', async ({ page, bro
   // The freelancer adds a note; the manager sees it without a reload.
   await oto.page.getByRole('button', { name: 'Note', exact: true }).click();
   await oto.page.getByLabel('Note text').fill('Try the darker blue');
-  await oto.page.getByText('Drag the background').click();
+  await oto.page.getByLabel('Connection').click();
   await expect(nell.page.getByText('Try the darker blue', { exact: true })).toBeVisible({
     timeout: 15_000,
   });

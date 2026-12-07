@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, polish: a comment card on a board. The manager posts a reply, then edits it to
 // @-mention a freelancer; the freelancer's bell gets a board mention that opens the board, and the
@@ -15,7 +15,7 @@ test('an edited reply that mentions someone tells them, and their bell opens the
   await signInOwner(page);
   const lev = await join(browser, await createInvite(page, 'guest'), 'Lev', 'lev@free.test');
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Reply talk');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -43,7 +43,7 @@ test('an edited reply that mentions someone tells them, and their bell opens the
   await expect(page.getByText('(edited)')).toBeVisible();
 
   // Lev's bell has the board mention; clicking it opens the board with the edited reply.
-  await lev.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(lev.page);
   await expect(lev.page.getByRole('button', { name: /^Notifications, \d+ unread$/ })).toBeVisible({
     timeout: 15_000,
   });

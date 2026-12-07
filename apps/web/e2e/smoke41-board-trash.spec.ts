@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // A child board moved to the trash is listed in the trash panel and goes back to its place when
 // restored. Runs after smoke40-card-trash.spec.ts.
 test('move a board to the trash and restore it', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Board trash');
   await page.getByRole('button', { name: 'Create project' }).click();

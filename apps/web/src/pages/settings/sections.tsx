@@ -125,7 +125,7 @@ function NewBoardsCard() {
   );
 }
 
-/** Light, dark or the system's choice, kept on this PC or browser only. */
+/** Light (the default), dark or the system's choice, kept on this PC or browser only. */
 export function AppearanceCard() {
   const [theme, setTheme] = useState(readTheme);
   return (
@@ -142,9 +142,9 @@ export function AppearanceCard() {
               setTheme(next);
             }}
           >
-            <option value="system">Match system</option>
             <option value="light">Light</option>
             <option value="dark">Dark</option>
+            <option value="system">Match system</option>
           </Select>
         </Field>
       </div>

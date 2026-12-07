@@ -17,7 +17,7 @@ import { AddTitleForm } from './AddTitleForm';
 import { applyTaskFilter } from './filters';
 import { tasksKey, useDependencies, useStatuses, useTasks, useUpdateTask } from './queries';
 import { StatusDot } from './StatusDot';
-import { TaskBoard } from './TaskBoard';
+import { pinnedFirst, TaskBoard } from './TaskBoard';
 import { TaskCalendar } from './TaskCalendar';
 import { TaskDrawer } from './TaskDrawer';
 import { TaskFilters } from './TaskFilters';
@@ -187,7 +187,9 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
       {view === 'list' &&
         shown &&
         statuses.data?.map((status) => {
-          const column = shown.filter((t) => t.statusId === status.id).sort(SORTERS[sortBy]);
+          const column = shown
+            .filter((t) => t.statusId === status.id)
+            .sort((a, b) => pinnedFirst(a, b) || SORTERS[sortBy](a, b));
           if (column.length === 0) return null;
           return (
             <section key={status.id} aria-label={status.name} className="mt-4">

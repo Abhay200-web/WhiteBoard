@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase D step D.3, dependencies and the timeline, through the real UI: a task waits for another
 // from the drawer, the timeline draws the bars and the arrow, a bar opens its task, and removing
@@ -13,7 +13,7 @@ test('a task waits for another, the timeline shows it, and removing the link cle
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Timeline story');
   await page.getByRole('button', { name: 'Create project' }).click();

@@ -17,7 +17,7 @@ const MSI = Buffer.concat([
 test('the owner publishes the client installer on Settings > Host', async ({ page }) => {
   test.setTimeout(120_000);
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('link', { name: 'Host' }).click();
 
   await expect(page.getByText('No installer is published.')).toBeVisible();

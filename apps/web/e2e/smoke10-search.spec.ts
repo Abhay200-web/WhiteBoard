@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 1, full search, through the real UI: a project, a task and a comment are found by
 // words from each, and a hit leads to the project. Runs after smoke9-task-cards.spec.ts.
@@ -12,7 +12,7 @@ test('search finds projects, tasks and comments, and a result opens its project'
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Search story');
   await page.getByRole('button', { name: 'Create project' }).click();

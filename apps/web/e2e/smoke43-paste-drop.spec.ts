@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Files dropped on a board and things pasted onto it become cards, and cards are cut, copied and
 // pasted by keyboard and menu, also onto a child board. Runs after smoke42-canvas-basics.spec.ts.
@@ -39,7 +39,7 @@ const pasteText = (page: Page, text: string) =>
 
 test('drop files, paste text, and cut, copy and paste cards', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Paste and drop');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -62,7 +62,7 @@ test('drop files, paste text, and cut, copy and paste cards', async ({ page }) =
   await expect(note).toHaveCount(1);
 
   // Ctrl+C and Ctrl+V with a real clipboard.
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   await note.click();
   await page.keyboard.press('Control+c');
   await page.keyboard.press('Control+v');

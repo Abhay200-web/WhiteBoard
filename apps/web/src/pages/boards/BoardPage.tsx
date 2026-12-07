@@ -4,6 +4,7 @@ import { cn, Spinner } from '@whiteboard/ui';
 import { Link, useParams } from 'react-router';
 
 import { BoardCanvas } from '../../components/board/BoardCanvas';
+import { TopBarTrail } from '../../layouts/TopBarTrail';
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { colorFor, useLiveBoard } from '../../lib/boardSync';
@@ -22,14 +23,14 @@ export function BoardPage({ boardId }: { boardId: string }) {
 
   if (detail.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
+      <p role="alert" className="p-6 text-sm text-danger">
         {errorText(detail.error)}
       </p>
     );
   }
   if (!detail.data || !live) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted">
+      <div className="flex items-center gap-2 p-6 text-sm text-muted">
         <Spinner /> Opening board…
       </div>
     );
@@ -43,50 +44,27 @@ export function BoardPage({ boardId }: { boardId: string }) {
       : 'Connecting…';
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2">
-        <nav aria-label="Board trail" className="flex flex-wrap items-center gap-1 text-sm">
-          {board.breadcrumbs.map((crumb, i) => (
-            <span key={crumb.id} className="flex items-center gap-1">
-              {i > 0 && <span className="text-muted">›</span>}
+    <>
+      <TopBarTrail>
+        <nav aria-label="Board trail" className="flex min-w-0 items-center gap-2">
+          {board.breadcrumbs.map((crumb) => (
+            <span key={crumb.id} className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="text-faint">
+                /
+              </span>
               {crumb.id === board.id ? (
-                <span aria-current="page" className="font-semibold">
+                <span aria-current="page" className="truncate text-[#767c86]">
                   {crumb.title}
                 </span>
               ) : (
-                <Link to={`/boards/${crumb.id}`} className="text-accent underline">
+                <Link to={`/boards/${crumb.id}`} className="truncate hover:underline">
                   {crumb.title}
                 </Link>
               )}
             </span>
           ))}
         </nav>
-        <div className="flex items-center gap-3 text-xs">
-          <span aria-label="Connection" className="flex items-center gap-1.5 text-muted">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-2 rounded-full',
-                live.online && live.synced ? 'bg-success' : 'bg-muted',
-              )}
-            />
-            {status}
-          </span>
-          {live.peers.length > 0 && (
-            <ul aria-label="Also on this board" className="flex items-center gap-1">
-              {live.peers.map((p) => (
-                <li
-                  key={p.name + p.color}
-                  className="rounded-full px-2 py-0.5 text-white"
-                  style={{ background: p.color }}
-                >
-                  {p.name}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
+      </TopBarTrail>
       <BoardCanvas
         boardId={board.id}
         projectId={board.projectId}
@@ -94,8 +72,55 @@ export function BoardPage({ boardId }: { boardId: string }) {
         doc={live.doc}
         items={board.items}
         parent={board.breadcrumbs.at(-2)}
+        status={
+          <span
+            aria-label="Connection"
+            title={status}
+            className="flex items-center gap-1.5 text-[10.8px] text-[#767c86]"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 rounded-full',
+                live.online && live.synced ? 'bg-success' : 'bg-faint',
+              )}
+            />
+            {status}
+          </span>
+        }
+        aside={
+          <>
+            {live.peers.length > 0 && (
+              <ul aria-label="Also on this board" className="mr-1 flex items-center -space-x-1">
+                {live.peers.map((p) => (
+                  <li
+                    key={p.name + p.color}
+                    title={p.name}
+                    className="flex size-6 items-center justify-center rounded-full text-[10px] font-semibold text-white ring-2 ring-bg"
+                    style={{ background: p.color }}
+                  >
+                    <span aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+                    <span className="sr-only">{p.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link
+              to={`/projects/${board.projectId}`}
+              className="rounded-md px-2 py-1 font-medium hover:bg-black/5"
+            >
+              Tasks
+            </Link>
+            <Link
+              to={`/projects/${board.projectId}/dashboard`}
+              className="rounded-md px-2 py-1 font-medium hover:bg-black/5"
+            >
+              Dashboard
+            </Link>
+          </>
+        }
       />
-    </div>
+    </>
   );
 }
 
@@ -114,11 +139,17 @@ export function ProjectCanvasRoute() {
   });
   if (root.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
+      <p role="alert" className="p-6 text-sm text-danger">
         {errorText(root.error)}
       </p>
     );
   }
-  if (!root.data) return <Spinner />;
+  if (!root.data) {
+    return (
+      <div className="p-6">
+        <Spinner />
+      </div>
+    );
+  }
   return <BoardPage key={root.data.id} boardId={root.data.id} />;
 }

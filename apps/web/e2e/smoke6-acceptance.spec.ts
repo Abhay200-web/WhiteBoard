@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Step 5.10: PRODUCT_SPEC section 13 through the real UI against a real Host, as far as a browser
 // reaches. Runs last, after smoke5-pins.spec.ts, on the same Host (so names here are its own).
@@ -87,14 +87,14 @@ test('section 13: the Logo for Client X story, as far as a browser reaches', asy
   await test.step('2. the manager and the artist join from their own PCs', async () => {
     manager = await join(browser, managerCode, 'Max', 'max@studio.test');
     artist = await join(browser, artistCode, 'Ari', 'ari@free.test');
-    await artist.page.getByRole('link', { name: 'Projects', exact: true }).click();
+    await openProjects(artist.page);
     await expect(artist.page.getByRole('link', { name: PROJECT })).toHaveCount(0);
   });
 
   // 3. The manager creates the project: brief, deadline in 7 days, 3 reference images, a PDF.
   await test.step('3. the manager creates the project with a brief and files', async () => {
     const p = manager.page;
-    await p.getByRole('link', { name: 'Projects', exact: true }).click();
+    await openProjects(p);
     await p.getByRole('link', { name: 'New project' }).click();
     await p.getByLabel('Project name').fill(PROJECT);
     await p.getByLabel('Client (optional)').fill('Client X');
@@ -331,7 +331,7 @@ test('section 13: the Logo for Client X story, as far as a browser reaches', asy
 
   // 13. The owner runs Backup now. Restoring it onto a spare PC is checked by hand.
   await test.step('13. the owner runs Backup now and sees it listed', async () => {
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
     await page.getByRole('link', { name: 'Host' }).click();
     await page.getByRole('button', { name: 'Backup now' }).click();
     await expect(page.getByRole('list', { name: 'Recent backups' })).toContainText('Manual');

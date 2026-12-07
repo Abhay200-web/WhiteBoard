@@ -30,6 +30,7 @@
     "vitest": "5.1.0"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
     "@hocuspocus/provider": "4.9.0",
     "@tanstack/react-query": "5.107.1",
     "@whiteboard/canvas": "workspace:*",

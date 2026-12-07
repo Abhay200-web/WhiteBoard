@@ -151,6 +151,14 @@ export const addProjectMemberRequestSchema = z.object({
 });
 export type AddProjectMemberRequest = z.infer<typeof addProjectMemberRequestSchema>;
 
+/**
+ * `POST /projects/:id/members/restore` brings back someone who was removed from the workspace,
+ * onto this project only. A freelancer needs a new end date (`expiresAt`, in the future).
+ */
+export const restoreProjectMemberRequestSchema = addProjectMemberRequestSchema.extend({
+  expiresAt: z.number().int().optional(),
+});
+
 /** `GET /people` — who can be added to a project (staff and freelancers of this Host). */
 export const personSchema = z.object({
   id: z.string(),

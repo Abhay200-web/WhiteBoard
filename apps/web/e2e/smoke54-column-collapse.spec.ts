@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // A column collapses from its right-click menu and expands again. The menu label follows the
 // column's state, and the state is kept after a reload. Runs after smoke53-drive.spec.ts.
@@ -11,7 +11,7 @@ test('a column collapses and expands from its menu, and keeps the state after a 
 }) => {
   test.setTimeout(120_000);
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Column collapse');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -21,7 +21,7 @@ test('a column collapses and expands from its menu, and keeps the state after a 
 
   await page.getByRole('button', { name: 'Column', exact: true }).click();
   await page.getByLabel('Column title').fill('Ideas');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   await expect(page.getByText('Ideas', { exact: true })).toBeVisible();
 
   await page.getByText('Ideas', { exact: true }).click({ button: 'right' });

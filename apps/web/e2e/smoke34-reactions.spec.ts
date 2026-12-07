@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Reactions on a card: added from the right-click menu, counted across two people, taken back with
 // a click on the chip, and still there after a reload. Runs after smoke33-presentation.spec.ts.
@@ -8,7 +8,7 @@ test('two people react to a card; a chip click takes mine back', async ({ page, 
   await signInOwner(page);
   const mia = await join(browser, await createInvite(page, 'member'), 'Mia', 'mia@react.test');
 
-  await mia.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(mia.page);
   await mia.page.getByRole('link', { name: 'New project' }).click();
   await mia.page.getByLabel('Project name').fill('Reactions');
   await mia.page.getByRole('button', { name: 'Create project' }).click();
@@ -18,7 +18,7 @@ test('two people react to a card; a chip click takes mine back', async ({ page, 
 
   await mia.page.getByRole('button', { name: 'Note', exact: true }).click();
   await mia.page.getByLabel('Note text').fill('Logo v1');
-  await mia.page.getByText('Drag the background').click();
+  await mia.page.getByLabel('Connection').click();
   await mia.page.getByText('Logo v1').click({ button: 'right' });
   await mia.page.getByRole('menuitem', { name: 'React 👍' }).click();
   const mine = mia.page.getByRole('button', { name: '👍 1' });

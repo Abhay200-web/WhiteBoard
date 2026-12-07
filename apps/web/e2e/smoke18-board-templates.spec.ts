@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, boardMenu, openProjects } from './helpers';
 
 // Phase C step 6, board templates, through the real UI against a real Host: a board saved as a
 // template starts a new board with its cards, and so does a built-in template.
@@ -10,7 +10,7 @@ test.describe.configure({ mode: 'serial' });
 test('a board saved as a template starts a new board with its cards', async ({ page }) => {
   test.setTimeout(120_000);
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Template story');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -20,10 +20,10 @@ test('a board saved as a template starts a new board with its cards', async ({ p
 
   await page.getByRole('button', { name: 'Column', exact: true }).click();
   await page.getByLabel('Column title').fill('Sketches');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   await expect(page.getByText('Sketches', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Save as template' }).click();
+  await boardMenu(page, 'Export', 'Save as template');
   const save = page.getByRole('dialog', { name: 'Save as template' });
   await save.getByLabel('Template name').fill('Studio start');
   await expect(save).toContainText('1 card will be kept.');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, custom task statuses, through the real UI: a manager adds a status, it
 // becomes a kanban column, moves up, is renamed and deleted; the last "To do" cannot go.
@@ -11,7 +11,7 @@ test('a manager adds, moves, renames and deletes a task status', async ({ page }
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Status story');
   await page.getByRole('button', { name: 'Create project' }).click();

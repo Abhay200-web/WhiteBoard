@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Part 4 exit check (docs/MASTER_PLAN.md), through the real UI against a real Host: the manager
 // assigns a task, the artist hears about it live, works on it, the manager sees it move live,
@@ -16,7 +16,7 @@ test('assign, hear live, comment, move, see it live, and hand over on removal', 
   await signInOwner(page);
   const ada = await join(browser, await createInvite(page, 'guest'), 'Ada', 'ada@free.test');
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Brand refresh');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -58,7 +58,7 @@ test('assign, hear live, comment, move, see it live, and hand over on removal', 
   await herDrawer.getByRole('button', { name: 'Close' }).click();
 
   // She drags the card to In progress on the project board.
-  await ada.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(ada.page);
   await ada.page.getByRole('link', { name: /Brand refresh/ }).click();
   await ada.page.getByRole('button', { name: 'Board' }).click();
   const herInProgress = ada.page.getByRole('region', { name: 'In progress' });
@@ -88,7 +88,7 @@ test('assign, hear live, comment, move, see it live, and hand over on removal', 
   await dialog.getByRole('button', { name: 'Remove member' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: /Brand refresh/ }).click();
   await page.getByRole('button', { name: 'Board' }).click();
   const card = page.getByRole('region', { name: 'In progress' }).getByRole('article');

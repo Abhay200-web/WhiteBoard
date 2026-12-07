@@ -83,6 +83,8 @@ export const taskSchema = z.object({
   dueAt: z.number().int().nullable(),
   /** How it repeats: a new copy is made when it is done. `null` for a one-off task. */
   recurrence: recurrenceSchema,
+  /** Pinned by a manager: listed above the other tasks of its status. */
+  pinned: z.boolean(),
   /** Order inside its status column, ascending. */
   sortKey: z.number().int(),
   createdBy: z.string(),
@@ -114,6 +116,7 @@ const taskFields = {
   startAt: z.number().int().nullable(),
   dueAt: z.number().int().nullable(),
   recurrence: recurrenceSchema,
+  pinned: z.boolean(),
   statusId: z.string().min(1),
   sortKey: z.number().int(),
 };

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Moving cards between boards: drag a card onto a child board, find it in that board's Unsorted
 // inbox, and send it back to the parent from its menu. Runs after smoke35-unsorted.spec.ts.
 test('drag a card into a child board and move it back', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Moving cards');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -34,7 +34,7 @@ test('drag a card into a child board and move it back', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByLabel('Note text').fill('Take me');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   const note = items.filter({ hasText: 'Take me' });
   const target = (await child.boundingBox())!;
   await drag(note, target.x + target.width / 2, target.y + target.height / 2);
