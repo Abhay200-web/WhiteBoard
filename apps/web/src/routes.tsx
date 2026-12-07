@@ -10,7 +10,8 @@ import { JoinPage } from './pages/JoinPage';
 import { LoginPage } from './pages/LoginPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { TaskInbox } from './pages/my-tasks/TaskInbox';
-import { HomePage, NotFoundPage } from './pages/misc';
+import { HomePage } from './pages/home/HomePage';
+import { NotFoundPage } from './pages/misc';
 import { ComparePage } from './pages/compare/ComparePage';
 import { ReviewPage } from './pages/review/ReviewPage';
 import { NewProjectPage } from './pages/projects/NewProjectPage';
@@ -25,6 +26,9 @@ import { NotificationsSection } from './pages/settings/NotificationsSection';
 import { AccountSection, ConnectionSection } from './pages/settings/sections';
 import { SetupPage } from './pages/SetupPage';
 
+/** Pages that fill the window under the top bar (Home and boards), as in Milanote. */
+const FULL = { fullBleed: true };
+
 const pages: RouteObject[] = [
   { element: <PublicOnly page="setup" />, children: [{ path: '/setup', element: <SetupPage /> }] },
   { element: <PublicOnly page="login" />, children: [{ path: '/login', element: <LoginPage /> }] },
@@ -37,13 +41,13 @@ const pages: RouteObject[] = [
       {
         element: <AppLayout />,
         children: [
-          { path: '/', element: <HomePage /> },
+          { path: '/', element: <HomePage />, handle: FULL },
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/new', element: <NewProjectPage /> },
           { path: '/projects/:id', element: <ProjectPage /> },
-          { path: '/projects/:id/canvas', element: <ProjectCanvasRoute /> },
+          { path: '/projects/:id/canvas', element: <ProjectCanvasRoute />, handle: FULL },
           { path: '/projects/:id/dashboard', element: <ProjectDashboardPage /> },
-          { path: '/boards/:boardId', element: <BoardRoute /> },
+          { path: '/boards/:boardId', element: <BoardRoute />, handle: FULL },
           { path: '/e/:boardId/:cardId', element: <DocumentRoute /> },
           { path: '/search', element: <SearchPage /> },
           {

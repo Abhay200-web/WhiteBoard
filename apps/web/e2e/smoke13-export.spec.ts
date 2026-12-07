@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 5, export, through the real UI: the dashboard downloads the project as Markdown
 // as PDF, Word and a zip. Runs after smoke12-dashboard.spec.ts.
@@ -12,7 +12,7 @@ test('the dashboard exports the project as Markdown and PDF', async ({ page }) =
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Export story');
   await page.getByRole('button', { name: 'Create project' }).click();

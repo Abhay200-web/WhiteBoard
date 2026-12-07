@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, phase 2 (custom statuses): a status gets a colour that shows on its column,
 // and deleting a status first asks where its tasks go. Here the only "To do" status goes after a
@@ -13,7 +13,7 @@ test('a status gets a colour, and its task moves to the status chosen when it is
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Colour story');
   await page.getByRole('button', { name: 'Create project' }).click();

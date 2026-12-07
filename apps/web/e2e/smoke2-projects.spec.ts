@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Part 3 exit check, through the real UI against a real Host. Runs after smoke.spec.ts, which
 // created the workspace and owner.
@@ -23,7 +23,7 @@ test('manager creates a project with a brief and files, adds the freelancer; out
   const outsider = await join(browser, outsiderCode, 'Olly', 'olly@studio.test');
 
   // Create the project with a brief, a deadline and a reference image.
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Logo for Client X');
   await page.getByLabel('Client (optional)').fill('Client X');
@@ -49,7 +49,7 @@ test('manager creates a project with a brief and files, adds the freelancer; out
   await expect(page.getByRole('list', { name: 'Project members' })).toContainText('Fran');
 
   // The freelancer sees the project and can open its file, without any management controls.
-  await freelancer.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(freelancer.page);
   await freelancer.page.getByRole('link', { name: /Logo for Client X/ }).click();
   await expect(freelancer.page.getByText('Clean, bold wordmark')).toBeVisible();
   await expect(freelancer.page.getByRole('button', { name: 'Mark as active' })).toHaveCount(0);
@@ -149,7 +149,7 @@ test('manager creates a project with a brief and files, adds the freelancer; out
 
 test('the owner runs Backup now and sees it listed', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('link', { name: 'Host' }).click();
   await expect(page.getByRole('alert'))
     .toContainText(/backup/i)

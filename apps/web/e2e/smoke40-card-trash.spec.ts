@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // A board's trash: a deleted card waits there, comes back by button or by dragging it onto the
 // board, and is gone once the trash is emptied. Runs after smoke39-line-attach.spec.ts.
 test('delete a card, restore it from the trash, and empty the trash', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Card trash');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -16,7 +16,7 @@ test('delete a card, restore it from the trash, and empty the trash', async ({ p
 
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByLabel('Note text').fill('Keep me');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   const note = page.locator('[data-item]').filter({ hasText: 'Keep me' });
   const remove = async () => {
     await note.click({ button: 'right' });

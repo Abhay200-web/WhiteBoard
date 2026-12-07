@@ -16,7 +16,14 @@
   --color-accent-fg: var(--wb-accent-fg);
   --color-danger: var(--wb-danger);
   --color-success: var(--wb-success);
-  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --color-faint: var(--wb-faint);
+  --color-select: var(--wb-select);
+  --font-sans: 'Inter Variable', Inter, Helvetica, Arial, sans-serif;
+  /* Board and column titles: Milanote uses a paid serif; Georgia is the free look-alike. */
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --shadow-card: var(--wb-card-shadow);
+  --shadow-menu: var(--wb-menu-shadow);
+  --shadow-bar: var(--wb-bar-shadow);
 }
 
 @layer base {
@@ -25,5 +32,7 @@
     background: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
+    font-size: 12.6px;
+    line-height: 18px;
   }
 }

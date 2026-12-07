@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, polish: a table card on a board. Tab moves between cells, the row and column
 // buttons grow the grid, Escape saves the whole table, and the grid stops at 20 rows and 10
@@ -13,7 +13,7 @@ test('a table card: Tab between cells, grow to the limits, Escape saves, reload 
 }) => {
   test.setTimeout(180_000);
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Table card');
   await page.getByRole('button', { name: 'Create project' }).click();

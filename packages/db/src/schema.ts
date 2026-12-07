@@ -243,6 +243,8 @@ export const tasks = sqliteTable(
     startAt: integer('start_at', { mode: 'timestamp_ms' }),
     dueAt: integer('due_at', { mode: 'timestamp_ms' }),
     recurrence: text('recurrence', { enum: RECURRENCES }),
+    /** Pinned by a manager: shown above the other tasks of its status. */
+    pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
     sortKey: integer('sort_key').notNull(),
     createdBy: text('created_by')
       .notNull()

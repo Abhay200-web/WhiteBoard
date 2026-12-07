@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, boardMenu, openProjects } from './helpers';
 
 // Presenting a board: the tools disappear, comments can be hidden, editing can be prevented, and
 // Esc returns to normal. Runs after smoke32-shortcuts.spec.ts.
 test('present a board: hide comments, prevent editing, stop with Esc', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Presentation');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -23,7 +23,7 @@ test('present a board: hide comments, prevent editing, stop with Esc', async ({ 
   const tools = page.getByRole('toolbar', { name: 'Add to board' });
   const bar = page.getByRole('toolbar', { name: 'Presentation' });
 
-  await page.getByRole('button', { name: 'Present', exact: true }).click();
+  await boardMenu(page, 'View', 'Present');
   await expect(bar).toBeVisible();
   await expect(tools).toBeHidden();
 

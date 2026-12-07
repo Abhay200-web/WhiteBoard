@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // The empty board: a double-click writes a note there, the right-click menu adds cards, selects
 // everything and hides the dot grid. Runs after smoke41-board-trash.spec.ts.
 test('double-click and right-click on the empty board', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Empty board');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -23,7 +23,7 @@ test('double-click and right-click on the empty board', async ({ page }) => {
   // A double-click writes a note where it was made.
   await page.mouse.dblclick(area.x + 200, area.y + 150);
   await page.getByLabel('Note text').fill('Right here');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   const note = (await items.filter({ hasText: 'Right here' }).boundingBox())!;
   expect(Math.abs(note.x + note.width / 2 - (area.x + 200))).toBeLessThan(8);
   expect(Math.abs(note.y + note.height / 2 - (area.y + 150))).toBeLessThan(8);
@@ -33,7 +33,7 @@ test('double-click and right-click on the empty board', async ({ page }) => {
   await page.mouse.click(area.x + 600, area.y + 200, { button: 'right' });
   await menu.getByRole('menuitem', { name: 'New to-do list' }).click();
   await expect(items).toHaveCount(2);
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
 
   // Everything selected goes to the trash together.
   await page.mouse.click(area.x + 400, area.y + 400, { button: 'right' });

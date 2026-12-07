@@ -11,6 +11,7 @@ import {
   projectFileListSchema,
   projectListSchema,
   projectSchema,
+  restoreProjectMemberRequestSchema,
   setProjectStatusRequestSchema,
   updateProjectRequestSchema,
   type ProjectMemberRole,
@@ -28,7 +29,7 @@ import {
   users,
   type Db,
 } from '@whiteboard/db';
-import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
 import { findTemplateCards, seedBoard } from '../boards/templates';
@@ -47,6 +48,8 @@ import { canAccessFile } from './files';
 type ProjectRow = typeof projects.$inferSelect;
 
 const STAFF_ROLES = ['owner', 'admin', 'member'] as const;
+/** Removed people a project manager may bring back (not admins: see `/removed-people`). */
+const RESTORABLE_ROLES = ['member', 'guest'] as const;
 
 export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = async (
   app,
@@ -339,6 +342,87 @@ export const projectRoutes: FastifyPluginAsync<{ db: Db; hub: EventHub }> = asyn
       return sendError(reply, 409, 'already_member', 'They are already on this project');
     }
     db.transaction((tx) => {
+      tx.insert(projectMembers).values({ projectId: row.id, userId, role }).run();
+      notify(tx, hub, {
+        to: [userId],
+        actorId: request.auth!.user.id,
+        kind: 'added_to_project',
+        projectId: row.id,
+      });
+    });
+    return reply.code(201).send(detail(row, request.auth!.user.id));
+  });
+
+  /**
+   * People removed from the workspace whom this project's managers may bring back: staff members
+   * and freelancers. Removed admins are left to the owner (bringing one back would restore admin
+   * rights).
+   */
+  app.get('/projects/:id/removed-people', { preHandler: signedIn }, async (request, reply) => {
+    const row = loadManageable(request, reply);
+    if (!row) return;
+    return personListSchema.parse(
+      db
+        .select({ id: users.id, name: users.name, email: users.email, role: memberships.role })
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(
+          and(
+            eq(memberships.workspaceId, request.auth!.workspaceId),
+            isNotNull(memberships.removedAt),
+            inArray(memberships.role, RESTORABLE_ROLES),
+          ),
+        )
+        .orderBy(asc(users.name))
+        .all(),
+    );
+  });
+
+  /**
+   * Brings back a removed person onto this project only: their account, email and history come
+   * back, their place on other projects does not. They sign in with their old password.
+   */
+  app.post('/projects/:id/members/restore', { preHandler: signedIn }, async (request, reply) => {
+    const row = loadManageable(request, reply);
+    if (!row) return;
+    const parsed = restoreProjectMemberRequestSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply);
+    const { userId, role, expiresAt } = parsed.data;
+    const target = db
+      .select({ role: memberships.role })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.workspaceId, request.auth!.workspaceId),
+          isNotNull(memberships.removedAt),
+          inArray(memberships.role, RESTORABLE_ROLES),
+        ),
+      )
+      .get();
+    if (!target) return sendError(reply, 404, 'not_found', 'Person not found');
+    const guest = target.role === 'guest';
+    if (guest && role === 'manager') {
+      return badRequest(reply, 'Freelancers can only be added as artists');
+    }
+    if (guest && !(expiresAt && expiresAt > Date.now())) {
+      return badRequest(reply, 'Choose a new end date in the future for this freelancer');
+    }
+    db.transaction((tx) => {
+      tx.update(memberships)
+        .set({
+          removedAt: null,
+          removedBy: null,
+          ...(guest && { expiresAt: new Date(expiresAt!) }),
+        })
+        .where(
+          and(
+            eq(memberships.userId, userId),
+            eq(memberships.workspaceId, request.auth!.workspaceId),
+          ),
+        )
+        .run();
+      tx.delete(projectMembers).where(eq(projectMembers.userId, userId)).run();
       tx.insert(projectMembers).values({ projectId: row.id, userId, role }).run();
       notify(tx, hub, {
         to: [userId],

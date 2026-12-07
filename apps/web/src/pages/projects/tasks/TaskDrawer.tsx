@@ -279,26 +279,38 @@ export function TaskDrawer({
             />
           </Field>
         </div>
-        <Field label="Repeats">
-          <Select
-            className="w-56"
-            value={task.recurrence ?? ''}
-            disabled={!canManage}
-            onChange={(e) =>
-              update.mutate({
-                id: task.id,
-                recurrence: e.target.value ? (e.target.value as Recurrence) : null,
-              })
-            }
-          >
-            <option value="">Does not repeat</option>
-            {RECURRENCES.map((r) => (
-              <option key={r} value={r}>
-                {RECURRENCE_LABEL[r]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="flex flex-wrap items-end gap-6">
+          <Field label="Repeats">
+            <Select
+              className="w-56"
+              value={task.recurrence ?? ''}
+              disabled={!canManage}
+              onChange={(e) =>
+                update.mutate({
+                  id: task.id,
+                  recurrence: e.target.value ? (e.target.value as Recurrence) : null,
+                })
+              }
+            >
+              <option value="">Does not repeat</option>
+              {RECURRENCES.map((r) => (
+                <option key={r} value={r}>
+                  {RECURRENCE_LABEL[r]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <label className="flex h-9 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={task.pinned}
+              disabled={!canManage}
+              onChange={(e) => update.mutate({ id: task.id, pinned: e.target.checked })}
+            />
+            Pin to the top
+          </label>
+        </div>
         <FormError message={errorText(update.error, setAssignees.error, remove.error)} />
 
         <fieldset>

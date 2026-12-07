@@ -20,6 +20,7 @@ const task = (id: string, title: string): Task => ({
   startAt: null,
   dueAt: null,
   recurrence: null,
+  pinned: false,
   sortKey: 1000,
   createdBy: 'u3',
   createdAt: 1,

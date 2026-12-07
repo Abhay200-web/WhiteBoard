@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { api } from '../lib/api';
+import { Icon } from './Icon';
 import { useNotificationInbox } from '../lib/notificationInbox';
 import { describeNotification } from '../lib/notificationText';
 import { formatDateTime } from '../pages/projects/format';
@@ -59,22 +60,26 @@ export function NotificationBell() {
   const items = inbox.data?.items ?? [];
   return (
     <div ref={box} className="relative">
-      <Button
-        variant="ghost"
+      <button
+        type="button"
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         aria-expanded={open}
+        title="Notifications"
         onClick={() => setOpen(!open)}
+        className="relative flex size-8 items-center justify-center rounded-md text-faint hover:bg-surface-2 hover:text-text"
       >
-        <span aria-hidden="true">🔔</span>
+        <Icon name="bell" />
         {unread > 0 && (
-          <span className="rounded-full bg-accent px-1.5 text-xs text-accent-fg">{unread}</span>
+          <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg">
+            {unread}
+          </span>
         )}
-      </Button>
+      </button>
       {open && (
         <div
           role="region"
           aria-label="Notifications"
-          className="absolute right-0 z-40 mt-2 w-80 rounded-md border border-line bg-surface p-2 shadow-lg"
+          className="absolute right-0 z-40 mt-2 w-80 rounded-[10.8px] bg-surface p-2 shadow-menu"
         >
           <div className="flex items-center justify-between px-2 pb-2">
             <span className="text-sm font-semibold">Notifications</span>

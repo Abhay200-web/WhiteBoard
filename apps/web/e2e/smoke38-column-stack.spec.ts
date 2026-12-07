@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Columns stack the cards dropped in them: the cards line up, move with the column, leave when
 // dragged out and are deleted with it. Runs after smoke37-rich-notes.spec.ts.
@@ -17,7 +17,7 @@ async function drag(page: Page, what: Locator, x: number, y: number) {
 
 test('cards dropped in a column stack, move with it and leave again', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Column stacks');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -27,7 +27,7 @@ test('cards dropped in a column stack, move with it and leave again', async ({ p
 
   const items = page.locator('[data-item]');
   const canvas = await box(page.getByRole('region', { name: 'Board canvas' }));
-  const done = () => page.getByText('Drag the background').click();
+  const done = () => page.getByLabel('Connection').click();
 
   await page.getByRole('button', { name: 'Column', exact: true }).click();
   await page.getByLabel('Column title').fill('Stack');

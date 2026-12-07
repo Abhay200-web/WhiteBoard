@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Phase D, time tracking, through the real UI: start and stop a timer on a task, and starting one
 // on a second task stops the first. Runs after smoke49-recurring.spec.ts.
@@ -10,7 +10,7 @@ test('a timer runs on one task at a time and the log keeps each run', async ({ p
   test.setTimeout(120_000);
   await signInOwner(page);
 
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Time story');
   await page.getByRole('button', { name: 'Create project' }).click();

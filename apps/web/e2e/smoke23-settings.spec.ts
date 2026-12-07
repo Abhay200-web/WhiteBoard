@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createInvite, join, signInOwner } from './helpers';
+import { createInvite, join, signInOwner, openProjects } from './helpers';
 
 // Phase C step 6, phase 2 (full settings), through the real UI: a member changes her name and
 // sign-in email, is refused an email someone else uses, picks the template new boards start from
@@ -50,7 +50,7 @@ test('settings save, survive a reload, and the default template starts new board
   await expect(vera.page.getByLabel('Send it from')).toHaveValue('9');
 
   // A new board in a project Vera is on starts on her default template.
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Settings story');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -59,7 +59,7 @@ test('settings save, survive a reload, and the default template starts new board
   await page.getByRole('button', { name: 'Add to project' }).click();
   await expect(page.getByRole('list', { name: 'Project members' })).toContainText('Vera Lind');
 
-  await vera.page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(vera.page);
   await vera.page.getByRole('link', { name: /Settings story/ }).click();
   await vera.page.getByRole('link', { name: 'Open board' }).click();
   await expect(vera.page.getByLabel('Connection')).toHaveText('Live', { timeout: 15_000 });

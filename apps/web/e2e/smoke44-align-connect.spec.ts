@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, openProjects } from './helpers';
 
 // Several cards at once: align them and connect them from the right-click menu, and move them with
 // the arrow keys. Runs after smoke43-paste-drop.spec.ts.
@@ -8,7 +8,7 @@ const box = async (what: Locator) => (await what.boundingBox())!;
 
 test('align, connect and nudge selected cards', async ({ page }) => {
   await signInOwner(page);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Align and connect');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -24,7 +24,7 @@ test('align, connect and nudge selected cards', async ({ page }) => {
   ] as const) {
     await page.mouse.dblclick(canvas.x + x, canvas.y + y);
     await page.getByLabel('Note text').fill(text);
-    await page.getByText('Drag the background').click();
+    await page.getByLabel('Connection').click();
   }
   const first = items.filter({ hasText: 'Left one' });
   const second = items.filter({ hasText: 'Right one' });

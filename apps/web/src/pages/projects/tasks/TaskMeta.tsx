@@ -10,6 +10,11 @@ export function TaskMeta({ task }: { task: Task }) {
   const { done, total } = task.subtaskCounts;
   return (
     <>
+      {task.pinned && (
+        <span className="text-muted" title="Pinned by a manager: kept at the top">
+          📌 Pinned
+        </span>
+      )}
       <span className="text-muted">
         {task.assignees.map((a) => a.name).join(', ') || 'Unassigned'}
       </span>

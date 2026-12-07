@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { signInOwner } from './helpers';
+import { signInOwner, moreTool, openProjects } from './helpers';
 
 // Step B5 through the real UI against a real Host: a task is put on the board, a column is linked to
 // the "In progress" status, and dropping the task card into that column moves the task on the kanban.
@@ -33,7 +33,7 @@ test('a task dropped on a column linked to a status moves the task on the kanban
   await signInOwner(page);
 
   // A project with one task, and its board.
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Task board story');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -46,13 +46,13 @@ test('a task dropped on a column linked to a status moves the task on the kanban
   // A column linked to "In progress".
   await page.getByRole('button', { name: 'Column', exact: true }).click();
   await page.getByLabel('Column title').fill('Doing');
-  await page.getByText('Drag the background').click();
+  await page.getByLabel('Connection').click();
   await page.getByText('Doing', { exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Link to In progress' }).click();
   await expect(page.getByText('Tasks dropped here become: In progress')).toBeVisible();
 
   // The task goes on the board. It starts in "To do".
-  await page.getByRole('button', { name: 'Task', exact: true }).click();
+  await moreTool(page, 'Task');
   await page.getByRole('button', { name: 'Logo concepts' }).click();
   const card = page.locator('[data-item]').filter({ hasText: 'Logo concepts' });
   await expect(card).toContainText('To do');
@@ -66,7 +66,7 @@ test('a task dropped on a column linked to a status moves the task on the kanban
   await expect(card).toContainText('In progress', { timeout: 15_000 });
 
   // The kanban shows the task under "In progress".
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openProjects(page);
   await page.getByRole('link', { name: /Task board story/ }).click();
   await page.getByRole('button', { name: 'Board' }).click();
   await expect(page.getByRole('region', { name: 'In progress' })).toContainText('Logo concepts');

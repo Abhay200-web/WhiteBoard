@@ -27,6 +27,7 @@ const myTask = (over: Partial<MyTask> = {}): MyTask => ({
   startAt: null,
   dueAt: null,
   recurrence: null,
+  pinned: false,
   sortKey: 1000,
   createdBy: 'u2',
   createdAt: 1,

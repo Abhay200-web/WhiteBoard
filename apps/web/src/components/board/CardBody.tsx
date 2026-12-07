@@ -17,7 +17,9 @@ import { Button } from '@whiteboard/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  headerOf,
   lineEnds,
+  STACK,
   addTableColumn,
   addTableRow,
   addTodoItem,
@@ -25,6 +27,7 @@ import {
   tableColumns,
 } from '../../lib/cards';
 import { fetchFileBlob } from '../../lib/files';
+import { videoEmbedUrl } from '../../lib/video';
 import { saveBlob, useFileLink } from '../FilePreview';
 import { CommentBody } from './CommentBody';
 import { DriveBody } from './DriveBody';
@@ -72,7 +75,7 @@ export function CardBody({
     case 'document':
       // A double-click opens the text in a dialog (see BoardCanvas); the card shows a summary.
       return (
-        <div className="flex h-full w-full flex-col justify-between gap-2 p-3 text-sm">
+        <div className="flex h-full w-full flex-col justify-between gap-2 p-3">
           <span className="flex min-w-0 items-start gap-2 font-medium">
             <span aria-hidden="true">▤</span>
             <span className="truncate">{card.title || 'Untitled document'}</span>
@@ -131,11 +134,11 @@ export function CardBody({
         );
       }
       return (
-        <div className="h-full w-full overflow-hidden text-sm [&_.tiptap]:px-2">
+        <div className="h-full w-full overflow-hidden pt-[22px] pr-[17.7px] pb-3 pl-[21.6px]">
           {card.text ? (
             <RichTextView value={written} />
           ) : (
-            <p className="p-2 text-muted">Double-click to write</p>
+            <p className="text-faint">Double-click to write</p>
           )}
         </div>
       );
@@ -189,7 +192,7 @@ export function CardBody({
       return (
         <div className="flex h-full w-full flex-col">
           <div className="min-h-0 flex-1" style={{ backgroundColor: card.color }} />
-          <div className="px-3 py-2 text-sm">
+          <div className="px-3 py-2">
             <p className="font-semibold">{card.color}</p>
             <p className="text-muted">{colourName(card.color)}</p>
           </div>
@@ -209,15 +212,21 @@ export function CardBody({
         );
       }
       return (
-        <div className="h-full w-full">
-          <p className="border-b border-line px-3 py-2 text-sm font-semibold">
+        <div className="relative h-full w-full pt-[17px] text-center">
+          {/* Where its cards sit, as in Milanote: a light grey area under the title. */}
+          <div
+            aria-hidden="true"
+            style={{ top: headerOf(card), left: STACK.pad, right: STACK.pad, bottom: STACK.pad }}
+            className="absolute bg-surface-2"
+          />
+          <p className="truncate px-3 font-serif lining-nums text-[15.3px] leading-5 font-semibold tracking-[-0.18px]">
             {card.title || 'Untitled column'}
           </p>
-          <p className="px-3 pt-1 text-xs text-muted">
+          <p className="px-3 text-[10.8px] text-faint">
             {stacked} {stacked === 1 ? 'card' : 'cards'}
           </p>
           {linkedStatus && (
-            <p className="px-3 pt-2 text-xs text-muted">
+            <p className="px-3 pt-1 text-[10.8px] text-faint">
               Tasks dropped here become: {linkedStatus}
             </p>
           )}
@@ -231,20 +240,72 @@ export function CardBody({
       return <ImageBody fileId={card.fileId} name={card.name} />;
     case 'file':
       return <FileBody fileId={card.fileId} name={card.name} />;
-    case 'link':
+    case 'link': {
+      const player = videoEmbedUrl(card.url);
+      if (player) {
+        return <VideoBody player={player} title={card.title || card.url} url={card.url} />;
+      }
       return (
         <a
           href={card.url}
           target="_blank"
           rel="noopener noreferrer"
           onPointerDown={(e) => e.stopPropagation()}
-          className="block h-full overflow-hidden p-3 text-sm"
+          className="block h-full overflow-hidden px-[17px] py-3.5"
         >
-          <span className="block font-medium">{card.title || card.url}</span>
+          <span className="block truncate text-[10.8px] text-faint">{hostOf(card.url)}</span>
+          <span className="mt-1 block font-semibold text-accent underline">
+            {card.title || card.url}
+          </span>
           {card.description && <span className="mt-1 block text-muted">{card.description}</span>}
         </a>
       );
+    }
   }
+}
+
+/** The site's address without "www.", for the grey line on a link card. */
+function hostOf(url: string) {
+  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url;
+}
+
+/**
+ * A video link, as in Milanote: the player, then the site and the title (the card is dragged by
+ * them once the player has the pointer). Nothing is loaded from the video site until Play is
+ * pressed.
+ */
+function VideoBody({ player, title, url }: { player: string; title: string; url: string }) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <div className="flex h-full flex-col">
+      <div className="relative min-h-0 flex-1 bg-[#1b2536]">
+        {playing ? (
+          <iframe
+            title={title}
+            src={`${player}?autoplay=1`}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="absolute inset-0 size-full border-0"
+          />
+        ) : (
+          <button
+            type="button"
+            aria-label={`Play ${title}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setPlaying(true)}
+            className="absolute inset-0 m-auto flex size-14 items-center justify-center rounded-full bg-black/70 text-xl text-white hover:bg-black/85"
+          >
+            <span aria-hidden="true">▶</span>
+          </button>
+        )}
+      </div>
+      <div className="px-[17px] py-2.5">
+        <p className="truncate text-[10.8px] text-faint">{hostOf(url)}</p>
+        <p className="truncate font-semibold text-accent underline">{title}</p>
+      </div>
+    </div>
+  );
 }
 
 const toggled = (items: readonly TodoItem[], index: number) =>
@@ -279,9 +340,9 @@ function TodoView({
   onToggle: (index: number) => void;
 }) {
   return (
-    <div className="h-full w-full overflow-hidden p-3 text-sm">
+    <div className="h-full w-full overflow-hidden pt-[18px] pr-[17.7px] pb-3 pl-[21.6px]">
       {title && <p className="truncate pb-2 font-semibold">{title}</p>}
-      {items.length === 0 && <p className="text-muted">Double-click to add to-dos</p>}
+      {items.length === 0 && <p className="text-faint">Double-click to add to-dos</p>}
       <ul className="flex flex-col gap-2">
         {items.map((item, i) => (
           <li key={i} className="flex items-start gap-2">
@@ -318,7 +379,7 @@ function TodoEditor({
 
   return (
     <div
-      className="flex h-full w-full flex-col gap-2 overflow-y-auto p-3 text-sm"
+      className="flex h-full w-full flex-col gap-2 overflow-y-auto p-3"
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === 'Escape') (e.target as HTMLElement).blur();
@@ -407,7 +468,7 @@ function NoteEditor({
 function TableView({ cells }: { cells: string[][] }) {
   const columns = tableColumns(cells);
   return (
-    <table className="h-full w-full border-collapse text-sm">
+    <table className="h-full w-full border-collapse">
       <tbody>
         {cells.map((row, r) => (
           <tr key={r}>
@@ -451,7 +512,7 @@ function TableEditor({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
       }}
     >
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full border-collapse">
         <tbody>
           {draft.map((row, r) => (
             <tr key={r}>
@@ -512,7 +573,7 @@ function SketchView({
 }) {
   if (strokes.length === 0) {
     return (
-      <p className="flex h-full w-full items-center justify-center text-sm text-muted">
+      <p className="flex h-full w-full items-center justify-center text-muted">
         Double-click to draw
       </p>
     );
@@ -694,7 +755,7 @@ function SwatchEditor({ color, onCommit }: { color: string; onCommit: (value: st
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        className="w-full bg-transparent px-1 py-2 text-sm font-semibold outline-none"
+        className="w-full bg-transparent px-1 py-2 font-semibold outline-none"
       />
     </div>
   );
@@ -728,7 +789,7 @@ function TextEditor({
       className={
         heading
           ? 'h-full w-full bg-transparent px-2 font-serif text-2xl font-semibold outline-none'
-          : 'w-full bg-transparent px-3 py-2 text-sm font-semibold outline-none'
+          : 'w-full bg-transparent px-3 py-2 font-semibold outline-none'
       }
     />
   );
@@ -782,7 +843,7 @@ function LineBody({ card }: { card: Extract<Card, { kind: 'line' }> }) {
 
 function ImageBody({ fileId, name }: { fileId: string; name: string }) {
   const link = useFileLink(fileId, true);
-  if (!link.data) return <p className="p-2 text-sm text-muted">Loading picture…</p>;
+  if (!link.data) return <p className="p-2 text-muted">Loading picture…</p>;
   return (
     <img
       src={link.data.url}
@@ -795,7 +856,7 @@ function ImageBody({ fileId, name }: { fileId: string; name: string }) {
 
 function FileBody({ fileId, name }: { fileId: string; name: string }) {
   return (
-    <div className="flex h-full flex-col justify-between gap-2 p-3 text-sm">
+    <div className="flex h-full flex-col justify-between gap-2 p-3">
       <span className="truncate font-medium">{name}</span>
       <Button
         variant="secondary"

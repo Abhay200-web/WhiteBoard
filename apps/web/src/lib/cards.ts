@@ -43,7 +43,8 @@ export const canStack = (card: Card) => card.kind !== 'column' && card.kind !== 
 
 const bySlot = (a: Card, b: Card) => (a.slot ?? 0) - (b.slot ?? 0);
 
-const headerOf = (column: ColumnCard) => STACK.header + (column.statusId ? STACK.status : 0);
+/** How far down a column its first card goes: below the title, count and any status line. */
+export const headerOf = (column: ColumnCard) => STACK.header + (column.statusId ? STACK.status : 0);
 
 /** The cards stacked in a column, top first. */
 export function columnMembers(cards: readonly Card[], columnId: string): Card[] {

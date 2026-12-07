@@ -4,10 +4,10 @@ export type Theme = 'system' | 'light' | 'dark';
 
 const KEY = 'wb.theme';
 
-/** The choice kept on this PC or browser; anything else means "follow the system". */
+/** The choice kept on this PC or browser. Light when nothing was chosen, as in Milanote. */
 export function readTheme(): Theme {
   const stored = readStored(KEY);
-  return stored === 'light' || stored === 'dark' ? stored : 'system';
+  return stored === 'system' || stored === 'dark' ? stored : 'light';
 }
 
 export function applyTheme(theme: Theme): void {
@@ -16,6 +16,6 @@ export function applyTheme(theme: Theme): void {
 }
 
 export function saveTheme(theme: Theme): void {
-  writeStored(KEY, theme === 'system' ? null : theme);
+  writeStored(KEY, theme === 'light' ? null : theme);
   applyTheme(theme);
 }

@@ -1,3 +1,4 @@
+import { Color, TextStyle } from '@tiptap/extension-text-style';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { useEffect, useId, useState } from 'react';
@@ -5,7 +6,19 @@ import { useEffect, useId, useState } from 'react';
 /** A ProseMirror document as stored on the Host (JSON). */
 export type RichTextDoc = Record<string, unknown>;
 
-const extensions = [StarterKit.configure({ link: { openOnClick: false } })];
+const extensions = [StarterKit.configure({ link: { openOnClick: false } }), TextStyle, Color];
+
+/** Text colours offered by the toolbar: mid tones that read on light and dark cards. */
+const TEXT_COLOURS: ReadonlyArray<readonly [string, string]> = [
+  ['Grey', '#8a8a8a'],
+  ['Red', '#e5484d'],
+  ['Orange', '#f76b15'],
+  ['Yellow', '#d6a400'],
+  ['Green', '#30a46c'],
+  ['Blue', '#0090ff'],
+  ['Purple', '#8e4ec6'],
+  ['Pink', '#d6409f'],
+];
 
 /** Emoji that can be typed into a document from its toolbar. */
 const EMOJI = ['👍', '✅', '❓', '🎯', '💡'];
@@ -98,6 +111,51 @@ function LinkControl({ editor }: { editor: Editor }) {
   );
 }
 
+/** Text colour: a row of swatches that colour the selected text, and "Default" to take it off. */
+function ColourControl({ editor }: { editor: Editor }) {
+  const [open, setOpen] = useState(false);
+  const current = editor.getAttributes('textStyle').color as string | undefined;
+  return (
+    <>
+      <ToolbarButton
+        label="Text colour"
+        active={open || !!current}
+        onClick={() => setOpen(!open)}
+      />
+      {open && (
+        <div role="group" aria-label="Text colour" className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={!current}
+            className="rounded px-2 py-1 text-xs font-medium text-muted hover:bg-surface-2"
+            onClick={() => {
+              editor.chain().focus().unsetColor().run();
+              setOpen(false);
+            }}
+          >
+            Default
+          </button>
+          {TEXT_COLOURS.map(([name, hex]) => (
+            <button
+              key={hex}
+              type="button"
+              aria-label={name}
+              aria-pressed={current === hex}
+              title={name}
+              className="size-5 rounded-full border border-line aria-pressed:outline-2 aria-pressed:outline-accent"
+              style={{ backgroundColor: hex }}
+              onClick={() => {
+                editor.chain().focus().setColor(hex).run();
+                setOpen(false);
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * Mention: inserts "@Name" for someone on the project. The text is only text: nobody is told by
  * this (the mention notice is for comments and task comments).
@@ -161,6 +219,7 @@ function Toolbar({ editor, mentionNames }: { editor: Editor; mentionNames?: stri
         active={editor.isActive('orderedList')}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
       />
+      <ColourControl editor={editor} />
       <LinkControl editor={editor} />
       {mentionNames && <MentionControl editor={editor} names={mentionNames} />}
       {mentionNames &&

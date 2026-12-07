@@ -5,7 +5,9 @@ import { useState, type DragEvent } from 'react';
 import { StatusDot } from './StatusDot';
 import { TaskMeta } from './TaskMeta';
 
-const bySortKey = (a: Task, b: Task) => a.sortKey - b.sortKey;
+/** Pinned tasks before the others; ties are left to the next sort. */
+export const pinnedFirst = (a: Task, b: Task) => Number(b.pinned) - Number(a.pinned);
+const bySortKey = (a: Task, b: Task) => pinnedFirst(a, b) || a.sortKey - b.sortKey;
 
 /** Sort key that puts a card before `target` in `column`, or at its end without a target. */
 function sortKeyFor(column: Task[], target: Task | undefined): number {
@@ -44,10 +46,17 @@ export function TaskBoard({
     event.stopPropagation();
     setDragging(null);
     if (!dragging || !accepts(status) || target?.id === dragging.id) return;
+    // A card is placed among the cards of its own kind (pinned or not). Dropped on the other
+    // kind, it goes to the edge of its own group nearest them: a pinned card to the end of the
+    // pinned ones, another card to the top of the unpinned ones.
     const column = tasks
-      .filter((t) => t.statusId === status.id && t.id !== dragging.id)
+      .filter(
+        (t) => t.statusId === status.id && t.id !== dragging.id && t.pinned === dragging.pinned,
+      )
       .sort(bySortKey);
-    onMove(dragging, status.id, sortKeyFor(column, target));
+    const sameKind = !target || target.pinned === dragging.pinned;
+    const before = sameKind ? target : dragging.pinned ? undefined : column[0];
+    onMove(dragging, status.id, sortKeyFor(column, before));
   }
 
   return (

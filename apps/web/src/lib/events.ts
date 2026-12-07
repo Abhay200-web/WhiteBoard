@@ -78,6 +78,9 @@ export function useLiveEvents(signedIn: boolean): LiveStatus {
             break;
           case 'notification':
             void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            // Being added to a project arrives as a notification: Home and the project list
+            // must show it at once, not after their cached copy goes stale.
+            void queryClient.invalidateQueries({ queryKey: ['projects'] });
             break;
           case 'task.changed':
             reloadTask(queryClient, event.data.projectId, event.data.taskId);
