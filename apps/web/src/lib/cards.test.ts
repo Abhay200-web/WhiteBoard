@@ -30,6 +30,7 @@ import {
   writeCard,
   orderCard,
   toggleReaction,
+  stackColumns,
 } from './cards';
 
 const note: Card = { id: 'n1', kind: 'note', x: 10, y: 20, width: 200, height: 120, text: 'Hi' };
@@ -523,5 +524,30 @@ describe('labels', () => {
     const before = below();
     setLabel(doc, ['a'], 'Idea', true);
     expect(below() - before).toBe(STACK.under);
+  });
+});
+
+describe('a collapsed column', () => {
+  const column: Card = {
+    id: 'col',
+    kind: 'column',
+    x: 0,
+    y: 0,
+    width: 300,
+    height: 400,
+    title: 'Ideas',
+  };
+  const inside: Card = { ...note, columnId: 'col', x: 0, y: 0 };
+
+  it('shows its title only, and hides the cards stacked in it', () => {
+    const open = stackColumns([column, inside]);
+    expect(open.map((c) => c.id)).toEqual(['col', 'n1']);
+    const openColumn = open.find((c) => c.id === 'col')!;
+    expect(openColumn.height).toBeGreaterThan(40);
+
+    const shut = stackColumns([{ ...column, collapsed: true }, inside]);
+    expect(shut.map((c) => c.id)).toEqual(['col']);
+    const shutColumn = shut.find((c) => c.id === 'col')!;
+    expect(shutColumn.height).toBeLessThan(openColumn.height);
   });
 });

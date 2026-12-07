@@ -135,7 +135,7 @@ All of this is merged into `develop`. Details, tests and per-step gaps are in `P
 
 The owner decided on 2026-11-27 that the three-PC run, the tag and the real-Host install wait until the code is complete.
 
-**Deliberately never built (local app, no paid services):** plans and billing, client portal and public links, mobile app, web clipper, Slack/Google integrations.
+**Deliberately never built (local app, no paid services):** plans and billing, client portal and public links, mobile app, web clipper, Slack integration. Google Drive storage is now planned (decision 2026-12-06, see PROGRESS.md "Resume here").
 
 ---
 

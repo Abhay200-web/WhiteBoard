@@ -30,6 +30,7 @@ import { AddTitleForm } from './AddTitleForm';
 import { patchTask, tasksKey, useUpdateTask } from './queries';
 import { TaskComments, TaskHistory } from './TaskActivity';
 import { TaskDependencies } from './TaskDependencies';
+import { TaskTime } from './TaskTime';
 import { TaskDeliverables } from './TaskDeliverables';
 
 /**
@@ -355,6 +356,11 @@ export function TaskDrawer({
         <div>
           <h3 className="mb-1.5 text-sm font-medium">Dependencies</h3>
           <TaskDependencies task={task} projectId={project.id} canManage={canManage} />
+        </div>
+
+        <div>
+          <h3 className="mb-1.5 text-sm font-medium">Time</h3>
+          <TaskTime taskId={task.id} />
         </div>
 
         <div>

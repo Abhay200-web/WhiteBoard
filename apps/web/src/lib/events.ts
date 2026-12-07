@@ -21,6 +21,7 @@ function reloadTask(queryClient: QueryClient, projectId: string, taskId: string)
     ['tasks', projectId],
     ['dependencies', projectId], // the timeline's arrows
     ['task-dependencies', taskId], // "Waits for" in the task drawer
+    ['task-time', taskId], // the time log in the task drawer
     ['report', projectId], // the project dashboard
     ['task', taskId], // a task card on a board
     ['subtasks', taskId],

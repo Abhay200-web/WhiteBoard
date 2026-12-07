@@ -1,4 +1,10 @@
-import { apiErrorSchema, fileSchema, type FileInfo } from '@whiteboard/core';
+import {
+  apiErrorSchema,
+  driveItemSchema,
+  fileSchema,
+  type DriveItem,
+  type FileInfo,
+} from '@whiteboard/core';
 
 import { api, ApiError, getHostUrl, getToken, setToken } from './api';
 
@@ -12,11 +18,21 @@ interface UploadControls {
  * progress. Rejects with `ApiError` (so the uploader can show the Host's message) or an
  * `AbortError` when cancelled.
  */
-export function uploadFile(file: File, { onProgress, signal }: UploadControls): Promise<FileInfo> {
+interface Parser<T> {
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
+}
+
+/** Posts one file as multipart and parses the Host's answer with `schema`. */
+function postFile<T>(
+  path: string,
+  file: File,
+  { onProgress, signal }: UploadControls,
+  schema: Parser<T>,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new DOMException('Cancelled', 'AbortError'));
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${getHostUrl()}/files`);
+    xhr.open('POST', `${getHostUrl()}${path}`);
     const token = getToken();
     if (token) xhr.setRequestHeader('authorization', `Bearer ${token}`);
 
@@ -31,7 +47,7 @@ export function uploadFile(file: File, { onProgress, signal }: UploadControls): 
         // not JSON
       }
       if (xhr.status >= 200 && xhr.status < 300) {
-        const parsed = fileSchema.safeParse(json);
+        const parsed = schema.safeParse(json);
         return parsed.success
           ? resolve(parsed.data)
           : reject(new ApiError(xhr.status, 'bad_response', 'Unexpected answer from the Host'));
@@ -58,6 +74,28 @@ export function uploadFile(file: File, { onProgress, signal }: UploadControls): 
 }
 
 /** Adds an uploaded file to a project, so everyone on it can see it. Managers and admins only. */
+/**
+ * Uploads one file with `POST /files`. Rejects with `ApiError` (so the uploader can show the
+ * Host's message) or an `AbortError` when cancelled.
+ */
+export function uploadFile(file: File, controls: UploadControls): Promise<FileInfo> {
+  return postFile('/files', file, controls, fileSchema);
+}
+
+/** Uploads one file into a Google Drive folder, through the Host. */
+export function uploadToDrive(
+  folderId: string,
+  file: File,
+  controls: UploadControls,
+): Promise<DriveItem> {
+  return postFile(
+    `/drive/files?folderId=${encodeURIComponent(folderId)}`,
+    file,
+    controls,
+    driveItemSchema,
+  );
+}
+
 export const attachToProject = (projectId: string, fileId: string) =>
   api(`/projects/${projectId}/files`, { method: 'POST', body: { fileId, kind: 'reference' } });
 

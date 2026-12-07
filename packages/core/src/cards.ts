@@ -12,6 +12,8 @@ export const CARD_KINDS = [
   'note',
   'heading',
   'swatch',
+  'sketch',
+  'drive',
   'comment',
   'image',
   'file',
@@ -88,6 +90,36 @@ export const swatchCardSchema = z.object({
   color: z.string().regex(HEX_COLOUR),
 });
 
+/** Limits on a sketch: strokes per card and points per stroke. Checked when the card is read. */
+export const SKETCH_MAX_STROKES = 500;
+export const SKETCH_MAX_POINTS = 5000;
+
+/** One pen stroke of a sketch card. Points are in the card's own coordinates (0 to its width and height). */
+export const sketchStrokeSchema = z.object({
+  color: z.string().regex(HEX_COLOUR),
+  points: z
+    .array(z.tuple([z.number(), z.number()]))
+    .min(1)
+    .max(SKETCH_MAX_POINTS),
+});
+export type SketchStroke = z.infer<typeof sketchStrokeSchema>;
+
+/** A free drawing: the strokes drawn on it, each one a colour and its points. */
+export const sketchCardSchema = z.object({
+  ...place,
+  kind: z.literal('sketch'),
+  strokes: z.array(sketchStrokeSchema).max(SKETCH_MAX_STROKES),
+});
+
+/** A file in Google Drive, shown on the board. The bytes stay in Drive; the Host streams them. */
+export const driveCardSchema = z.object({
+  ...place,
+  kind: z.literal('drive'),
+  fileId: z.string().min(1).max(200),
+  name: z.string().max(300),
+  mimeType: z.string().max(200),
+});
+
 /** One reply in a comment card's thread. The author's name is kept as written at the time. */
 export const cardReplySchema = z.object({
   id: z.string().min(1),
@@ -138,6 +170,8 @@ export const columnCardSchema = z.object({
   title: z.string().max(120),
   /** A task status this column stands for: a task dropped here moves to that status. Optional. */
   statusId: z.string().min(1).nullish(),
+  /** Collapsed: only its title shows, and the cards stacked in it are hidden. */
+  collapsed: z.boolean().optional(),
 });
 
 /** A task from the project, shown on the board. Its details are read from the task itself. */
@@ -204,6 +238,8 @@ export const cardSchema = z.discriminatedUnion('kind', [
   noteCardSchema,
   headingCardSchema,
   swatchCardSchema,
+  sketchCardSchema,
+  driveCardSchema,
   commentCardSchema,
   imageCardSchema,
   fileCardSchema,

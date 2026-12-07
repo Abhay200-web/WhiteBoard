@@ -66,6 +66,8 @@ export function stackColumns(cards: readonly Card[]): Card[] {
     if (stacked(card)) return [];
     if (card.columnId) return [{ ...card, columnId: null }];
     if (card.kind !== 'column' || card.unsorted) return [card];
+    // A collapsed column shows its title only; its cards stay hidden until it is expanded.
+    if (card.collapsed) return [{ ...card, height: headerOf(card) }];
     let y = card.y + headerOf(card);
     const inside = columnMembers(members, card.id).map((member) => {
       const shown = { ...member, x: card.x + STACK.pad, y, width: card.width - 2 * STACK.pad };

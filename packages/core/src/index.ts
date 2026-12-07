@@ -26,5 +26,7 @@ export * from './search';
 export * from './dependencies';
 export * from './recurrence';
 export * from './ics';
+export * from './drive';
 export * from './tasks';
+export * from './time';
 export * from './update';

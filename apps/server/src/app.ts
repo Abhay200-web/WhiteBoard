@@ -10,6 +10,7 @@ import { backupRoutes } from './routes/backups';
 import { onEventsConnection } from './routes/events';
 import { createCollab, type CollabOptions } from './realtime/collab';
 import { routeUpgrades } from './realtime/router';
+import { driveRoutes } from './routes/drive';
 import { fileRoutes } from './routes/files';
 import { hostRoutes } from './routes/host';
 import { updateRoutes } from './routes/update';
@@ -31,6 +32,7 @@ import { fingerprintOf } from './tls';
 import { statusRoutes } from './routes/statuses';
 import { dependencyRoutes } from './routes/dependencies';
 import { taskRoutes } from './routes/tasks';
+import { timeRoutes } from './routes/time';
 
 export interface AppOptions {
   db: Db;
@@ -95,6 +97,7 @@ export function buildApp({
   app.register(inviteRoutes, { db, rateLimit: authRateLimit });
   app.register(memberRoutes, { db, hub });
   app.register(fileRoutes, { db, dataDir });
+  app.register(driveRoutes, { db, dataDir });
   app.register(backupRoutes, { db, dataDir });
   app.register(notificationRoutes, { db });
   app.register(projectRoutes, { db, hub });
@@ -110,6 +113,7 @@ export function buildApp({
   app.register(statusRoutes, { db, hub });
   app.register(taskRoutes, { db, hub });
   app.register(dependencyRoutes, { db, hub });
+  app.register(timeRoutes, { db, hub });
   app.register(deliverableRoutes, { db, hub });
   app.register(pinRoutes, { db });
   app.register(activityRoutes, { db, hub });

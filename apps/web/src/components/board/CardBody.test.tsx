@@ -31,6 +31,7 @@ function editSwatch(onText = vi.fn(), onDoneEditing = vi.fn()) {
       onCells={() => {}}
       onTodo={() => {}}
       onNote={() => {}}
+      onStrokes={() => {}}
       onDoneEditing={onDoneEditing}
     />,
   );
@@ -50,6 +51,7 @@ function renderTodo(editing: boolean) {
       onCells={() => {}}
       onTodo={onTodo}
       onNote={() => {}}
+      onStrokes={() => {}}
       onDoneEditing={() => {}}
     />,
   );
