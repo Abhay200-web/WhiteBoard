@@ -260,6 +260,8 @@ export function BoardCanvas({
   const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
+  /** The place in the left toolbar where a note being written draws its text tools. */
+  const [textTools, setTextTools] = useState<HTMLElement | null>(null);
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
@@ -1324,6 +1326,15 @@ export function BoardCanvas({
             open: panel === 'trash',
             onToggle: () => setPanel((open) => (open === 'trash' ? null : 'trash')),
           }}
+          text={
+            editing && cardsById.get(editing)?.kind === 'note'
+              ? {
+                  slot: setTextTools,
+                  // Focus leaving the note saves it and ends the writing.
+                  onBack: () => (document.activeElement as HTMLElement | null)?.blur(),
+                }
+              : undefined
+          }
         />
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -1523,8 +1534,8 @@ export function BoardCanvas({
                       style={{
                         left: at.x - around,
                         top: at.y - around,
-                        // A note being written is given room for its formatting buttons.
-                        width: Math.max(shape.width * view.zoom + 2 * around, writing ? 340 : 0),
+                        width: shape.width * view.zoom + 2 * around,
+                        // A note being written is given room to write in.
                         height: Math.max(shape.height * view.zoom + 2 * around, writing ? 240 : 0),
                         // A card being dragged passes over the columns, not under them.
                         zIndex: writing ? 10 : preview.has(shape.id) ? 5 : undefined,
@@ -1539,7 +1550,9 @@ export function BoardCanvas({
                           !placement &&
                           !(card?.kind === 'heading' && !isSelected) &&
                           'bg-surface shadow-card',
-                        !isLine && isSelected && 'ring-2 ring-select',
+                        !isLine && isSelected && !writing && 'ring-2 ring-select',
+                        // A note being written has a dark outline, as in Milanote.
+                        writing && 'ring-2 ring-text',
                         attaching.includes(shape.id) && 'ring-4 ring-select',
                         dropBoard === shape.id && 'ring-4 ring-select',
                       )}
@@ -1581,6 +1594,7 @@ export function BoardCanvas({
                             card.kind === 'column' ? columnMembers(cards, card.id).length : 0
                           }
                           editing={editing === card.id}
+                          textTools={writing ? textTools : undefined}
                           onText={(value) => {
                             const patch = editField(card, value);
                             if (patch) patchCard(doc, card.id, patch);

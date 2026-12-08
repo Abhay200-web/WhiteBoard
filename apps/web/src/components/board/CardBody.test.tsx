@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Card } from '@whiteboard/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -116,5 +116,47 @@ describe('colour card editor', () => {
 
     await user.click(document.body);
     expect(onText).toHaveBeenCalledWith('blue');
+  });
+});
+
+describe('note being written on a board', () => {
+  it('draws its text tools in the given place, and pressing them does not end the writing', async () => {
+    const user = userEvent.setup();
+    const tools = document.createElement('div');
+    document.body.append(tools);
+    const onNote = vi.fn();
+    const onDoneEditing = vi.fn();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <CardBody
+          card={{ ...place, kind: 'note', text: 'Plan' }}
+          boardId="b1"
+          projectId="p1"
+          editing
+          textTools={tools}
+          onText={() => {}}
+          onThread={() => {}}
+          onCells={() => {}}
+          onTodo={() => {}}
+          onNote={onNote}
+          onStrokes={() => {}}
+          onDoneEditing={onDoneEditing}
+        />
+      </>,
+    );
+    const box = await screen.findByRole('textbox', { name: 'Note text' });
+    const toolbar = await screen.findByRole('toolbar', { name: 'Formatting' });
+    expect(tools).toContainElement(toolbar);
+
+    await user.click(screen.getByRole('button', { name: 'Text style' }));
+    await user.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(onDoneEditing).not.toHaveBeenCalled();
+    await waitFor(() => expect(box).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(onDoneEditing).toHaveBeenCalledOnce();
+    expect(onNote).toHaveBeenCalledOnce();
+    tools.remove();
   });
 });
