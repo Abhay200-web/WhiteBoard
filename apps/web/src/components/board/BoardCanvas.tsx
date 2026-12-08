@@ -44,6 +44,7 @@ import { useNavigate } from 'react-router';
 import type * as Y from 'yjs';
 
 import { useAuth } from '../../auth/AuthProvider';
+import { TopBarRow } from '../../layouts/TopBarTrail';
 import { api, errorText } from '../../lib/api';
 import { boardPng, pictureBounds, type PictureTask } from '../../lib/boardPicture';
 import { useDocVersion } from '../../lib/boardSync';
@@ -1327,82 +1328,84 @@ export function BoardCanvas({
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!presenting && (
-          <div className="relative flex h-10 shrink-0 items-center gap-3 px-4">
-            <div className="flex min-w-0 items-center gap-3">{status}</div>
-            <h1 className="pointer-events-none absolute inset-x-0 mx-auto w-fit max-w-[40%] truncate text-center font-serif text-[19.8px] lining-nums font-semibold">
-              {title}
-            </h1>
-            <div className="ml-auto flex items-center gap-1 text-[10.8px]">
-              {aside}
-              <button
-                type="button"
-                aria-label="Undo"
-                title="Undo"
-                disabled={undo.undoStack.length === 0}
-                onClick={() => undo.undo()}
-                className={HEADER_ICON}
-              >
-                <HeaderIcon d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2" />
-              </button>
-              <button
-                type="button"
-                aria-label="Redo"
-                title="Redo"
-                disabled={undo.redoStack.length === 0}
-                onClick={() => undo.redo()}
-                className={HEADER_ICON}
-              >
-                <HeaderIcon d="M15 7l4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2" />
-              </button>
-              <MenuButton label="Export ▾" className={HEADER_TEXT}>
-                {(close) => (
-                  <>
-                    <MenuCommand
-                      disabled={picture.isPending}
-                      onClick={() => {
-                        close();
-                        picture.mutate();
-                      }}
-                    >
-                      Download PNG
-                    </MenuCommand>
-                    {user?.role !== 'guest' && (
+          <TopBarRow>
+            <div className="relative flex h-[41px] shrink-0 items-center gap-3 px-4">
+              <div className="flex min-w-0 items-center gap-3">{status}</div>
+              <h1 className="pointer-events-none absolute inset-x-0 mx-auto w-fit max-w-[40%] truncate text-center font-serif text-[19.8px] lining-nums font-semibold">
+                {title}
+              </h1>
+              <div className="ml-auto flex items-center gap-1 text-[10.8px]">
+                {aside}
+                <button
+                  type="button"
+                  aria-label="Undo"
+                  title="Undo"
+                  disabled={undo.undoStack.length === 0}
+                  onClick={() => undo.undo()}
+                  className={HEADER_ICON}
+                >
+                  <HeaderIcon d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Redo"
+                  title="Redo"
+                  disabled={undo.redoStack.length === 0}
+                  onClick={() => undo.redo()}
+                  className={HEADER_ICON}
+                >
+                  <HeaderIcon d="M15 7l4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2" />
+                </button>
+                <MenuButton label="Export ▾" className={HEADER_TEXT}>
+                  {(close) => (
+                    <>
+                      <MenuCommand
+                        disabled={picture.isPending}
+                        onClick={() => {
+                          close();
+                          picture.mutate();
+                        }}
+                      >
+                        Download PNG
+                      </MenuCommand>
+                      {user?.role !== 'guest' && (
+                        <MenuCommand
+                          onClick={() => {
+                            close();
+                            setDialog('template');
+                          }}
+                        >
+                          Save as template
+                        </MenuCommand>
+                      )}
+                    </>
+                  )}
+                </MenuButton>
+                <MenuButton label="View ▾" className={HEADER_TEXT}>
+                  {(close) => (
+                    <>
                       <MenuCommand
                         onClick={() => {
                           close();
-                          setDialog('template');
+                          startPresenting();
                         }}
                       >
-                        Save as template
+                        Present
                       </MenuCommand>
-                    )}
-                  </>
-                )}
-              </MenuButton>
-              <MenuButton label="View ▾" className={HEADER_TEXT}>
-                {(close) => (
-                  <>
-                    <MenuCommand
-                      onClick={() => {
-                        close();
-                        startPresenting();
-                      }}
-                    >
-                      Present
-                    </MenuCommand>
-                    <MenuCommand
-                      onClick={() => {
-                        close();
-                        setDialog('shortcuts');
-                      }}
-                    >
-                      Shortcuts
-                    </MenuCommand>
-                  </>
-                )}
-              </MenuButton>
+                      <MenuCommand
+                        onClick={() => {
+                          close();
+                          setDialog('shortcuts');
+                        }}
+                      >
+                        Shortcuts
+                      </MenuCommand>
+                    </>
+                  )}
+                </MenuButton>
+              </div>
             </div>
-          </div>
+          </TopBarRow>
         )}
         {errorText(moveTask.error) && (
           <p role="alert" className="text-sm text-danger">
