@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Card } from '@whiteboard/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -150,6 +150,12 @@ describe('note being written on a board', () => {
     expect(tools).toContainElement(toolbar);
 
     await user.click(screen.getByRole('button', { name: 'Text style' }));
+    // Milanote's six text colours.
+    expect(
+      within(screen.getByRole('group', { name: 'Text colour' }))
+        .getAllByRole('button')
+        .map((swatch) => swatch.getAttribute('aria-label')),
+    ).toEqual(['Default', 'Blue', 'Green', 'Orange', 'Red', 'Grey']);
     await user.click(screen.getByRole('button', { name: 'Heading' }));
     expect(onDoneEditing).not.toHaveBeenCalled();
     await waitFor(() => expect(box).toHaveFocus());

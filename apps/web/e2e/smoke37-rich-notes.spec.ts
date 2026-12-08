@@ -43,7 +43,7 @@ test('write a formatted note and see it live in a second window', async ({ page,
   const note = page.locator('[data-item]');
   await expect(note.locator('strong')).toHaveText(['Urgent', 'now']);
   await expect(note.locator('span[style*="color"]')).toHaveText('now');
-  await expect(note.locator('span[style*="color"]')).toHaveCSS('color', 'rgb(229, 72, 77)');
+  await expect(note.locator('span[style*="color"]')).toHaveCSS('color', 'rgb(245, 41, 41)');
   await expect(note.locator('li')).toContainText('Sketch');
   await expect(note.locator('ul')).toHaveCSS('list-style-type', 'disc');
 

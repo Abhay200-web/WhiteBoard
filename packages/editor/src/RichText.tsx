@@ -8,16 +8,13 @@ export type RichTextDoc = Record<string, unknown>;
 
 const extensions = [StarterKit.configure({ link: { openOnClick: false } }), TextStyle, Color];
 
-/** Text colours offered by the toolbar: mid tones that read on light and dark cards. */
+/** Text colours offered by the toolbar: Milanote's five, after "Default" (the theme's text colour). */
 const TEXT_COLOURS: ReadonlyArray<readonly [string, string]> = [
-  ['Grey', '#8a8a8a'],
-  ['Red', '#e5484d'],
-  ['Orange', '#f76b15'],
-  ['Yellow', '#d6a400'],
-  ['Green', '#30a46c'],
-  ['Blue', '#0090ff'],
-  ['Purple', '#8e4ec6'],
-  ['Pink', '#d6409f'],
+  ['Blue', '#4ebafd'],
+  ['Green', '#4eb85a'],
+  ['Orange', '#ff8d22'],
+  ['Red', '#f52929'],
+  ['Grey', '#5f6672'],
 ];
 
 /** Emoji that can be typed into a document from its toolbar. */
@@ -158,22 +155,25 @@ function LinkControl({ editor, layout }: { editor: Editor; layout: Layout }) {
   );
 }
 
-/** Swatches that colour the selected text, and "Default" to take the colour off. */
+const SWATCH =
+  'size-5 rounded-full border border-line aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-accent';
+
+/** Swatches that colour the selected text; the first, "Default", takes the colour off. */
 function ColourSwatches({ editor, onDone }: { editor: Editor; onDone: () => void }) {
   const current = editor.getAttributes('textStyle').color as string | undefined;
   return (
     <div role="group" aria-label="Text colour" className="flex items-center gap-1">
       <button
         type="button"
+        aria-label="Default"
         aria-pressed={!current}
-        className="rounded px-2 py-1 text-xs font-medium text-muted hover:bg-surface-2"
+        title="Default"
+        className={SWATCH + ' bg-text'}
         onClick={() => {
           editor.chain().focus().unsetColor().run();
           onDone();
         }}
-      >
-        Default
-      </button>
+      />
       {TEXT_COLOURS.map(([name, hex]) => (
         <button
           key={hex}
@@ -181,7 +181,7 @@ function ColourSwatches({ editor, onDone }: { editor: Editor; onDone: () => void
           aria-label={name}
           aria-pressed={current === hex}
           title={name}
-          className="size-5 rounded-full border border-line aria-pressed:outline-2 aria-pressed:outline-accent"
+          className={SWATCH}
           style={{ backgroundColor: hex }}
           onClick={() => {
             editor.chain().focus().setColor(hex).run();
