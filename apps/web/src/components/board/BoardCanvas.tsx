@@ -846,10 +846,22 @@ export function BoardCanvas({
     setSelected(new Set(everything.map((s) => s.id)));
   }
 
+  /**
+   * Writes a new card, as its own undo step; one dropped from the toolbar onto a column joins it,
+   * as a moved card does.
+   */
+  function writeNew(card: Card, dropped: boolean) {
+    undo.stopCapturing();
+    doc.transact(() => {
+      writeCard(doc, card);
+      if (dropped) dropCards(doc, [card]);
+    });
+  }
+
   function addNote(at?: Point) {
     const { width, height } = SIZE.note;
     const id = crypto.randomUUID();
-    writeCard(doc, { id, kind: 'note', ...centreFor(width, height, at), width, height, text: '' });
+    writeNew({ id, kind: 'note', ...centreFor(width, height, at), width, height, text: '' }, !!at);
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -904,14 +916,10 @@ export function BoardCanvas({
   function addComment(at?: Point) {
     const { width, height } = SIZE.comment;
     const id = crypto.randomUUID();
-    writeCard(doc, {
-      id,
-      kind: 'comment',
-      ...centreFor(width, height, at),
-      width,
-      height,
-      thread: [],
-    });
+    writeNew(
+      { id, kind: 'comment', ...centreFor(width, height, at), width, height, thread: [] },
+      !!at,
+    );
     setSelected(new Set([id]));
   }
 
@@ -934,7 +942,7 @@ export function BoardCanvas({
     const { width, height } = SIZE.table;
     const id = crypto.randomUUID();
     const cells = Array.from({ length: 3 }, () => ['', '', '']);
-    writeCard(doc, { id, kind: 'table', ...centreFor(width, height, at), width, height, cells });
+    writeNew({ id, kind: 'table', ...centreFor(width, height, at), width, height, cells }, !!at);
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -942,15 +950,10 @@ export function BoardCanvas({
   function addTodo(at?: Point) {
     const { width, height } = SIZE.todo;
     const id = crypto.randomUUID();
-    writeCard(doc, {
-      id,
-      kind: 'todo',
-      ...centreFor(width, height, at),
-      width,
-      height,
-      title: '',
-      items: [],
-    });
+    writeNew(
+      { id, kind: 'todo', ...centreFor(width, height, at), width, height, title: '', items: [] },
+      !!at,
+    );
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -1022,16 +1025,19 @@ export function BoardCanvas({
 
   function addLinkCard(preview: LinkPreview, at = dialogAt) {
     const { width, height } = videoEmbedUrl(preview.url) ? VIDEO_SIZE : SIZE.link;
-    writeCard(doc, {
-      id: crypto.randomUUID(),
-      kind: 'link',
-      ...centreFor(width, height, at),
-      width,
-      height,
-      url: preview.url,
-      title: preview.title,
-      description: preview.description,
-    });
+    writeNew(
+      {
+        id: crypto.randomUUID(),
+        kind: 'link',
+        ...centreFor(width, height, at),
+        width,
+        height,
+        url: preview.url,
+        title: preview.title,
+        description: preview.description,
+      },
+      !!at,
+    );
     setDialog(null);
   }
 
