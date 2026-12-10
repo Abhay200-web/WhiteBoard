@@ -44,6 +44,7 @@ import { useNavigate } from 'react-router';
 import type * as Y from 'yjs';
 
 import { useAuth } from '../../auth/AuthProvider';
+import { TopBarRow } from '../../layouts/TopBarTrail';
 import { api, errorText } from '../../lib/api';
 import { boardPng, pictureBounds, type PictureTask } from '../../lib/boardPicture';
 import { useDocVersion } from '../../lib/boardSync';
@@ -259,6 +260,8 @@ export function BoardCanvas({
   const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
+  /** The place in the left toolbar where a note being written draws its text tools. */
+  const [textTools, setTextTools] = useState<HTMLElement | null>(null);
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [preview, setPreview] = useState<Map<string, CanvasItem>>(new Map());
   const [dialog, setDialog] = useState<
@@ -843,10 +846,22 @@ export function BoardCanvas({
     setSelected(new Set(everything.map((s) => s.id)));
   }
 
+  /**
+   * Writes a new card, as its own undo step; one dropped from the toolbar onto a column joins it,
+   * as a moved card does.
+   */
+  function writeNew(card: Card, dropped: boolean) {
+    undo.stopCapturing();
+    doc.transact(() => {
+      writeCard(doc, card);
+      if (dropped) dropCards(doc, [card]);
+    });
+  }
+
   function addNote(at?: Point) {
     const { width, height } = SIZE.note;
     const id = crypto.randomUUID();
-    writeCard(doc, { id, kind: 'note', ...centreFor(width, height, at), width, height, text: '' });
+    writeNew({ id, kind: 'note', ...centreFor(width, height, at), width, height, text: '' }, !!at);
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -901,14 +916,10 @@ export function BoardCanvas({
   function addComment(at?: Point) {
     const { width, height } = SIZE.comment;
     const id = crypto.randomUUID();
-    writeCard(doc, {
-      id,
-      kind: 'comment',
-      ...centreFor(width, height, at),
-      width,
-      height,
-      thread: [],
-    });
+    writeNew(
+      { id, kind: 'comment', ...centreFor(width, height, at), width, height, thread: [] },
+      !!at,
+    );
     setSelected(new Set([id]));
   }
 
@@ -931,7 +942,7 @@ export function BoardCanvas({
     const { width, height } = SIZE.table;
     const id = crypto.randomUUID();
     const cells = Array.from({ length: 3 }, () => ['', '', '']);
-    writeCard(doc, { id, kind: 'table', ...centreFor(width, height, at), width, height, cells });
+    writeNew({ id, kind: 'table', ...centreFor(width, height, at), width, height, cells }, !!at);
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -939,15 +950,10 @@ export function BoardCanvas({
   function addTodo(at?: Point) {
     const { width, height } = SIZE.todo;
     const id = crypto.randomUUID();
-    writeCard(doc, {
-      id,
-      kind: 'todo',
-      ...centreFor(width, height, at),
-      width,
-      height,
-      title: '',
-      items: [],
-    });
+    writeNew(
+      { id, kind: 'todo', ...centreFor(width, height, at), width, height, title: '', items: [] },
+      !!at,
+    );
     setSelected(new Set([id]));
     setEditing(id);
   }
@@ -1019,16 +1025,19 @@ export function BoardCanvas({
 
   function addLinkCard(preview: LinkPreview, at = dialogAt) {
     const { width, height } = videoEmbedUrl(preview.url) ? VIDEO_SIZE : SIZE.link;
-    writeCard(doc, {
-      id: crypto.randomUUID(),
-      kind: 'link',
-      ...centreFor(width, height, at),
-      width,
-      height,
-      url: preview.url,
-      title: preview.title,
-      description: preview.description,
-    });
+    writeNew(
+      {
+        id: crypto.randomUUID(),
+        kind: 'link',
+        ...centreFor(width, height, at),
+        width,
+        height,
+        url: preview.url,
+        title: preview.title,
+        description: preview.description,
+      },
+      !!at,
+    );
     setDialog(null);
   }
 
@@ -1323,86 +1332,97 @@ export function BoardCanvas({
             open: panel === 'trash',
             onToggle: () => setPanel((open) => (open === 'trash' ? null : 'trash')),
           }}
+          text={
+            editing && cardsById.get(editing)?.kind === 'note'
+              ? {
+                  slot: setTextTools,
+                  // Focus leaving the note saves it and ends the writing.
+                  onBack: () => (document.activeElement as HTMLElement | null)?.blur(),
+                }
+              : undefined
+          }
         />
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!presenting && (
-          <div className="relative flex h-10 shrink-0 items-center gap-3 px-4">
-            <div className="flex min-w-0 items-center gap-3">{status}</div>
-            <h1 className="pointer-events-none absolute inset-x-0 mx-auto w-fit max-w-[40%] truncate text-center font-serif text-[19.8px] lining-nums font-semibold">
-              {title}
-            </h1>
-            <div className="ml-auto flex items-center gap-1 text-[10.8px]">
-              {aside}
-              <button
-                type="button"
-                aria-label="Undo"
-                title="Undo"
-                disabled={undo.undoStack.length === 0}
-                onClick={() => undo.undo()}
-                className={HEADER_ICON}
-              >
-                <HeaderIcon d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2" />
-              </button>
-              <button
-                type="button"
-                aria-label="Redo"
-                title="Redo"
-                disabled={undo.redoStack.length === 0}
-                onClick={() => undo.redo()}
-                className={HEADER_ICON}
-              >
-                <HeaderIcon d="M15 7l4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2" />
-              </button>
-              <MenuButton label="Export ▾" className={HEADER_TEXT}>
-                {(close) => (
-                  <>
-                    <MenuCommand
-                      disabled={picture.isPending}
-                      onClick={() => {
-                        close();
-                        picture.mutate();
-                      }}
-                    >
-                      Download PNG
-                    </MenuCommand>
-                    {user?.role !== 'guest' && (
+          <TopBarRow>
+            <div className="relative flex h-[41px] shrink-0 items-center gap-3 px-4">
+              <div className="flex min-w-0 items-center gap-3">{status}</div>
+              <h1 className="pointer-events-none absolute inset-x-0 mx-auto w-fit max-w-[40%] truncate text-center font-serif text-[19.8px] lining-nums font-semibold">
+                {title}
+              </h1>
+              <div className="ml-auto flex items-center gap-1 text-[10.8px]">
+                {aside}
+                <button
+                  type="button"
+                  aria-label="Undo"
+                  title="Undo"
+                  disabled={undo.undoStack.length === 0}
+                  onClick={() => undo.undo()}
+                  className={HEADER_ICON}
+                >
+                  <HeaderIcon d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Redo"
+                  title="Redo"
+                  disabled={undo.redoStack.length === 0}
+                  onClick={() => undo.redo()}
+                  className={HEADER_ICON}
+                >
+                  <HeaderIcon d="M15 7l4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2" />
+                </button>
+                <MenuButton label="Export ▾" className={HEADER_TEXT}>
+                  {(close) => (
+                    <>
+                      <MenuCommand
+                        disabled={picture.isPending}
+                        onClick={() => {
+                          close();
+                          picture.mutate();
+                        }}
+                      >
+                        Download PNG
+                      </MenuCommand>
+                      {user?.role !== 'guest' && (
+                        <MenuCommand
+                          onClick={() => {
+                            close();
+                            setDialog('template');
+                          }}
+                        >
+                          Save as template
+                        </MenuCommand>
+                      )}
+                    </>
+                  )}
+                </MenuButton>
+                <MenuButton label="View ▾" className={HEADER_TEXT}>
+                  {(close) => (
+                    <>
                       <MenuCommand
                         onClick={() => {
                           close();
-                          setDialog('template');
+                          startPresenting();
                         }}
                       >
-                        Save as template
+                        Present
                       </MenuCommand>
-                    )}
-                  </>
-                )}
-              </MenuButton>
-              <MenuButton label="View ▾" className={HEADER_TEXT}>
-                {(close) => (
-                  <>
-                    <MenuCommand
-                      onClick={() => {
-                        close();
-                        startPresenting();
-                      }}
-                    >
-                      Present
-                    </MenuCommand>
-                    <MenuCommand
-                      onClick={() => {
-                        close();
-                        setDialog('shortcuts');
-                      }}
-                    >
-                      Shortcuts
-                    </MenuCommand>
-                  </>
-                )}
-              </MenuButton>
+                      <MenuCommand
+                        onClick={() => {
+                          close();
+                          setDialog('shortcuts');
+                        }}
+                      >
+                        Shortcuts
+                      </MenuCommand>
+                    </>
+                  )}
+                </MenuButton>
+              </div>
             </div>
-          </div>
+          </TopBarRow>
         )}
         {errorText(moveTask.error) && (
           <p role="alert" className="text-sm text-danger">
@@ -1520,8 +1540,8 @@ export function BoardCanvas({
                       style={{
                         left: at.x - around,
                         top: at.y - around,
-                        // A note being written is given room for its formatting buttons.
-                        width: Math.max(shape.width * view.zoom + 2 * around, writing ? 340 : 0),
+                        width: shape.width * view.zoom + 2 * around,
+                        // A note being written is given room to write in.
                         height: Math.max(shape.height * view.zoom + 2 * around, writing ? 240 : 0),
                         // A card being dragged passes over the columns, not under them.
                         zIndex: writing ? 10 : preview.has(shape.id) ? 5 : undefined,
@@ -1536,7 +1556,9 @@ export function BoardCanvas({
                           !placement &&
                           !(card?.kind === 'heading' && !isSelected) &&
                           'bg-surface shadow-card',
-                        !isLine && isSelected && 'ring-2 ring-select',
+                        !isLine && isSelected && !writing && 'ring-2 ring-select',
+                        // A note being written has a dark outline, as in Milanote.
+                        writing && 'ring-2 ring-text',
                         attaching.includes(shape.id) && 'ring-4 ring-select',
                         dropBoard === shape.id && 'ring-4 ring-select',
                       )}
@@ -1578,6 +1600,7 @@ export function BoardCanvas({
                             card.kind === 'column' ? columnMembers(cards, card.id).length : 0
                           }
                           editing={editing === card.id}
+                          textTools={writing ? textTools : undefined}
                           onText={(value) => {
                             const patch = editField(card, value);
                             if (patch) patchCard(doc, card.id, patch);

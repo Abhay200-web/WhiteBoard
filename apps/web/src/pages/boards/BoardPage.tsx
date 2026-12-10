@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { boardDetailSchema } from '@whiteboard/core';
+import { boardDetailSchema, type BoardDetail } from '@whiteboard/core';
 import { cn, Spinner } from '@whiteboard/ui';
 import { Link, useParams } from 'react-router';
 
@@ -8,6 +8,46 @@ import { TopBarTrail } from '../../layouts/TopBarTrail';
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { colorFor, useLiveBoard } from '../../lib/boardSync';
+import { paleFor } from '../../lib/tiles';
+import { useProject } from '../projects/useProject';
+
+/**
+ * The board's trail in the top bar, each step after a 16 px square in its tile's colour: the
+ * project's own colour for its main board (as on Home), the pale one of its tile for the others.
+ */
+function BoardTrail({ board }: { board: BoardDetail }) {
+  const projectColor = useProject(board.projectId).data?.color;
+  return (
+    <TopBarTrail>
+      <nav aria-label="Board trail" className="flex min-w-0 items-center gap-2">
+        {board.breadcrumbs.map((crumb, i) => (
+          <span key={crumb.id} className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="text-faint">
+              /
+            </span>
+            <span
+              aria-hidden="true"
+              className="size-4 shrink-0 rounded-[3.5px]"
+              style={{
+                background:
+                  (i === 0 && projectColor) || paleFor(i === 0 ? board.projectId : crumb.id),
+              }}
+            />
+            {crumb.id === board.id ? (
+              <span aria-current="page" className="truncate text-[#767c86]">
+                {crumb.title}
+              </span>
+            ) : (
+              <Link to={`/boards/${crumb.id}`} className="truncate hover:underline">
+                {crumb.title}
+              </Link>
+            )}
+          </span>
+        ))}
+      </nav>
+    </TopBarTrail>
+  );
+}
 
 /** One board, live: its trail, who else is here, and the canvas. */
 export function BoardPage({ boardId }: { boardId: string }) {
@@ -45,26 +85,7 @@ export function BoardPage({ boardId }: { boardId: string }) {
 
   return (
     <>
-      <TopBarTrail>
-        <nav aria-label="Board trail" className="flex min-w-0 items-center gap-2">
-          {board.breadcrumbs.map((crumb) => (
-            <span key={crumb.id} className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="text-faint">
-                /
-              </span>
-              {crumb.id === board.id ? (
-                <span aria-current="page" className="truncate text-[#767c86]">
-                  {crumb.title}
-                </span>
-              ) : (
-                <Link to={`/boards/${crumb.id}`} className="truncate hover:underline">
-                  {crumb.title}
-                </Link>
-              )}
-            </span>
-          ))}
-        </nav>
-      </TopBarTrail>
+      <BoardTrail board={board} />
       <BoardCanvas
         boardId={board.id}
         projectId={board.projectId}

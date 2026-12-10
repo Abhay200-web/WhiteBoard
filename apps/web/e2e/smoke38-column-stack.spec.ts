@@ -3,7 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signInOwner, openProjects } from './helpers';
 
 // Columns stack the cards dropped in them: the cards line up, move with the column, leave when
-// dragged out and are deleted with it. Runs after smoke37-rich-notes.spec.ts.
+// dragged out and are deleted with it. A tool dropped on a column makes its card there.
+// Runs after smoke37-rich-notes.spec.ts.
 const box = async (what: Locator) => (await what.boundingBox())!;
 
 /** Drags an element, held near its top-left corner, so that corner area ends up at a page point. */
@@ -78,4 +79,47 @@ test('cards dropped in a column stack, move with it and leave again', async ({ p
   await expect(items).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(items).toHaveCount(3);
+});
+
+test('a tool dropped on a column makes its card inside it', async ({ page }) => {
+  await signInOwner(page);
+  await openProjects(page);
+  await page.getByRole('link', { name: 'New project' }).click();
+  await page.getByLabel('Project name').fill('Tool drops');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByRole('heading', { name: 'Tool drops' })).toBeVisible();
+  await page.getByRole('link', { name: 'Open board' }).click();
+  await expect(page.getByLabel('Connection')).toHaveText('Live', { timeout: 15_000 });
+
+  const items = page.locator('[data-item]');
+  const region = page.getByRole('region', { name: 'Board canvas' });
+  const canvas = await box(region);
+  const done = () => page.getByLabel('Connection').click();
+
+  await page.getByRole('button', { name: 'Column', exact: true }).click();
+  await page.getByLabel('Column title').fill('Inbox');
+  await done();
+  const column = items.filter({ hasText: 'Inbox' });
+  await drag(page, column, canvas.x + 500, canvas.y + 40);
+  const at = await box(column);
+  const intoColumn = {
+    targetPosition: { x: at.x - canvas.x + at.width / 2, y: at.y - canvas.y + 90 },
+  };
+
+  // A note dropped there is written in the column.
+  await page.getByRole('button', { name: 'Note', exact: true }).dragTo(region, intoColumn);
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toBeFocused();
+  await page.keyboard.type('Dropped');
+  await page.keyboard.press('Escape');
+  await expect(column).toContainText('1 card');
+  const note = await box(items.filter({ hasText: 'Dropped' }));
+  expect(note.x).toBeGreaterThan(at.x);
+  expect(note.width).toBeLessThan(at.width);
+
+  // A comment card dropped there joins it too, and one undo takes it away again.
+  await page.getByRole('button', { name: 'Comment', exact: true }).dragTo(region, intoColumn);
+  await expect(column).toContainText('2 cards');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(column).toContainText('1 card');
+  await expect(items).toHaveCount(2);
 });
