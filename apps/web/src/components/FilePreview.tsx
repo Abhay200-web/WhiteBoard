@@ -18,7 +18,7 @@ export function previewKind(mimeType: string): PreviewKind {
 }
 
 /** Object URL for a blob that is revoked when it changes or the component goes away. */
-function useObjectUrl(blob: Blob | undefined): string | null {
+export function useObjectUrl(blob: Blob | undefined): string | null {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
   return url;

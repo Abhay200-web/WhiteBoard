@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Card } from '@whiteboard/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +15,7 @@ describe('UnsortedPanel', () => {
         cards={[card('a', 'One'), card('b', 'Two')]}
         preview={(c) => (c as unknown as { text: string }).text}
         onPlace={vi.fn()}
+        onClose={vi.fn()}
       />,
     );
     const panel = screen.getByRole('complementary', { name: 'Unsorted' });
@@ -22,8 +24,31 @@ describe('UnsortedPanel', () => {
     expect(within(panel).getByText('Two')).toBeInTheDocument();
   });
 
+  it('Close closes the panel', async () => {
+    const onClose = vi.fn();
+    render(
+      <UnsortedPanel
+        ref={() => {}}
+        cards={[]}
+        preview={() => null}
+        onPlace={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('shows zero and the hint when nothing is parked', () => {
-    render(<UnsortedPanel ref={() => {}} cards={[]} preview={() => null} onPlace={vi.fn()} />);
+    render(
+      <UnsortedPanel
+        ref={() => {}}
+        cards={[]}
+        preview={() => null}
+        onPlace={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
     const panel = screen.getByRole('complementary', { name: 'Unsorted' });
     expect(within(panel).getByText('0')).toBeInTheDocument();
     expect(

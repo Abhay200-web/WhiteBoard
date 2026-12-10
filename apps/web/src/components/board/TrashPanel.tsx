@@ -3,6 +3,7 @@ import { Button } from '@whiteboard/ui';
 import { useState, type ReactNode } from 'react';
 
 import type { TrashedCard } from '../../lib/cards';
+import { PanelCard, SidePanel } from './SidePanel';
 
 /** What a card dragged out of the trash carries. */
 export const TRASH_DRAG_TYPE = 'application/x-whiteboard-trash';
@@ -31,6 +32,7 @@ export function TrashPanel({
   preview,
   onRestore,
   onEmpty,
+  onClose,
 }: {
   /** Latest first. */
   trash: readonly TrashedCard[];
@@ -40,6 +42,7 @@ export function TrashPanel({
   preview: (card: Card, stacked: number) => ReactNode;
   onRestore: (id: string) => void;
   onEmpty: () => void;
+  onClose: () => void;
 }) {
   const [asking, setAsking] = useState(false);
   const days = new Map<string, TrashedCard[]>();
@@ -49,37 +52,7 @@ export function TrashPanel({
   }
 
   return (
-    <aside
-      aria-label="Trash"
-      className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-surface p-3"
-    >
-      <h2 className="text-sm font-semibold">Trash</h2>
-      {boards}
-      {trash.length === 0 && <p className="text-sm text-muted">Deleted cards wait here.</p>}
-      {[...days].map(([day, cards]) => (
-        <section key={day} aria-label={day} className="flex flex-col gap-3">
-          <h3 className="text-xs font-semibold text-muted">{day}</h3>
-          <ul className="flex flex-col gap-3">
-            {cards.map(({ card, members }) => (
-              <li key={card.id} className="flex flex-col gap-1">
-                <div
-                  draggable
-                  onDragStart={(e) => e.dataTransfer.setData(TRASH_DRAG_TYPE, card.id)}
-                  className="cursor-grab overflow-hidden rounded-lg border border-line bg-surface shadow-sm"
-                  style={{ height: Math.max(32, Math.min(card.height, 140)) }}
-                >
-                  <div inert className="h-full w-full">
-                    {preview(card, members.length)}
-                  </div>
-                </div>
-                <Button variant="ghost" onClick={() => onRestore(card.id)}>
-                  Restore
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+    <SidePanel label="Trash" count={trash.length} onClose={onClose}>
       {trash.length > 0 && (
         <Button
           variant="secondary"
@@ -92,6 +65,27 @@ export function TrashPanel({
           {asking ? 'Press again to delete for good' : 'Empty trash'}
         </Button>
       )}
-    </aside>
+      {boards}
+      {trash.length === 0 && <p className="text-muted">Deleted cards wait here.</p>}
+      {[...days].map(([day, cards]) => (
+        <section key={day} aria-label={day} className="flex flex-col gap-3">
+          <h3 className="text-[10.8px] font-semibold text-faint">{day}</h3>
+          <ul className="flex flex-col gap-3">
+            {cards.map(({ card, members }) => (
+              <li key={card.id} className="flex flex-col gap-1">
+                <PanelCard
+                  height={card.height}
+                  onDragStart={(e) => e.dataTransfer.setData(TRASH_DRAG_TYPE, card.id)}
+                  action="Restore"
+                  onAction={() => onRestore(card.id)}
+                >
+                  {preview(card, members.length)}
+                </PanelCard>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </SidePanel>
   );
 }

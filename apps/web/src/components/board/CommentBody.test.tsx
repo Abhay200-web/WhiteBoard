@@ -32,11 +32,11 @@ const reply = (over: Partial<CardReply>): CardReply => ({
   ...over,
 });
 
-/** Renders the thread signed in as OWNER (id `u1`); no one is mentioned in these tests. */
-function renderThread(thread: CardReply[]) {
+/** Renders the thread signed in as OWNER (id `u1`); `project` is what the Host says of p1. */
+function renderThread(thread: CardReply[], project: object = {}) {
   setToken('test-token');
   mockHost({}, OWNER);
-  server.use(http.get('*/projects/p1', () => HttpResponse.json({})));
+  server.use(http.get('*/projects/p1', () => HttpResponse.json(project)));
   const onThread = vi.fn();
   render(
     <Providers>
@@ -72,5 +72,31 @@ describe('comment card', () => {
       reply({ id: 'theirs', authorId: 'u2', authorName: 'Mia' }),
     ]);
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1));
+  });
+
+  it('shows the mentioned person in blue', async () => {
+    renderThread([reply({ body: 'Over to @Mia Rose for colour', mentions: ['u2'] })], {
+      id: 'p1',
+      name: 'Brand',
+      clientName: null,
+      status: 'active',
+      startDate: null,
+      deadline: null,
+      budget: null,
+      color: null,
+      coverFileId: null,
+      coverX: 50,
+      coverY: 50,
+      createdBy: 'u1',
+      createdAt: 1,
+      memberCount: 2,
+      myRole: 'manager',
+      brief: null,
+      instructions: null,
+      members: [{ userId: 'u2', name: 'Mia Rose', email: 'mia@studio.test', role: 'artist' }],
+    });
+    const mention = await screen.findByText('@Mia Rose');
+    expect(mention).toHaveClass('text-select');
+    expect(mention.parentElement).toHaveTextContent('Over to @Mia Rose for colour');
   });
 });

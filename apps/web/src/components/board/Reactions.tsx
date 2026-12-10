@@ -37,7 +37,7 @@ export function ReactionChips({
 /** The row of emoji in a card's right-click menu. */
 export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) {
   return (
-    <li role="none" className="flex gap-1 border-b border-line pb-1">
+    <li role="none" className="flex gap-1 px-[5.4px]">
       {REACTION_EMOJI.map((emoji) => (
         <button
           key={emoji}
