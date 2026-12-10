@@ -1,8 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Card } from '@whiteboard/core';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
+import { setToken } from '../../lib/api';
+import { server } from '../../test/setup';
 import { CardBody } from './CardBody';
 
 const place = { id: 't1', x: 0, y: 0, width: 260, height: 120 };
@@ -57,6 +61,56 @@ function renderTodo(editing: boolean) {
   );
   return onTodo;
 }
+
+describe('link card', () => {
+  it('shows the page picture kept on the Host above the site and title', async () => {
+    setToken('tok');
+    URL.createObjectURL = vi.fn(() => 'blob:picture');
+    URL.revokeObjectURL = vi.fn();
+    const key = 'c'.repeat(64);
+    const asked = vi.fn();
+    server.use(
+      http.get(`*/boards/b1/link-pictures/${key}`, () => {
+        asked();
+        // A text body, as the other picture tests send: Node 22's fetch cannot take a jsdom Blob.
+        return new HttpResponse('webp', { headers: { 'content-type': 'image/webp' } });
+      }),
+    );
+    const { container } = render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <CardBody
+          card={{
+            ...place,
+            kind: 'link',
+            url: 'https://www.example.com/moodboard',
+            title: 'Moodboard',
+            description: 'Not shown when there is a picture',
+            picture: { key, width: 608, height: 304 },
+          }}
+          boardId="b1"
+          projectId="p1"
+          editing={false}
+          onText={() => {}}
+          onThread={() => {}}
+          onCells={() => {}}
+          onTodo={() => {}}
+          onNote={() => {}}
+          onStrokes={() => {}}
+          onDoneEditing={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(container.querySelector('img')).toHaveAttribute('src', 'blob:picture'),
+    );
+    expect(asked).toHaveBeenCalledOnce();
+    expect(screen.getByText('https://www.example.com/moodboard')).toBeInTheDocument();
+    expect(screen.getByText('Moodboard')).toBeInTheDocument();
+    expect(screen.queryByText('Not shown when there is a picture')).not.toBeInTheDocument();
+  });
+});
 
 describe('to-do card', () => {
   it('a tick is saved at once, without opening the editor', async () => {

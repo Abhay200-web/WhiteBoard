@@ -54,7 +54,7 @@ export function PinnedPreview({
     return (
       <div className="flex flex-col gap-2">
         <FilePreview fileId={fileId} name={name} mimeType={mimeType} />
-        <p className="text-sm text-muted">Pins are not available on videos yet.</p>
+        <p className="text-muted">Pins are not available on videos yet.</p>
       </div>
     );
   }
@@ -92,9 +92,9 @@ export function PinnedPreview({
           </Select>
         </Field>
         {list.data && pins.length === 0 && (
-          <p className="text-sm text-muted">No pins to show. Click the preview to add one.</p>
+          <p className="text-muted">No pins to show. Click the preview to add one.</p>
         )}
-        <ul className="flex flex-col gap-1 text-sm">
+        <ul className="flex flex-col gap-1">
           {pins.map((p) => (
             <li key={p.id}>
               <button
@@ -157,7 +157,7 @@ function PinLayer({
             style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
             className={cn(
               'absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center',
-              'rounded-full border text-xs font-semibold shadow',
+              'rounded-full border text-[10.8px] font-semibold shadow',
               p.state === 'open'
                 ? 'border-accent bg-accent text-accent-fg'
                 : 'border-line bg-surface text-muted',
@@ -204,7 +204,7 @@ function PinThread({ pin }: { pin: Pin }) {
       aria-label={`Pin ${pin.number} thread`}
       className="flex flex-col gap-2 border-t border-line pt-3"
     >
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex items-center justify-between gap-2">
         <p className="font-medium">Pin {pin.number}</p>
         <Button variant="secondary" loading={setState.isPending} onClick={() => setState.mutate()}>
           {pin.state === 'open' ? 'Resolve' : 'Reopen'}
@@ -212,8 +212,8 @@ function PinThread({ pin }: { pin: Pin }) {
       </div>
       <FormError message={errorText(setState.error)} />
       {thread.isPending && <Spinner />}
-      {thread.data?.length === 0 && <p className="text-sm text-muted">No messages yet.</p>}
-      <ul className="flex flex-col gap-2 text-sm">
+      {thread.data?.length === 0 && <p className="text-muted">No messages yet.</p>}
+      <ul className="flex flex-col gap-2">
         {thread.data?.map((c) => (
           <li key={c.id}>
             <p className="text-muted">{c.authorName}</p>
@@ -227,7 +227,7 @@ function PinThread({ pin }: { pin: Pin }) {
         maxLength={2000}
         rows={2}
         onChange={(e) => setBody(e.target.value)}
-        className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-text placeholder:text-muted"
+        className="w-full rounded-md border border-line bg-surface px-3 py-2 text-text placeholder:text-muted"
       />
       <FormError message={errorText(reply.error)} />
       <Button

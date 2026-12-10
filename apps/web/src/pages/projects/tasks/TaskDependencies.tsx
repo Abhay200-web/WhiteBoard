@@ -63,7 +63,7 @@ export function TaskDependencies({
       {prerequisites.data && prerequisites.data.length > 0 && (
         <ul aria-label="Waits for" className="flex flex-col gap-1">
           {prerequisites.data.map((p) => (
-            <li key={p.id} className="flex items-center gap-2 text-sm">
+            <li key={p.id} className="flex items-center gap-2">
               <span className="flex-1">{p.title}</span>
               {canManage && (
                 <Button
@@ -79,7 +79,7 @@ export function TaskDependencies({
         </ul>
       )}
       {prerequisites.data?.length === 0 && (
-        <p className="text-sm text-muted">Nothing. This task can start at any time.</p>
+        <p className="text-muted">Nothing. This task can start at any time.</p>
       )}
       {canManage && options.length > 0 && (
         <div className="mt-2 flex gap-2">

@@ -37,20 +37,20 @@ export function TrashedBoards({ projectId }: { projectId: string }) {
   if (!error && !trashed.data?.length) return null;
   return (
     <section aria-label="Boards in the trash" className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold text-muted">Boards in this project</h3>
+      <h3 className="text-[10.8px] font-semibold text-muted">Boards in this project</h3>
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
       <ul className="flex flex-col gap-2">
         {trashed.data?.map((board) => (
           <li key={board.id} className="flex flex-col gap-1 rounded-lg border border-line p-2">
-            <p className="text-sm font-medium">
+            <p className="font-medium">
               <span aria-hidden="true">▣ </span>
               {board.title}
             </p>
-            <p className="text-xs text-muted">Deleted: {trashDay(board.trashedAt ?? 0)}</p>
+            <p className="text-[10.8px] text-muted">Deleted: {trashDay(board.trashedAt ?? 0)}</p>
             {canRestore && (
               <Button
                 variant="ghost"

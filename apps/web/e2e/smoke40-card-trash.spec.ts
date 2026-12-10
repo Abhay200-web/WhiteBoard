@@ -35,8 +35,10 @@ test('delete a card, restore it from the trash, and empty the trash', async ({ p
   await expect(note).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Trash (0)' })).toBeVisible();
 
-  // Dragged out of the panel, it lands where it is dropped.
+  // Dragged out of the panel, it lands where it is dropped. Right-clicking the card closed the
+  // trash (a click outside it does), so it is opened again.
   await remove();
+  await page.getByRole('button', { name: 'Trash (1)' }).click();
   const canvas = page.getByRole('region', { name: 'Board canvas' });
   await panel
     .getByText('Keep me')
@@ -50,6 +52,7 @@ test('delete a card, restore it from the trash, and empty the trash', async ({ p
   expect(Math.abs(at.x - area.x - 80)).toBeLessThan(10);
 
   await remove();
+  await page.getByRole('button', { name: 'Trash (1)' }).click();
   await panel.getByRole('button', { name: 'Empty trash' }).click();
   await panel.getByRole('button', { name: 'Press again to delete for good' }).click();
   await expect(panel).toContainText('Deleted cards wait here.');

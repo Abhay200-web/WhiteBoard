@@ -150,6 +150,7 @@ export function BoardToolbar({
         type="button"
         aria-label={`Trash (${trash.count})`}
         aria-pressed={trash.open}
+        data-trash-toggle
         onClick={trash.onToggle}
         className={cn(TOOL_CLASS, 'mt-auto', trash.open && 'bg-black/5')}
       >

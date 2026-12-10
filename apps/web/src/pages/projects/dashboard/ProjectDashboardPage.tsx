@@ -44,7 +44,7 @@ function ExportButtons({ projectId }: { projectId: string }) {
       <Button variant="secondary" disabled={busy} onClick={() => save('zip')}>
         Export zip with files
       </Button>
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-danger">{error}</p>}
     </div>
   );
 }
@@ -52,9 +52,9 @@ function ExportButtons({ projectId }: { projectId: string }) {
 function Tile({ label, value, note }: { label: string; value: number | string; note?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-xs text-muted">{label}</p>
+      <p className="text-[10.8px] text-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted">{note}</p>}
+      {note && <p className="mt-1 text-[10.8px] text-muted">{note}</p>}
     </Card>
   );
 }
@@ -77,7 +77,7 @@ function Dashboard({ report }: { report: ProjectReport }) {
       <Card>
         <div className="flex items-baseline justify-between">
           <h2 className="font-semibold">Progress</h2>
-          <span className="text-sm text-muted">{percentDone}% done</span>
+          <span className="text-muted">{percentDone}% done</span>
         </div>
         <div
           role="progressbar"
@@ -94,9 +94,9 @@ function Dashboard({ report }: { report: ProjectReport }) {
       <Card>
         <h2 className="font-semibold">Tasks by status</h2>
         {byStatus.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No statuses yet.</p>
+          <p className="mt-2 text-muted">No statuses yet.</p>
         ) : (
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3 space-y-2">
             {byStatus.map((s) => (
               <li key={s.statusId} className="grid grid-cols-[9rem_1fr_2rem] items-center gap-3">
                 <span className="truncate">{s.name}</span>
@@ -116,10 +116,10 @@ function Dashboard({ report }: { report: ProjectReport }) {
       <Card>
         <h2 className="font-semibold">Workload</h2>
         {workload.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">Nobody has open tasks.</p>
+          <p className="mt-2 text-muted">Nobody has open tasks.</p>
         ) : (
-          <table className="mt-3 w-full text-sm">
-            <thead className="text-left text-xs text-muted">
+          <table className="mt-3 w-full">
+            <thead className="text-left text-[10.8px] text-muted">
               <tr>
                 <th className="py-1 font-medium">Person</th>
                 <th className="py-1 text-right font-medium">Open</th>
@@ -138,7 +138,7 @@ function Dashboard({ report }: { report: ProjectReport }) {
           </table>
         )}
         {unassigned > 0 && (
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-muted">
             {unassigned} open {unassigned === 1 ? 'task has' : 'tasks have'} no one assigned.
           </p>
         )}
@@ -146,7 +146,7 @@ function Dashboard({ report }: { report: ProjectReport }) {
 
       <Card>
         <h2 className="font-semibold">Review turnaround</h2>
-        <ul className="mt-2 space-y-1 text-sm">
+        <ul className="mt-2 space-y-1">
           <li>Approved: {reviews.approved}</li>
           <li>Changes requested: {reviews.changesRequested}</li>
           <li>
@@ -165,19 +165,17 @@ export function ProjectDashboardPage() {
   const report = useReport(id);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <div className="flex gap-4 text-sm">
-        <Link to={`/projects/${id}`} className="text-accent underline">
-          Back to project
-        </Link>
-      </div>
-      <h1 className="text-xl font-semibold">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <Link to={`/projects/${id}`} className="self-start text-muted hover:text-text">
+        ← Back to project
+      </Link>
+      <h1 className="font-serif text-[19.8px] font-semibold">
         Dashboard{project.data && <span className="text-muted"> · {project.data.name}</span>}
       </h1>
       {id && <ExportButtons projectId={id} />}
 
       {report.isPending && <Spinner />}
-      {report.isError && <p className="text-sm text-danger">Could not load the dashboard.</p>}
+      {report.isError && <p className="text-danger">Could not load the dashboard.</p>}
       {report.data && <Dashboard report={report.data} />}
     </div>
   );

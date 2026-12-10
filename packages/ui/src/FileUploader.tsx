@@ -131,14 +131,14 @@ export function FileUploader<T>({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          'rounded-lg border-2 border-dashed border-line p-6 text-center text-sm',
+          'rounded-lg border-2 border-dashed border-line p-6 text-center ',
           dragging && 'border-accent bg-surface-2',
         )}
       >
         <p className="text-muted">Drop {multiple ? 'files' : 'a file'} here, or</p>
         <label
           htmlFor={inputId}
-          className="mt-2 inline-flex h-9 cursor-pointer items-center rounded-md border border-line bg-surface-2 px-4 font-medium hover:bg-line has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+          className="mt-2 inline-flex h-8 cursor-pointer items-center rounded-[5.4px] bg-surface px-3 font-semibold shadow-card hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
         >
           Choose {multiple ? 'files' : 'a file'}
           <input
@@ -158,7 +158,7 @@ export function FileUploader<T>({
       {items.length > 0 && (
         <ul aria-label="Uploads" className="mt-3 flex flex-col gap-2">
           {items.map((item) => (
-            <li key={item.id} className="rounded-md border border-line p-3 text-sm">
+            <li key={item.id} className="rounded-md border border-line p-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="min-w-0 truncate font-medium">{item.file.name}</span>
                 <span className="shrink-0 text-muted">{formatSize(item.file.size)}</span>

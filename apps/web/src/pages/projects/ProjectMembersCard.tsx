@@ -148,7 +148,7 @@ export function ProjectMembersCard({
       <h2 className="font-semibold">People</h2>
       <ul aria-label="Project members" className="mt-2 divide-y divide-line">
         {project.members.map((m) => (
-          <li key={m.userId} className="flex items-center justify-between gap-3 py-2 text-sm">
+          <li key={m.userId} className="flex items-center justify-between gap-3 py-2">
             <span>
               <span className="font-medium">{m.name}</span>
               <span className="text-muted"> · {m.email}</span>

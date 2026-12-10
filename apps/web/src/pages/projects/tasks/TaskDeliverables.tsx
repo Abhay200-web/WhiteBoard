@@ -74,20 +74,20 @@ export function TaskDeliverables({
   return (
     <div className="mt-2 space-y-4">
       {list.isPending && <Spinner />}
-      {list.data?.length === 0 && <p className="text-sm text-muted">No deliverables yet.</p>}
+      {list.data?.length === 0 && <p className="text-muted">No deliverables yet.</p>}
       {list.data?.map((d) => (
         <div key={d.id} className="rounded-md border border-line p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">{d.name}</p>
+            <p className="font-medium">{d.name}</p>
             {d.versions.length >= 2 && (
-              <Link to={`/compare/${taskId}/${d.id}`} className="text-sm text-accent underline">
+              <Link to={`/compare/${taskId}/${d.id}`} className="text-accent underline">
                 Compare versions
               </Link>
             )}
           </div>
           <ul aria-label={`Versions of ${d.name}`} className="mt-2 divide-y divide-line">
             {d.versions.map((v) => (
-              <li key={v.id} className="py-2 text-sm">
+              <li key={v.id} className="py-2">
                 <div className="flex items-center gap-2">
                   <span className="font-medium">v{v.number}</span>
                   <span className="min-w-0 flex-1 truncate">{v.name}</span>

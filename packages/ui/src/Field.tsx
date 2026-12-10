@@ -17,7 +17,7 @@ export function Field({ label, error, hint, children }: FieldProps): ReactNode {
   const note = error ?? hint;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-text">
+      <label htmlFor={id} className="font-semibold text-text">
         {label}
       </label>
       {cloneElement(children, {
@@ -26,7 +26,7 @@ export function Field({ label, error, hint, children }: FieldProps): ReactNode {
         'aria-describedby': note ? noteId : undefined,
       })}
       {note && (
-        <p id={noteId} className={error ? 'text-xs text-danger' : 'text-xs text-muted'}>
+        <p id={noteId} className={error ? 'text-[10.8px] text-danger' : 'text-[10.8px] text-muted'}>
           {note}
         </p>
       )}

@@ -31,7 +31,7 @@ export function UpdateCard() {
   return (
     <Card>
       <h2 className="font-semibold">Client update</h2>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-1 text-muted">
         The Windows installer of the new release. Other PCs offer it when this Host runs that
         release. Upload it after you update this Host.
       </p>
@@ -57,10 +57,10 @@ export function UpdateCard() {
 
 function Current({ manifest }: { manifest: UpdateManifest | null }) {
   if (!manifest) {
-    return <p className="mt-3 text-sm">No installer is published.</p>;
+    return <p className="mt-3">No installer is published.</p>;
   }
   return (
-    <p className="mt-3 text-sm">
+    <p className="mt-3">
       Published: version <strong>{manifest.version}</strong> (
       {(manifest.size / 1024 / 1024).toFixed(1)} MB), uploaded{' '}
       {new Date(manifest.uploadedAt).toLocaleDateString()}.
@@ -99,7 +99,6 @@ function UploadForm({
           accept=".msi"
           aria-label="Installer (.msi)"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="text-sm"
         />
       </Field>
       <Button type="submit" disabled={!file || !version.trim()} loading={busy}>

@@ -21,7 +21,7 @@ const BOARD_SETTINGS = ['board-settings'];
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-2 text-sm">
+    <div className="flex justify-between gap-4 py-2">
       <dt className="text-muted">{label}</dt>
       <dd className="text-right">{children}</dd>
     </div>
@@ -66,7 +66,7 @@ function EditProfileForm({ name, email }: { name: string; email: string }) {
         <Input name="email" type="email" defaultValue={email} autoComplete="email" />
       </Field>
       <FormError message={error ?? (save.error instanceof ApiError ? save.error.message : null)} />
-      {saved && !error && <p className="text-sm text-success">Profile saved.</p>}
+      {saved && !error && <p className="text-success">Profile saved.</p>}
       <Button type="submit" variant="secondary" loading={save.isPending} className="self-start">
         Save profile
       </Button>
@@ -99,7 +99,7 @@ function NewBoardsCard() {
   return (
     <Card>
       <h2 className="font-semibold">New boards</h2>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-1 text-muted">
         The template a new board starts from. You can still pick another one each time.
       </p>
       <div className="mt-4">
@@ -131,7 +131,7 @@ export function AppearanceCard() {
   return (
     <Card>
       <h2 className="font-semibold">Appearance</h2>
-      <p className="mt-1 text-sm text-muted">Saved on this computer only.</p>
+      <p className="mt-1 text-muted">Saved on this computer only.</p>
       <div className="mt-3">
         <Field label="Theme">
           <Select
@@ -195,7 +195,7 @@ export function ConnectionSection() {
           )}
         </Row>
       </dl>
-      <Link to="/connect" className="mt-4 inline-block text-sm text-accent underline">
+      <Link to="/connect" className="mt-4 inline-block text-accent underline">
         Connect to a different Host
       </Link>
     </Card>

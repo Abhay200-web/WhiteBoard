@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   colourName,
   documentWordCount,
@@ -29,7 +30,7 @@ import {
 } from '../../lib/cards';
 import { fetchFileBlob } from '../../lib/files';
 import { videoEmbedUrl } from '../../lib/video';
-import { saveBlob, useFileLink } from '../FilePreview';
+import { saveBlob, useFileLink, useObjectUrl } from '../FilePreview';
 import { CommentBody } from './CommentBody';
 import { DriveBody } from './DriveBody';
 import { TaskBody } from './TaskBody';
@@ -84,7 +85,9 @@ export function CardBody({
             <span aria-hidden="true">▤</span>
             <span className="truncate">{card.title || 'Untitled document'}</span>
           </span>
-          <span className="text-xs text-muted">{wordsLabel(documentWordCount(card.doc))}</span>
+          <span className="text-[10.8px] text-muted">
+            {wordsLabel(documentWordCount(card.doc))}
+          </span>
         </div>
       );
     case 'table':
@@ -164,7 +167,7 @@ export function CardBody({
       }
       return (
         <p className="flex h-full w-full items-center overflow-hidden whitespace-pre-wrap px-2 font-serif text-2xl font-semibold">
-          {card.text || <span className="text-sm text-muted">Double-click to write a heading</span>}
+          {card.text || <span className="text-muted">Double-click to write a heading</span>}
         </p>
       );
     case 'drive':
@@ -250,28 +253,49 @@ export function CardBody({
       if (player) {
         return <VideoBody player={player} title={card.title || card.url} url={card.url} />;
       }
-      return (
-        <a
-          href={card.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onPointerDown={(e) => e.stopPropagation()}
-          className="block h-full overflow-hidden px-[17px] py-3.5"
-        >
-          <span className="block truncate text-[10.8px] text-faint">{hostOf(card.url)}</span>
-          <span className="mt-1 block font-semibold text-accent underline">
-            {card.title || card.url}
-          </span>
-          {card.description && <span className="mt-1 block text-muted">{card.description}</span>}
-        </a>
-      );
+      return <LinkBody card={card} boardId={boardId} />;
     }
   }
 }
 
-/** The site's address without "www.", for the grey line on a link card. */
-function hostOf(url: string) {
-  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url;
+/**
+ * A link, as in Milanote: the page's picture (kept on the Host) across the top, then the whole
+ * address in grey, cut short, and the title. Without a picture the description shows under the
+ * title.
+ */
+function LinkBody({ card, boardId }: { card: Extract<Card, { kind: 'link' }>; boardId: string }) {
+  const key = card.picture?.key;
+  const blob = useQuery({
+    queryKey: ['link-picture', key],
+    queryFn: ({ signal }) => fetchFileBlob(`/boards/${boardId}/link-pictures/${key}`, signal),
+    enabled: !!key,
+    staleTime: Infinity,
+  });
+  const src = useObjectUrl(blob.data);
+  return (
+    <a
+      href={card.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onPointerDown={(e) => e.stopPropagation()}
+      className="flex h-full flex-col overflow-hidden"
+    >
+      {key && (
+        <span className="block min-h-0 flex-1 bg-surface-2">
+          {src && <img src={src} alt="" draggable={false} className="size-full object-cover" />}
+        </span>
+      )}
+      <span className="block shrink-0 px-[17px] py-3.5">
+        <span className="block truncate text-[10.8px] text-faint">{card.url}</span>
+        <span className={`mt-1 block font-semibold text-accent underline ${key ? 'truncate' : ''}`}>
+          {card.title || card.url}
+        </span>
+        {!key && card.description && (
+          <span className="mt-1 block text-muted">{card.description}</span>
+        )}
+      </span>
+    </a>
+  );
 }
 
 /**
@@ -306,7 +330,7 @@ function VideoBody({ player, title, url }: { player: string; title: string; url:
         )}
       </div>
       <div className="px-[17px] py-2.5">
-        <p className="truncate text-[10.8px] text-faint">{hostOf(url)}</p>
+        <p className="truncate text-[10.8px] text-faint">{url}</p>
         <p className="truncate font-semibold text-accent underline">{title}</p>
       </div>
     </div>
@@ -326,7 +350,7 @@ function TickBox({ item, onToggle }: { item: TodoItem; onToggle: () => void }) {
       aria-label={item.text || 'New item'}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onToggle}
-      className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border text-xs leading-none ${
+      className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border text-[10.8px] leading-none ${
         item.done ? 'border-accent bg-accent text-white' : 'border-muted'
       }`}
     >
@@ -746,7 +770,7 @@ function SketchEditor({
           />
         )}
       </svg>
-      {full && <p className="px-2 pb-1 text-xs text-muted">This sketch is full.</p>}
+      {full && <p className="px-2 pb-1 text-[10.8px] text-muted">This sketch is full.</p>}
     </div>
   );
 }
@@ -865,14 +889,10 @@ function LineBody({ card }: { card: Extract<Card, { kind: 'line' }> }) {
 
 function ImageBody({ fileId, name }: { fileId: string; name: string }) {
   const link = useFileLink(fileId, true);
-  if (!link.data) return <p className="p-2 text-muted">Loading picture…</p>;
+  // As in Milanote: the picture is the whole card; a grey block stands in while it loads.
+  if (!link.data) return <div role="img" aria-label={name} className="size-full bg-surface-2" />;
   return (
-    <img
-      src={link.data.url}
-      alt={name}
-      draggable={false}
-      className="h-full w-full object-contain"
-    />
+    <img src={link.data.url} alt={name} draggable={false} className="size-full object-contain" />
   );
 }
 

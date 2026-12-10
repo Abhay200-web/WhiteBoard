@@ -53,7 +53,7 @@ export function ProjectStatusesCard({ projectId }: { projectId: string }) {
   return (
     <Card>
       <h2 className="font-semibold">Task statuses</h2>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-1 text-muted">
         The columns of the task board, in order. Each one behaves like one of the six built-in
         steps, and every step keeps at least one status.
       </p>
@@ -120,7 +120,7 @@ function StatusRow({
   }
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       {editing ? (
         <form onSubmit={onSubmit} className="flex flex-1 flex-wrap items-center gap-2">
           <Input

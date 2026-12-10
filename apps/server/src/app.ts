@@ -103,7 +103,7 @@ export function buildApp({
   app.register(projectRoutes, { db, hub });
   // Live connections share the one port: /collab (boards) and /events (notifications).
   const collab = createCollab(db, collabOptions);
-  app.register(boardRoutes, { db, hub, changeBoard: collab.changeBoard });
+  app.register(boardRoutes, { db, dataDir, hub, changeBoard: collab.changeBoard });
   app.register(boardTemplateRoutes, { db });
   app.register(searchRoutes, { db });
   app.register(savedFilterRoutes, { db });

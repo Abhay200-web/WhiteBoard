@@ -19,7 +19,7 @@ import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
 import { findViewableBoard, type BoardRow } from '../boards/tree';
-import { LinkPreviewError, previewLink } from '../boards/linkPreview';
+import { LinkPreviewError, linkPicturePath, previewLink } from '../boards/linkPreview';
 import { moveCardToInbox } from '../boards/moveCard';
 import {
   documentDocx,
@@ -29,6 +29,7 @@ import {
 } from '../boards/documents';
 import { findTemplateCards, replaceCards, seedBoard } from '../boards/templates';
 import type { EventHub } from '../events/hub';
+import { fileExists, openRead } from '../files/storage';
 import { contentDisposition } from './files';
 import type { ChangeBoard } from '../realtime/collab';
 import { authenticate, badRequest, requireRole, sendError, ALL_ROLES } from '../plugins/auth';
@@ -38,9 +39,10 @@ import { taskAccess } from '../projects/taskAccess';
 
 export const boardRoutes: FastifyPluginAsync<{
   db: Db;
+  dataDir: string;
   hub: EventHub;
   changeBoard: ChangeBoard;
-}> = async (app, { db, hub, changeBoard }) => {
+}> = async (app, { db, dataDir, hub, changeBoard }) => {
   const signedIn = [authenticate(db), requireRole(ALL_ROLES)];
 
   function summary(row: BoardRow): Board {
@@ -316,19 +318,34 @@ export const boardRoutes: FastifyPluginAsync<{
     return summary(db.select().from(boards).where(eq(boards.id, loaded.row.id)).get()!);
   });
 
-  // A link card's title and description. The Host fetches the page, never the browser.
+  // A link card's title, description and picture. The Host fetches the page, never the browser.
   app.post('/boards/:id/link-preview', { preHandler: signedIn }, async (request, reply) => {
     const parsed = linkPreviewRequestSchema.safeParse(request.body);
     if (!parsed.success) return badRequest(reply, parsed.error.issues[0]?.message);
     if (!loadBoard(request, reply)) return;
     try {
-      return linkPreviewSchema.parse(await previewLink(parsed.data.url));
+      return linkPreviewSchema.parse(await previewLink(parsed.data.url, dataDir));
     } catch (err) {
       if (err instanceof LinkPreviewError) {
         return sendError(reply, 422, 'link_preview_failed', err.message);
       }
       throw err;
     }
+  });
+
+  // A link card's picture. Pictures come from public pages, so anyone who can see a board may
+  // read any of them; the key is checked so it cannot name another file.
+  app.get('/boards/:id/link-pictures/:key', { preHandler: signedIn }, async (request, reply) => {
+    if (!loadBoard(request, reply)) return;
+    const { key } = request.params as { key: string };
+    const file = /^[0-9a-f]{64}$/.test(key) ? linkPicturePath(dataDir, key) : null;
+    if (!file || !(await fileExists(file))) {
+      return sendError(reply, 404, 'not_found', 'Picture not found');
+    }
+    return reply
+      .header('content-type', 'image/webp')
+      .header('cache-control', 'private, max-age=86400')
+      .send(openRead(file));
   });
 
   app.post('/boards/:id/trash', { preHandler: signedIn }, async (request, reply) => {

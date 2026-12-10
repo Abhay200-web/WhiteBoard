@@ -48,7 +48,7 @@ const GROUPS: { title: string; rows: [keys: string, does: string][] }[] = [
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Keyboard and mouse shortcuts" onClose={onClose}>
-      <div className="flex flex-col gap-4 text-sm">
+      <div className="flex flex-col gap-4">
         {GROUPS.map((group) => (
           <section key={group.title}>
             <h3 className="mb-2 font-semibold">{group.title}</h3>

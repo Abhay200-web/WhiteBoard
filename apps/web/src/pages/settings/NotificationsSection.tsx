@@ -46,13 +46,13 @@ export function NotificationsSection() {
     <div className="flex max-w-md flex-col gap-6">
       <Card>
         <h2 className="font-semibold">Tell me when</h2>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 text-muted">
           Turned-off kinds stay out of the bell and the Windows notifications.
         </p>
         <ul aria-label="Notification kinds" className="mt-3 flex flex-col gap-2">
           {MUTABLE_NOTIFICATION_KINDS.map((kind) => (
             <li key={kind}>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={!muted.has(kind)}
@@ -72,7 +72,7 @@ export function NotificationsSection() {
       </Card>
       <Card>
         <h2 className="font-semibold">Daily summary</h2>
-        <label className="mt-3 flex items-center gap-2 text-sm">
+        <label className="mt-3 flex items-center gap-2">
           <input
             type="checkbox"
             checked={current.dailySummary}

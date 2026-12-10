@@ -87,13 +87,13 @@ export function ComparePage() {
 
   if (list.isPending) return <Spinner />;
   if (!list.data || !list.data.some((d) => d.id === deliverableId)) {
-    return <p className="text-sm text-danger">This deliverable could not be found.</p>;
+    return <p className="text-danger">This deliverable could not be found.</p>;
   }
   const name = list.data.find((d) => d.id === deliverableId)!.name;
   if (versions.length < 2) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted">Send a second version to compare {name}.</p>
+        <p className="text-muted">Send a second version to compare {name}.</p>
         <Button variant="secondary" className="self-start" onClick={() => navigate(-1)}>
           Back
         </Button>
@@ -109,7 +109,7 @@ export function ComparePage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <h1 className="mr-2 text-xl font-semibold">Compare {name}</h1>
+        <h1 className="mr-2 font-serif text-[19.8px] font-semibold">Compare {name}</h1>
         <Field label="Version A">
           <Select value={a} onChange={(e) => choose('a', e.target.value)}>
             {versions.map((v) => (
@@ -130,7 +130,7 @@ export function ComparePage() {
         </Field>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           disabled={zoom <= ZOOM_MIN}
@@ -212,7 +212,7 @@ function Panel({
 }) {
   return (
     <section aria-label={`Version ${version.number}`} className="flex min-w-0 flex-col gap-2">
-      <p className="text-sm font-medium">
+      <p className="font-medium">
         v{version.number} · {version.name}{' '}
         <span className="font-normal text-muted">
           {version.submittedBy}, {formatDateTime(version.submittedAt)}
@@ -246,7 +246,7 @@ function Media({
   if (kind !== 'image' && kind !== 'pdf') {
     return <FilePreview fileId={version.fileId} name={version.name} mimeType={version.mimeType} />;
   }
-  if (link.isError) return <p className="text-sm text-danger">Could not load this file.</p>;
+  if (link.isError) return <p className="text-danger">Could not load this file.</p>;
   if (link.isPending) return <Spinner label={`Loading ${version.name}`} />;
   const url = `${getHostUrl()}${link.data.url}`;
   if (kind === 'image') {

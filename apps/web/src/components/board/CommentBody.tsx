@@ -1,12 +1,12 @@
 import { type CardReply, type ProjectMember } from '@whiteboard/core';
-import { Button } from '@whiteboard/ui';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { Card } from '@whiteboard/core';
 
 import { useAuth } from '../../auth/AuthProvider';
 import { api, errorText } from '../../lib/api';
 import { FormError } from '../AuthShell';
-import { formatDateTime } from '../../pages/projects/format';
+import { initials } from '../../lib/tiles';
+import { formatAgo, formatDateTime } from '../../pages/projects/format';
 import { CommentBox } from '../../pages/projects/tasks/TaskActivity';
 import { useProject } from '../../pages/projects/useProject';
 
@@ -81,36 +81,53 @@ export function CommentBody({
 
   return (
     <div
-      className="flex h-full flex-col gap-2 p-2 text-sm"
+      className="flex h-full flex-col gap-2 px-[17px] py-3.5"
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <ul className="min-h-0 flex-1 space-y-2 overflow-auto">
+      <ul className="min-h-0 flex-1 space-y-3 overflow-auto">
         {card.thread.map((reply) => (
-          <li key={reply.id}>
-            <p className="text-xs text-muted">
-              <span className="font-medium text-text">{reply.authorName}</span>
-              {' · '}
-              {formatDateTime(reply.createdAt)}
-              {reply.editedAt !== null && ' (edited)'}
-            </p>
-            {editing === reply.id ? (
-              <CommentBox
-                members={members}
-                initial={reply.body}
-                initialMentions={reply.mentions}
-                label="Edit reply"
-                submit="Save"
-                onSend={(body, ids) => saveEdit(reply, body, ids)}
-                onCancel={() => setEditing(null)}
-              />
-            ) : (
-              <p className="whitespace-pre-wrap">{reply.body}</p>
-            )}
-            {reply.authorId === user?.id && editing !== reply.id && (
-              <Button variant="secondary" onClick={() => setEditing(reply.id)}>
-                Edit
-              </Button>
-            )}
+          <li key={reply.id} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-text text-[9.9px] font-semibold text-surface"
+            >
+              {initials(reply.authorName)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-baseline gap-1.5">
+                <span className="font-semibold">{reply.authorName}</span>
+                <time
+                  dateTime={new Date(reply.createdAt).toISOString()}
+                  title={formatDateTime(reply.createdAt)}
+                  className="text-[10.8px] text-faint"
+                >
+                  {formatAgo(reply.createdAt)}
+                  {reply.editedAt !== null && ' (edited)'}
+                </time>
+              </p>
+              {editing === reply.id ? (
+                <CommentBox
+                  members={members}
+                  initial={reply.body}
+                  initialMentions={reply.mentions}
+                  label="Edit reply"
+                  submit="Save"
+                  onSend={(body, ids) => saveEdit(reply, body, ids)}
+                  onCancel={() => setEditing(null)}
+                />
+              ) : (
+                <p className="whitespace-pre-wrap">{withMentions(reply, members)}</p>
+              )}
+              {reply.authorId === user?.id && editing !== reply.id && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(reply.id)}
+                  className="text-[10.8px] font-semibold text-select hover:underline"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -118,4 +135,21 @@ export function CommentBody({
       <FormError message={error} />
     </div>
   );
+}
+
+/** A reply's text with its "@Name" mentions in blue, as Milanote shows them. */
+function withMentions(reply: CardReply, members: ProjectMember[]) {
+  const names = members
+    .filter((m) => reply.mentions.includes(m.userId))
+    .map((m) => `@${m.name}`)
+    .sort((a, b) => b.length - a.length);
+  if (names.length === 0) return reply.body;
+  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return reply.body
+    .split(new RegExp(`(${escaped.join('|')})`))
+    .map((part, i) => (
+      <Fragment key={i}>
+        {names.includes(part) ? <span className="font-medium text-select">{part}</span> : part}
+      </Fragment>
+    ));
 }

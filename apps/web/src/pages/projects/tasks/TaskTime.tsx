@@ -49,7 +49,7 @@ export function TaskTime({ taskId }: { taskId: string }) {
 
   return (
     <div>
-      <p className="text-sm text-muted">Logged {formatDuration(log.data?.totalMs ?? 0)}</p>
+      <p className="text-muted">Logged {formatDuration(log.data?.totalMs ?? 0)}</p>
       <div className="mt-1.5">
         {running ? (
           <Button variant="secondary" loading={stop.isPending} onClick={() => stop.mutate()}>
@@ -64,7 +64,7 @@ export function TaskTime({ taskId }: { taskId: string }) {
       {log.data && log.data.entries.length > 0 && (
         <ul aria-label="Time entries" className="mt-2 flex flex-col gap-1">
           {log.data.entries.map((e) => (
-            <li key={e.id} className="flex justify-between gap-2 text-sm">
+            <li key={e.id} className="flex justify-between gap-2">
               <span>
                 {e.userName} · {whenText(e.startedAt)}
               </span>
