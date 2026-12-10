@@ -83,7 +83,7 @@ export function FilePreview({
         Download {name}
       </Button>
       {download.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-danger">
           Could not download this file.
         </p>
       )}
@@ -91,7 +91,7 @@ export function FilePreview({
   );
   if (kind === 'other') {
     return (
-      <div className="flex flex-col gap-2 text-sm">
+      <div className="flex flex-col gap-2">
         <p className="text-muted">No preview for this type of file.</p>
         {downloadButton}
       </div>
@@ -99,7 +99,7 @@ export function FilePreview({
   }
   if (link.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
+      <p role="alert" className="text-danger">
         {link.error instanceof ApiError && link.error.status === 404
           ? 'This file is not available to you.'
           : 'Could not load this file.'}

@@ -24,7 +24,7 @@ export function ReactionChips({
         title={people.map((p) => p.name).join(', ')}
         onClick={() => onToggle(emoji)}
         className={cn(
-          'rounded-full border bg-surface px-2 py-0.5 text-xs shadow-sm',
+          'rounded-full border bg-surface px-2 py-0.5 text-[10.8px] shadow-sm',
           mine ? 'border-accent' : 'border-line',
         )}
       >

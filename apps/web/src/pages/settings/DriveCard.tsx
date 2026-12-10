@@ -64,20 +64,20 @@ export function DriveCard() {
     <Card className="max-w-xl">
       <h2 className="font-semibold">Google Drive</h2>
       {status.data && connected && (
-        <p className="mt-2 text-sm">
+        <p className="mt-2">
           Connected as <span className="font-mono">{status.data.serviceAccountEmail}</span>. Share
           the company&rsquo;s Drive folders with this address, and everyone in the app will see
           them.
         </p>
       )}
       {status.data && !connected && (
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-muted">
           Not connected yet. In Google Cloud, create a service account and download its JSON key
           file, then choose that file here.
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <label className="text-sm">
+        <label>
           <span className="sr-only">Service account key file</span>
           <input
             type="file"
@@ -85,7 +85,6 @@ export function DriveCard() {
             aria-label="Service account key file"
             onChange={onFile}
             disabled={save.isPending}
-            className="text-sm"
           />
         </label>
         {connected && (
@@ -99,7 +98,7 @@ export function DriveCard() {
           </>
         )}
       </div>
-      {tested && <p className="mt-3 text-sm">{tested}</p>}
+      {tested && <p className="mt-3">{tested}</p>}
       <FormError
         message={fileError ?? errorText(status.error, save.error, remove.error, test.error)}
       />

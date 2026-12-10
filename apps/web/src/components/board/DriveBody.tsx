@@ -43,7 +43,7 @@ export function DriveBody({
   if (isImage) {
     if (url) return <img src={url} alt={name} className="h-full w-full object-contain" />;
     return (
-      <p className="flex h-full w-full items-center justify-center px-3 text-center text-sm text-muted">
+      <p className="flex h-full w-full items-center justify-center px-3 text-center text-muted">
         {failed ?? 'Loading…'}
       </p>
     );
@@ -52,7 +52,7 @@ export function DriveBody({
   return (
     <div className="flex h-full w-full flex-col justify-center gap-1 px-3">
       <p className="truncate font-semibold">{name}</p>
-      <p className="truncate text-xs text-muted">{mimeType}</p>
+      <p className="truncate text-[10.8px] text-muted">{mimeType}</p>
       <div>
         <Button
           variant="ghost"
@@ -65,7 +65,7 @@ export function DriveBody({
           Download
         </Button>
       </div>
-      {failed && <p className="text-xs text-danger">{failed}</p>}
+      {failed && <p className="text-[10.8px] text-danger">{failed}</p>}
     </div>
   );
 }

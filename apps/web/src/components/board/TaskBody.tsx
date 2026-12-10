@@ -7,20 +7,20 @@ export function TaskBody({ taskId, projectId }: { taskId: string; projectId: str
   const task = useTask(taskId);
   const statuses = useStatuses(projectId);
   if (task.isError) {
-    return <p className="p-2 text-sm text-muted">{errorText(task.error)}</p>;
+    return <p className="p-2 text-muted">{errorText(task.error)}</p>;
   }
-  if (!task.data) return <p className="p-2 text-sm text-muted">Loading task…</p>;
+  if (!task.data) return <p className="p-2 text-muted">Loading task…</p>;
   const t = task.data;
   const status = statuses.data?.find((s) => s.id === t.statusId)?.name ?? '';
   return (
-    <div className="flex h-full flex-col gap-1 p-3 text-sm">
+    <div className="flex h-full flex-col gap-1 p-3">
       <span className="line-clamp-2 font-medium">{t.title}</span>
-      <span className="text-xs text-muted">
+      <span className="text-[10.8px] text-muted">
         {status}
         {t.dueAt !== null && ` · due ${formatDate(t.dueAt)}`}
       </span>
       {t.assignees.length > 0 && (
-        <span className="mt-auto truncate text-xs text-muted">
+        <span className="mt-auto truncate text-[10.8px] text-muted">
           {t.assignees.map((a) => a.name).join(', ')}
         </span>
       )}

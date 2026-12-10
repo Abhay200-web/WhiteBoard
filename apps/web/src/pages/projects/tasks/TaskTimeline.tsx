@@ -28,7 +28,7 @@ export function TaskTimeline({
 
   if (layout.bars.length === 0) {
     return (
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 text-muted">
         No tasks with a due date to show on the timeline.
         {layout.undated > 0 && ` ${layout.undated} without a due date are not shown.`}
       </p>
@@ -37,14 +37,14 @@ export function TaskTimeline({
 
   return (
     <div className="mt-4">
-      <p className="mb-2 text-xs text-muted">{dates}</p>
+      <p className="mb-2 text-[10.8px] text-muted">{dates}</p>
       <div className="grid grid-cols-[minmax(0,14rem)_1fr] gap-x-3">
         <ul>
           {layout.bars.map((bar) => (
             <li key={bar.task.id} className="flex h-8 items-center">
               <button
                 type="button"
-                className="truncate text-left text-sm text-accent underline"
+                className="truncate text-left text-accent underline"
                 onClick={() => onOpen(bar.task)}
               >
                 {bar.task.title}
@@ -92,7 +92,7 @@ export function TaskTimeline({
         </div>
       </div>
       {layout.undated > 0 && (
-        <p className="mt-3 text-xs text-muted">
+        <p className="mt-3 text-[10.8px] text-muted">
           {layout.undated} without a due date are not shown.
         </p>
       )}

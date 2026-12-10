@@ -82,16 +82,14 @@ export function NotificationBell() {
           className="absolute right-0 z-40 mt-2 w-80 rounded-[10.8px] bg-surface p-2 shadow-menu"
         >
           <div className="flex items-center justify-between px-2 pb-2">
-            <span className="text-sm font-semibold">Notifications</span>
+            <span className="font-semibold">Notifications</span>
             {unread > 0 && (
               <Button variant="ghost" onClick={() => markRead.mutate(undefined)}>
                 Mark all read
               </Button>
             )}
           </div>
-          {items.length === 0 && (
-            <p className="px-2 pb-2 text-sm text-muted">You are all caught up.</p>
-          )}
+          {items.length === 0 && <p className="px-2 pb-2 text-muted">You are all caught up.</p>}
           <ul className="max-h-96 overflow-y-auto">
             {items.map((n) => (
               <li key={n.id}>
@@ -99,13 +97,13 @@ export function NotificationBell() {
                   type="button"
                   onClick={() => go(n)}
                   className={cn(
-                    'w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-2',
+                    'w-full rounded-md px-2 py-1.5 text-left hover:bg-surface-2',
                     n.readAt === null && 'font-medium',
                   )}
                 >
                   {n.readAt === null && <span className="sr-only">Unread: </span>}
                   {describeNotification(n)}
-                  <span className="block text-xs font-normal text-muted">
+                  <span className="block text-[10.8px] font-normal text-muted">
                     {n.projectName} · {formatDateTime(n.createdAt)}
                   </span>
                 </button>

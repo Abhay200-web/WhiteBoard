@@ -63,14 +63,14 @@ export function BoardPage({ boardId }: { boardId: string }) {
 
   if (detail.isError) {
     return (
-      <p role="alert" className="p-6 text-sm text-danger">
+      <p role="alert" className="p-6 text-danger">
         {errorText(detail.error)}
       </p>
     );
   }
   if (!detail.data || !live) {
     return (
-      <div className="flex items-center gap-2 p-6 text-sm text-muted">
+      <div className="flex items-center gap-2 p-6 text-muted">
         <Spinner /> Opening board…
       </div>
     );
@@ -160,7 +160,7 @@ export function ProjectCanvasRoute() {
   });
   if (root.isError) {
     return (
-      <p role="alert" className="p-6 text-sm text-danger">
+      <p role="alert" className="p-6 text-danger">
         {errorText(root.error)}
       </p>
     );

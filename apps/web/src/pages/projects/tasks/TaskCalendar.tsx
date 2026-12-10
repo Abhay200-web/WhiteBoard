@@ -45,12 +45,12 @@ export function TaskCalendar({ tasks, onOpen }: { tasks: Task[]; onOpen: (task: 
             ›
           </Button>
         </div>
-        <h3 className="text-sm font-medium">{monthTitle}</h3>
+        <h3 className="font-medium">{monthTitle}</h3>
       </div>
 
-      <div className="grid grid-cols-7 gap-px rounded-md border border-line bg-line text-sm">
+      <div className="grid grid-cols-7 gap-px rounded-md border border-line bg-line">
         {WEEKDAYS.map((d) => (
-          <div key={d} className="bg-surface px-2 py-1 text-xs font-medium text-muted">
+          <div key={d} className="bg-surface px-2 py-1 text-[10.8px] font-medium text-muted">
             {d}
           </div>
         ))}
@@ -66,13 +66,13 @@ export function TaskCalendar({ tasks, onOpen }: { tasks: Task[]; onOpen: (task: 
                 key === todayKey && 'ring-1 ring-inset ring-accent',
               )}
             >
-              <div className="text-xs">{day.getDate()}</div>
+              <div className="text-[10.8px]">{day.getDate()}</div>
               <ul className="mt-1 space-y-1">
                 {(byDay.get(key) ?? []).map((t) => (
                   <li key={t.id}>
                     <button
                       type="button"
-                      className="w-full truncate rounded px-1 text-left text-xs text-accent underline"
+                      className="w-full truncate rounded px-1 text-left text-[10.8px] text-accent underline"
                       onClick={() => onOpen(t)}
                     >
                       {t.title}
@@ -85,7 +85,7 @@ export function TaskCalendar({ tasks, onOpen }: { tasks: Task[]; onOpen: (task: 
         })}
       </div>
       {undated > 0 && (
-        <p className="mt-2 text-xs text-muted">
+        <p className="mt-2 text-[10.8px] text-muted">
           {undated} without a due date {undated === 1 ? 'is' : 'are'} not shown.
         </p>
       )}

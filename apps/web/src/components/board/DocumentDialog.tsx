@@ -44,8 +44,8 @@ export function DocumentEditor({
         onChange={(doc) => onChange({ doc })}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted">{wordsLabel(documentWordCount(card.doc))}</p>
-        <div className="flex items-center gap-2 text-sm">
+        <p className="text-[10.8px] text-muted">{wordsLabel(documentWordCount(card.doc))}</p>
+        <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={() => void downloadFile(exportUrl('markdown'))}>
             Download Markdown
           </Button>

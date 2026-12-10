@@ -25,11 +25,11 @@ function HostUnreachable({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="grid min-h-screen place-items-center p-6 text-center">
       <div className="flex max-w-sm flex-col items-center gap-3">
-        <h1 className="text-lg font-semibold">Cannot reach the Host</h1>
-        <p className="text-sm text-muted">
+        <h1 className="font-serif text-[19.8px] font-semibold">Cannot reach the Host</h1>
+        <p className="text-muted">
           Check that the Host PC is on and that you are on the office network.
         </p>
-        <div className="flex gap-4 text-sm">
+        <div className="flex gap-4">
           <button className="text-accent underline" onClick={onRetry}>
             Try again
           </button>

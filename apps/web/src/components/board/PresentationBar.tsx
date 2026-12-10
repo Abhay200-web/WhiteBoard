@@ -33,7 +33,7 @@ export function PresentationBar({
     <div
       role="toolbar"
       aria-label="Presentation"
-      className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center gap-4 rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow-lg"
+      className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center gap-4 rounded-lg border border-line bg-surface px-4 py-2 shadow-lg"
       onPointerDown={(e) => e.stopPropagation()}
     >
       {LABELS.map(([key, label]) => (

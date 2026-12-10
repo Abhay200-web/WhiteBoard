@@ -11,7 +11,7 @@ export function LabelTags({ labels }: { labels: readonly string[] }) {
       key={name}
       data-label={name}
       style={{ background: labelColour(name) }}
-      className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium text-white"
+      className="whitespace-nowrap rounded px-1.5 py-0.5 text-[10.8px] font-medium text-white"
     >
       {name}
     </span>
@@ -79,7 +79,7 @@ export function LabelsDialog({
           );
         })}
       </ul>
-      {full && <p className="mt-2 text-sm text-muted">A card holds up to {MAX_LABELS} labels.</p>}
+      {full && <p className="mt-2 text-muted">A card holds up to {MAX_LABELS} labels.</p>}
     </Modal>
   );
 }

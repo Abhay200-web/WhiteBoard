@@ -67,16 +67,16 @@ export function ProjectPage() {
     const notFound = project.error instanceof ApiError && project.error.status === 404;
     return (
       <div>
-        <h1 className="text-xl font-semibold">
+        <h1 className="font-serif text-[19.8px] font-semibold">
           {notFound ? 'Project not found' : 'Something went wrong'}
         </h1>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-muted">
           {notFound
             ? 'It may not exist, or you may not be on it.'
             : 'Could not load this project. Try again in a moment.'}
         </p>
-        <Link to="/projects" className="mt-3 inline-block text-sm text-accent underline">
-          Back to projects
+        <Link to="/projects" className="mt-3 inline-block text-muted hover:text-text">
+          ← Back to projects
         </Link>
       </div>
     );
@@ -86,15 +86,15 @@ export function ProjectPage() {
   const canManage = canManageProject(user, p);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div>
-        <Link to="/projects" className="text-sm text-muted hover:text-text">
+        <Link to="/projects" className="text-muted hover:text-text">
           ← Back to projects
         </Link>
         <div className="mt-3">
           <PageCover project={p} />
         </div>
-        <nav aria-label="Project" className="mt-4 flex gap-1 border-b border-line text-sm">
+        <nav aria-label="Project" className="mt-4 flex gap-1 border-b border-line">
           <span
             aria-current="page"
             className="-mb-px border-b-2 border-accent px-3 py-2 font-medium"
@@ -114,29 +114,32 @@ export function ProjectPage() {
             Dashboard
           </Link>
         </nav>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold">{p.name}</h1>
-            {p.clientName && <p className="text-sm text-muted">{p.clientName}</p>}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="mr-auto">
+            <h1 className="font-serif text-[19.8px] font-semibold">{p.name}</h1>
+            {p.clientName && <p className="text-muted">{p.clientName}</p>}
           </div>
-          <span className="rounded-full bg-surface-2 px-3 py-1 text-sm" aria-label="Project status">
+          <span
+            className="rounded-full bg-surface px-3 py-1 text-[10.8px] font-semibold shadow-card"
+            aria-label="Project status"
+          >
             {STATUS_LABEL[p.status]}
           </span>
+          {canManage && (
+            <>
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                Edit project
+              </Button>
+              <StatusControls project={p} />
+            </>
+          )}
         </div>
-        {canManage && (
-          <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              Edit project
-            </Button>
-            <StatusControls project={p} />
-          </div>
-        )}
         {editing && <EditProjectDialog project={p} onClose={() => setEditing(false)} />}
       </div>
 
       <Card>
         <h2 className="font-semibold">Details</h2>
-        <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
           <div className="flex justify-between gap-3">
             <dt className="text-muted">Start date</dt>
             <dd>{formatDate(p.startDate)}</dd>
@@ -161,7 +164,7 @@ export function ProjectPage() {
       <Card>
         <h2 className="font-semibold">Brief</h2>
         {isRichTextEmpty(p.brief) || !p.brief ? (
-          <p className="mt-2 text-sm text-muted">No brief written yet.</p>
+          <p className="mt-2 text-muted">No brief written yet.</p>
         ) : (
           <RichTextView value={p.brief} />
         )}

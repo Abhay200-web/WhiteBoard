@@ -41,7 +41,7 @@ export function MembersPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Members</h1>
+        <h1 className="font-serif text-[19.8px] font-semibold">Members</h1>
         <Button onClick={() => setDialog({ kind: 'invite' })}>Invite someone</Button>
       </div>
 
@@ -51,11 +51,11 @@ export function MembersPage() {
             <Spinner />
           </div>
         ) : members.isError ? (
-          <p role="alert" className="p-6 text-sm text-danger">
+          <p role="alert" className="p-6 text-danger">
             Could not load members.
           </p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full">
             <thead className="bg-surface-2 text-left text-muted">
               <tr className="border-b border-line">
                 <th className="px-4 py-2 font-medium">Name</th>

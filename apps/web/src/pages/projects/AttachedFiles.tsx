@@ -48,13 +48,11 @@ export function AttachedFiles({
   return (
     <>
       {files.isPending && <Spinner />}
-      {files.data && files.data.length === 0 && (
-        <p className="mt-2 text-sm text-muted">No files yet.</p>
-      )}
+      {files.data && files.data.length === 0 && <p className="mt-2 text-muted">No files yet.</p>}
       {files.data && files.data.length > 0 && (
         <ul aria-label={label} className="mt-2 divide-y divide-line">
           {files.data.map((f) => (
-            <li key={f.fileId} className="flex items-center gap-3 py-2 text-sm">
+            <li key={f.fileId} className="flex items-center gap-3 py-2">
               {f.hasThumbnail && <FileThumbnail fileId={f.fileId} name={f.name} />}
               <button
                 type="button"

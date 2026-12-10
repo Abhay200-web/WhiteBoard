@@ -78,7 +78,7 @@ export function TaskBoard({
             }}
             onDrop={(e) => drop(e, status)}
           >
-            <h3 className="flex items-center gap-1.5 px-1 text-sm font-medium text-muted">
+            <h3 className="flex items-center gap-1.5 px-1 font-medium text-muted">
               <StatusDot color={status.color} />
               {status.name} ({column.length})
             </h3>
@@ -93,13 +93,13 @@ export function TaskBoard({
                 onDragEnd={() => setDragging(null)}
                 onDrop={(e) => drop(e, status, task)}
                 className={cn(
-                  'flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 text-xs shadow-sm',
+                  'flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 text-[10.8px] shadow-sm',
                   canDrag(task) && 'cursor-grab',
                 )}
               >
                 <button
                   type="button"
-                  className="text-left text-sm font-medium text-accent underline"
+                  className="text-left font-medium text-accent underline"
                   onClick={() => onOpen(task)}
                 >
                   {task.title}

@@ -64,7 +64,7 @@ function NewTask({ projectId }: { projectId: string }) {
 
 function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-surface-2">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-surface-2">
       <button
         type="button"
         className="min-w-0 flex-1 truncate text-left font-medium text-accent underline"
@@ -125,7 +125,7 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
                 className={cn(
-                  'rounded px-3 py-1 text-sm',
+                  'rounded px-3 py-1 ',
                   view === v ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text',
                 )}
               >
@@ -153,10 +153,10 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
       <FormError message={tasks.isError || statuses.isError ? 'Could not load the tasks.' : null} />
       <FormError message={errorText(update.error)} />
       {tasks.data?.length === 0 && view === 'list' && (
-        <p className="mt-2 text-sm text-muted">No tasks yet.</p>
+        <p className="mt-2 text-muted">No tasks yet.</p>
       )}
       {shown?.length === 0 && tasks.data && tasks.data.length > 0 && (
-        <p className="mt-2 text-sm text-muted">No tasks match these filters.</p>
+        <p className="mt-2 text-muted">No tasks match these filters.</p>
       )}
       {view === 'calendar' && shown && (
         <TaskCalendar tasks={shown} onOpen={(t) => setOpenId(t.id)} />
@@ -193,7 +193,7 @@ export function TaskList({ project, canManage }: { project: ProjectDetail; canMa
           if (column.length === 0) return null;
           return (
             <section key={status.id} aria-label={status.name} className="mt-4">
-              <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted">
+              <h3 className="flex items-center gap-1.5 font-medium text-muted">
                 <StatusDot color={status.color} />
                 {status.name} ({column.length})
               </h3>

@@ -1461,33 +1461,33 @@ export function BoardCanvas({
           </TopBarRow>
         )}
         {errorText(moveTask.error) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(moveTask.error)}
           </p>
         )}
         {errorText(moveCards.error) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(moveCards.error)}
           </p>
         )}
         {picture.error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {picture.error.message}
           </p>
         )}
-        {addFiles.isPending && <p className="text-sm text-muted">Uploading…</p>}
+        {addFiles.isPending && <p className="text-muted">Uploading…</p>}
         {errorText(addFiles.error) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(addFiles.error)}
           </p>
         )}
         {notice && (
-          <p role="status" className="text-sm text-muted">
+          <p role="status" className="text-muted">
             {notice}
           </p>
         )}
         {errorText(trashBoard.error) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(trashBoard.error)}
           </p>
         )}
@@ -1617,7 +1617,7 @@ export function BoardCanvas({
                         <span
                           role="img"
                           aria-label="Locked"
-                          className="pointer-events-none absolute right-1 top-1.5 z-10 text-xs"
+                          className="pointer-events-none absolute right-1 top-1.5 z-10 text-[10.8px]"
                         >
                           🔒
                         </span>
@@ -2162,7 +2162,7 @@ function ColourPicker({ onPick }: { onPick: (tint: string | null) => void }) {
           title={name}
           onClick={() => onPick(value)}
           style={{ background: value ?? undefined }}
-          className="size-5 rounded border border-line text-xs leading-none text-muted"
+          className="size-5 rounded border border-line text-[10.8px] leading-none text-muted"
         >
           {value ? '' : '✕'}
         </button>

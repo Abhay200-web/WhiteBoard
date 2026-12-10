@@ -85,7 +85,9 @@ export function CardBody({
             <span aria-hidden="true">▤</span>
             <span className="truncate">{card.title || 'Untitled document'}</span>
           </span>
-          <span className="text-xs text-muted">{wordsLabel(documentWordCount(card.doc))}</span>
+          <span className="text-[10.8px] text-muted">
+            {wordsLabel(documentWordCount(card.doc))}
+          </span>
         </div>
       );
     case 'table':
@@ -165,7 +167,7 @@ export function CardBody({
       }
       return (
         <p className="flex h-full w-full items-center overflow-hidden whitespace-pre-wrap px-2 font-serif text-2xl font-semibold">
-          {card.text || <span className="text-sm text-muted">Double-click to write a heading</span>}
+          {card.text || <span className="text-muted">Double-click to write a heading</span>}
         </p>
       );
     case 'drive':
@@ -352,7 +354,7 @@ function TickBox({ item, onToggle }: { item: TodoItem; onToggle: () => void }) {
       aria-label={item.text || 'New item'}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onToggle}
-      className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border text-xs leading-none ${
+      className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border text-[10.8px] leading-none ${
         item.done ? 'border-accent bg-accent text-white' : 'border-muted'
       }`}
     >
@@ -772,7 +774,7 @@ function SketchEditor({
           />
         )}
       </svg>
-      {full && <p className="px-2 pb-1 text-xs text-muted">This sketch is full.</p>}
+      {full && <p className="px-2 pb-1 text-[10.8px] text-muted">This sketch is full.</p>}
     </div>
   );
 }

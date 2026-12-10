@@ -15,7 +15,7 @@ export function SettingsLayout() {
   ];
   return (
     <div>
-      <h1 className="text-xl font-semibold">Settings</h1>
+      <h1 className="font-serif text-[19.8px] font-semibold">Settings</h1>
       <div className="mt-6 grid gap-6 md:grid-cols-[12rem_1fr]">
         <nav
           aria-label="Settings sections"
@@ -27,7 +27,7 @@ export function SettingsLayout() {
               to={s.to}
               className={({ isActive }) =>
                 cn(
-                  'rounded-md px-3 py-1.5 text-sm',
+                  'rounded-md px-3 py-1.5 ',
                   isActive ? 'bg-surface-2 font-medium' : 'text-muted hover:text-text',
                 )
               }
