@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Installer steps for a PC that runs the Whiteboard Host as a Windows service (WhiteboardHost,
+  set up by scripts/service/install.ps1). The service keeps whiteboard.exe and the server open, so
+  an upgrade stops it before any file is replaced and starts it again afterwards. A full uninstall
+  (not an upgrade) removes the service and its firewall rule; the data in ProgramData stays.
+  Every step ignores its result, so on a PC without the service they do nothing.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Referenced from tauri.conf.json (componentGroupRefs) so this fragment is linked in. -->
+    <ComponentGroup Id="WhiteboardServiceSteps" />
+
+    <!-- net stop waits until the service has stopped; the server it runs ends with it. -->
+    <CustomAction Id="StopWhiteboardService" Directory="TARGETDIR" Execute="deferred"
+      Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[System64Folder]net.exe&quot; stop WhiteboardHost" />
+    <CustomAction Id="StartWhiteboardService" Directory="TARGETDIR" Execute="deferred"
+      Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[System64Folder]sc.exe&quot; start WhiteboardHost" />
+    <CustomAction Id="DeleteWhiteboardService" Directory="TARGETDIR" Execute="deferred"
+      Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[System64Folder]sc.exe&quot; delete WhiteboardHost" />
+    <CustomAction Id="DeleteWhiteboardFirewallRule" Directory="TARGETDIR" Execute="deferred"
+      Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[System64Folder]netsh.exe&quot; advfirewall firewall delete rule name=&quot;Whiteboard Host&quot;" />
+
+    <InstallExecuteSequence>
+      <!-- Before the old version is removed (Tauri removes it right after InstallInitialize). -->
+      <Custom Action="StopWhiteboardService" Before="RemoveExistingProducts" />
+      <Custom Action="StartWhiteboardService" Before="InstallFinalize">NOT REMOVE~="ALL"</Custom>
+      <Custom Action="DeleteWhiteboardService" After="StopWhiteboardService">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="DeleteWhiteboardFirewallRule" After="DeleteWhiteboardService">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

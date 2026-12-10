@@ -7,3 +7,5 @@ apps/desktop/sidecar/
 .data/
 docs/
 packages/db/migrations/
+# WiX installer fragments: XML Prettier has no parser for.
+*.wxs
