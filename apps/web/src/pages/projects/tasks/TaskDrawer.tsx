@@ -82,7 +82,7 @@ function Checklist({
       {items.data && items.data.length > 0 && (
         <ul aria-label="Checklist" className="flex flex-col gap-1">
           {items.data.map((s) => (
-            <li key={s.id} className="flex items-center gap-2 text-sm">
+            <li key={s.id} className="flex items-center gap-2">
               <label className="flex flex-1 items-center gap-2">
                 <input
                   type="checkbox"
@@ -106,7 +106,7 @@ function Checklist({
           ))}
         </ul>
       )}
-      {items.data?.length === 0 && <p className="text-sm text-muted">No checklist items.</p>}
+      {items.data?.length === 0 && <p className="text-muted">No checklist items.</p>}
       {canManage && (
         <AddTitleForm
           label="New checklist item"
@@ -231,7 +231,7 @@ export function TaskDrawer({
           </Field>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Status">
             <Select
               value={task.statusId}
@@ -300,7 +300,7 @@ export function TaskDrawer({
               ))}
             </Select>
           </Field>
-          <label className="flex h-9 items-center gap-2 text-sm">
+          <label className="flex h-9 items-center gap-2">
             <input
               type="checkbox"
               className="size-4"
@@ -314,10 +314,10 @@ export function TaskDrawer({
         <FormError message={errorText(update.error, setAssignees.error, remove.error)} />
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Assignees</legend>
+          <legend className="mb-1.5 font-medium">Assignees</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {project.members.map((m) => (
-              <label key={m.userId} className="flex items-center gap-2 text-sm">
+              <label key={m.userId} className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   className="size-4"
@@ -332,7 +332,7 @@ export function TaskDrawer({
         </fieldset>
 
         <div>
-          <h3 className="mb-1.5 text-sm font-medium">Description</h3>
+          <h3 className="mb-1.5 font-medium">Description</h3>
           {canManage && (
             <div
               onBlur={(e) => {
@@ -348,11 +348,11 @@ export function TaskDrawer({
             </div>
           )}
           {!canManage && hasDescription && <RichTextView value={task.description!} />}
-          {!canManage && !hasDescription && <p className="text-sm text-muted">No description.</p>}
+          {!canManage && !hasDescription && <p className="text-muted">No description.</p>}
         </div>
 
         <div>
-          <h3 className="mb-1.5 text-sm font-medium">Checklist</h3>
+          <h3 className="mb-1.5 font-medium">Checklist</h3>
           <Checklist
             taskId={task.id}
             canManage={canManage}
@@ -366,17 +366,17 @@ export function TaskDrawer({
         </div>
 
         <div>
-          <h3 className="mb-1.5 text-sm font-medium">Dependencies</h3>
+          <h3 className="mb-1.5 font-medium">Dependencies</h3>
           <TaskDependencies task={task} projectId={project.id} canManage={canManage} />
         </div>
 
         <div>
-          <h3 className="mb-1.5 text-sm font-medium">Time</h3>
+          <h3 className="mb-1.5 font-medium">Time</h3>
           <TaskTime taskId={task.id} />
         </div>
 
         <div>
-          <h3 className="text-sm font-medium">Files</h3>
+          <h3 className="font-medium">Files</h3>
           <AttachedFiles
             path={`/tasks/${task.id}/files`}
             label="Task files"
@@ -386,12 +386,12 @@ export function TaskDrawer({
         </div>
 
         <div>
-          <h3 className="text-sm font-medium">Deliverables</h3>
+          <h3 className="font-medium">Deliverables</h3>
           <TaskDeliverables taskId={task.id} projectId={project.id} canSubmit={isAssignee} />
         </div>
 
         <div>
-          <h3 className="mb-1.5 text-sm font-medium">Comments</h3>
+          <h3 className="mb-1.5 font-medium">Comments</h3>
           <TaskComments taskId={task.id} members={project.members} canModerate={canManage} />
         </div>
         <TaskHistory task={task} />

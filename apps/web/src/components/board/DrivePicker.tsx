@@ -62,7 +62,7 @@ export function DrivePicker({
 
   return (
     <Modal title="Add from Google Drive" onClose={onClose}>
-      <nav aria-label="Folder path" className="flex flex-wrap items-center gap-1 text-sm">
+      <nav aria-label="Folder path" className="flex flex-wrap items-center gap-1">
         {path.map((p, i) => (
           <span key={i} className="flex items-center gap-1">
             {i > 0 && <span className="text-muted">/</span>}
@@ -95,7 +95,7 @@ export function DrivePicker({
                 aria-label="New folder name"
                 value={newFolder}
                 onChange={(event) => setNewFolder(event.target.value)}
-                className="rounded border border-line px-2 py-1 text-sm"
+                className="rounded border border-line px-2 py-1"
                 autoFocus
               />
               <Button type="submit" loading={createFolder.isPending}>
@@ -103,33 +103,32 @@ export function DrivePicker({
               </Button>
             </form>
           )}
-          <label className="text-sm">
+          <label>
             <span className="sr-only">Upload a file into this folder</span>
             <input
               type="file"
               aria-label="Upload a file into this folder"
               onChange={onFile}
               disabled={upload.isPending}
-              className="text-sm"
             />
           </label>
         </div>
       )}
       {(createFolder.error || upload.error) && (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className="mt-2 text-danger">
           {errorText(createFolder.error, upload.error)}
         </p>
       )}
-      {upload.isPending && <p className="mt-2 text-sm text-muted">Uploading…</p>}
+      {upload.isPending && <p className="mt-2 text-muted">Uploading…</p>}
 
-      {items.isPending && <p className="mt-3 text-sm text-muted">Loading…</p>}
+      {items.isPending && <p className="mt-3 text-muted">Loading…</p>}
       {items.error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p role="alert" className="mt-3 text-danger">
           {errorText(items.error)}
         </p>
       )}
       {items.data && items.data.items.length === 0 && (
-        <p className="mt-3 text-sm text-muted">Nothing in this folder.</p>
+        <p className="mt-3 text-muted">Nothing in this folder.</p>
       )}
       {items.data && items.data.items.length > 0 && (
         <ul aria-label="Drive items" className="mt-3 flex max-h-96 flex-col gap-1 overflow-y-auto">
@@ -150,7 +149,7 @@ export function DrivePicker({
                 <span className="flex-1 truncate">{item.name}</span>
               )}
               {item.mimeType !== FOLDER && (
-                <span className="text-xs text-muted">
+                <span className="text-[10.8px] text-muted">
                   {isGoogleNative(item)
                     ? 'Open in Drive'
                     : item.size !== null

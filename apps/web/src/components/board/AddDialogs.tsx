@@ -49,7 +49,7 @@ export function LinkDialog({
           />
         </Field>
         {errorText(preview.error) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(preview.error)}
           </p>
         )}
@@ -92,7 +92,7 @@ export function FilePickDialog({
             <li key={f.fileId}>
               <button
                 type="button"
-                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2"
+                className="w-full rounded-md px-3 py-2 text-left hover:bg-surface-2"
                 onClick={() => onPick({ fileId: f.fileId, name: f.name, mimeType: f.mimeType })}
               >
                 {f.name}
@@ -100,9 +100,7 @@ export function FilePickDialog({
             </li>
           ))}
           {files.data && files.data.filter(usable).length === 0 && (
-            <li className="px-3 py-2 text-sm text-muted">
-              No files of this kind on the project yet.
-            </li>
+            <li className="px-3 py-2 text-muted">No files of this kind on the project yet.</li>
           )}
         </ul>
         <FileUploader
@@ -116,7 +114,7 @@ export function FilePickDialog({
           }}
         />
         {errorText(attach.error) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(attach.error)} Ask a manager to add the file to the project.
           </p>
         )}

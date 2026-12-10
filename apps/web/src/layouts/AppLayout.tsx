@@ -69,7 +69,7 @@ function AccountMenu() {
         aria-expanded={open}
         title={user?.name}
         onClick={() => setOpen(!open)}
-        className="flex size-7 items-center justify-center rounded-full bg-text text-xs font-semibold text-surface"
+        className="flex size-7 items-center justify-center rounded-full bg-text text-[10.8px] font-semibold text-surface"
       >
         {user?.name.slice(0, 1).toUpperCase()}
       </button>
@@ -121,7 +121,7 @@ export function AppLayout() {
           <div className="flex h-11 items-center gap-3 px-4">
             <nav
               aria-label="Trail"
-              className="flex min-w-0 items-center gap-2 text-xs font-semibold"
+              className="flex min-w-0 items-center gap-2 text-[10.8px] font-semibold"
             >
               <NavLink to="/" end aria-label="Home" className="flex shrink-0 items-center gap-2">
                 <span

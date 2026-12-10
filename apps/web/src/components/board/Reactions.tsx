@@ -24,7 +24,7 @@ export function ReactionChips({
         title={people.map((p) => p.name).join(', ')}
         onClick={() => onToggle(emoji)}
         className={cn(
-          'rounded-full border bg-surface px-2 py-0.5 text-xs shadow-sm',
+          'rounded-full border bg-surface px-2 py-0.5 text-[10.8px] shadow-sm',
           mine ? 'border-accent' : 'border-line',
         )}
       >
@@ -37,7 +37,7 @@ export function ReactionChips({
 /** The row of emoji in a card's right-click menu. */
 export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) {
   return (
-    <li role="none" className="flex gap-1 border-b border-line pb-1">
+    <li role="none" className="flex gap-1 px-[5.4px]">
       {REACTION_EMOJI.map((emoji) => (
         <button
           key={emoji}

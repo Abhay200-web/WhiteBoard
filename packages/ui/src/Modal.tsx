@@ -14,8 +14,8 @@ export interface ModalProps {
 
 const SIZE = { md: 'max-w-md', lg: 'max-w-2xl' } as const;
 const PLACEMENT = {
-  center: { backdrop: 'grid place-items-center p-4', panel: 'max-h-[90vh] rounded-lg border' },
-  right: { backdrop: 'flex justify-end', panel: 'h-full border-l' },
+  center: { backdrop: 'grid place-items-center p-4', panel: 'max-h-[90vh] rounded-[10.8px]' },
+  right: { backdrop: 'flex justify-end', panel: 'h-full' },
 } as const;
 
 /**
@@ -36,7 +36,7 @@ export function Modal({ title, onClose, children, size = 'md', placement = 'cent
 
   return (
     <div
-      className={cn('fixed inset-0 z-50 bg-black/50', PLACEMENT[placement].backdrop)}
+      className={cn('fixed inset-0 z-50 bg-[#1b2536]/40', PLACEMENT[placement].backdrop)}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -53,12 +53,12 @@ export function Modal({ title, onClose, children, size = 'md', placement = 'cent
           onClose();
         }}
         className={cn(
-          'w-full overflow-y-auto border-line bg-surface p-6 shadow-lg outline-none',
+          'w-full overflow-y-auto bg-surface p-6 shadow-menu outline-none',
           PLACEMENT[placement].panel,
           SIZE[size],
         )}
       >
-        <h2 id={titleId} className="text-lg font-semibold">
+        <h2 id={titleId} className="font-serif text-[19.8px] font-semibold">
           {title}
         </h2>
         <div className="mt-4">{children}</div>

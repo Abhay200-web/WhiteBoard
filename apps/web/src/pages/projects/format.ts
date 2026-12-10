@@ -54,6 +54,17 @@ export const formatDateTime = (ms: number): string =>
     minute: '2-digit',
   });
 
+/** How long ago, as Milanote writes it under a comment: "just now", "4 days ago"; a date after a month. */
+export function formatAgo(ms: number, now = Date.now()): string {
+  const minutes = Math.floor((now - ms) / 60_000);
+  const say = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return say(minutes, 'minute');
+  if (minutes < 24 * 60) return say(Math.floor(minutes / 60), 'hour');
+  if (minutes < 30 * 24 * 60) return say(Math.floor(minutes / (24 * 60)), 'day');
+  return formatDate(ms);
+}
+
 /** Local start of day for a `yyyy-mm-dd` date input, as Unix ms. */
 export const startOfDay = (date: string): number => new Date(`${date}T00:00:00`).getTime();
 /** Local end of day, so a deadline "today" lasts until midnight. */

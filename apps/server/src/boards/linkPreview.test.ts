@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { bearer, createTestHost, seedUser, setupOwner, type TestHost } from '../test-helpers';
-import { isPrivateAddress, parseMeta, previewLink, LinkPreviewError } from './linkPreview';
+import sharp from 'sharp';
+
+import {
+  isPrivateAddress,
+  parseMeta,
+  previewLink,
+  storeLinkPicture,
+  LinkPreviewError,
+} from './linkPreview';
 
 describe('which addresses a preview may reach', () => {
   it('refuses this computer, the office network and other non-public addresses', () => {
@@ -33,15 +41,21 @@ describe('which addresses a preview may reach', () => {
   });
 });
 
-describe('reading a page for its title and description', () => {
+describe('reading a page for its title, description and picture', () => {
   it('prefers the Open Graph tags and falls back to the page title', () => {
     const html = `<html><head><title>Plain &amp; simple</title>
       <meta property="og:title" content="Logo &quot;ideas&quot;">
+      <meta content="/cover.jpg?a=1&amp;b=2" property="og:image">
       <meta name="description" content="Plain description"></head></html>`;
-    expect(parseMeta(html)).toEqual({ title: 'Logo "ideas"', description: 'Plain description' });
+    expect(parseMeta(html)).toEqual({
+      title: 'Logo "ideas"',
+      description: 'Plain description',
+      image: '/cover.jpg?a=1&b=2',
+    });
     expect(parseMeta('<title>Only a title</title>')).toEqual({
       title: 'Only a title',
       description: '',
+      image: '',
     });
   });
 });
@@ -55,7 +69,7 @@ describe('previewLink refuses what it must not fetch', () => {
     ['localhost', 'http://localhost:47800/host/info'],
     ['the office network', 'http://192.168.1.1/'],
   ])('refuses %s', async (_label, url) => {
-    await expect(previewLink(url)).rejects.toBeInstanceOf(LinkPreviewError);
+    await expect(previewLink(url, 'unused')).rejects.toBeInstanceOf(LinkPreviewError);
   });
 });
 
@@ -103,5 +117,48 @@ describe('POST /boards/:id/link-preview', () => {
       payload: { url: 'https://example.com/' },
     });
     expect(outsider.statusCode).toBe(404);
+  });
+
+  it('serves a kept picture to people who can see the board, shrunk to WebP', async () => {
+    const stranger = await seedUser(host.db, owner.workspaceId, 'member');
+    const project = (
+      await host.app.inject({
+        method: 'POST',
+        url: '/projects',
+        headers: bearer(owner.token),
+        payload: { name: 'Pictures' },
+      })
+    ).json() as { id: string };
+    const root = (
+      await host.app.inject({
+        method: 'GET',
+        url: `/projects/${project.id}/boards/root`,
+        headers: bearer(owner.token),
+      })
+    ).json() as { id: string };
+    const png = await sharp({
+      create: { width: 1200, height: 600, channels: 3, background: '#ff8d22' },
+    })
+      .png()
+      .toBuffer();
+    const key = 'a'.repeat(64);
+    expect(await storeLinkPicture(host.dataDir, key, png)).toEqual({ width: 608, height: 304 });
+    await expect(
+      storeLinkPicture(host.dataDir, 'b'.repeat(64), Buffer.from('no')),
+    ).rejects.toThrow();
+
+    const get = (k: string, token = owner.token) =>
+      host.app.inject({
+        method: 'GET',
+        url: `/boards/${root.id}/link-pictures/${k}`,
+        headers: bearer(token),
+      });
+    const ok = await get(key);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['content-type']).toBe('image/webp');
+    expect((await sharp(ok.rawPayload).metadata()).format).toBe('webp');
+    expect((await get('b'.repeat(64))).statusCode).toBe(404);
+    expect((await get('..%2F..%2Fhost.db')).statusCode).toBe(404);
+    expect((await get(key, stranger.token)).statusCode).toBe(404);
   });
 });

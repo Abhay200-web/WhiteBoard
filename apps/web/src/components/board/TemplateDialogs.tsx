@@ -92,7 +92,7 @@ export function NewBoardDialog({
           <Input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
         </Field>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Start with</legend>
+          <legend className="mb-1.5 font-medium">Start with</legend>
           {templates.isPending && <Spinner label="Loading templates" />}
           <ul aria-label="Templates" className="flex flex-col gap-1">
             <TemplateChoice
@@ -120,7 +120,7 @@ export function NewBoardDialog({
           </ul>
         </fieldset>
         {failure && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {failure}
           </p>
         )}
@@ -178,10 +178,10 @@ function TemplateChoice({
           </Button>
         </form>
       ) : (
-        <label className="flex flex-1 items-center gap-2 text-sm">
+        <label className="flex flex-1 items-center gap-2">
           <input type="radio" name="template" checked={checked} onChange={() => onPick(id)} />
           <span>{label}</span>
-          {detail && <span className="text-xs text-muted">{detail}</span>}
+          {detail && <span className="text-[10.8px] text-muted">{detail}</span>}
         </label>
       )}
       {onRename && !renaming && (
@@ -242,12 +242,12 @@ export function ApplyTemplateDialog({
           if (picked) apply.mutate(picked);
         }}
       >
-        <p className="text-sm text-muted">
+        <p className="text-muted">
           This replaces every card on this board with the template's cards. Child boards stay. The
           replaced cards cannot be brought back.
         </p>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Template</legend>
+          <legend className="mb-1.5 font-medium">Template</legend>
           {templates.isPending && <Spinner label="Loading templates" />}
           <ul aria-label="Templates" className="flex flex-col gap-1">
             {templates.data?.map((t) => (
@@ -263,7 +263,7 @@ export function ApplyTemplateDialog({
           </ul>
         </fieldset>
         {(errorText(apply.error) || errorText(templates.error)) && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {errorText(apply.error) || errorText(templates.error)}
           </p>
         )}
@@ -308,7 +308,7 @@ export function SaveTemplateDialog({
     <Modal title="Save as template" onClose={onClose}>
       {save.isSuccess ? (
         <div className="flex flex-col gap-4">
-          <p role="status" className="text-sm">
+          <p role="status">
             Saved. “{save.data.name}” is now offered when anyone in the studio adds a board.
           </p>
           <div className="flex justify-end">
@@ -326,7 +326,7 @@ export function SaveTemplateDialog({
           <Field label="Template name">
             <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           </Field>
-          <p className="text-sm text-muted">
+          <p className="text-muted">
             {kept.length === 0
               ? 'This board has no notes, columns, lines or links to keep.'
               : `${cardsLabel(kept.length)} will be kept.`}
@@ -334,7 +334,7 @@ export function SaveTemplateDialog({
               ` ${left} ${left === 1 ? 'picture, file or task stays' : 'pictures, files and tasks stay'} with this project.`}
           </p>
           {errorText(save.error) && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-danger">
               {errorText(save.error)}
             </p>
           )}

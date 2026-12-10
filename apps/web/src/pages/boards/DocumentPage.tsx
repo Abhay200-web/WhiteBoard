@@ -32,8 +32,8 @@ function DocumentPage({
     [doc, cardId, version],
   );
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Link to={`/boards/${boardId}`} className="text-sm text-accent underline">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <Link to={`/boards/${boardId}`} className="text-accent underline">
         Back to {boardTitle}
       </Link>
       {card ? (
@@ -44,7 +44,7 @@ function DocumentPage({
           onChange={(patch) => patchCard(doc, cardId, patch)}
         />
       ) : (
-        <p className="text-sm text-muted">This document is not on the board any more.</p>
+        <p className="text-muted">This document is not on the board any more.</p>
       )}
     </div>
   );
@@ -65,14 +65,14 @@ export function DocumentRoute() {
 
   if (detail.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
+      <p role="alert" className="text-danger">
         {errorText(detail.error)}
       </p>
     );
   }
   if (!detail.data || !live) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted">
+      <div className="flex items-center gap-2 text-muted">
         <Spinner /> Opening document…
       </div>
     );

@@ -25,13 +25,13 @@ export function PendingInvites({
       <h2 className="mb-2 font-semibold">Pending invites</h2>
       <Card className="p-0">
         {loading ? null : !invites || invites.length === 0 ? (
-          <p className="p-4 text-sm text-muted">No pending invites.</p>
+          <p className="p-4 text-muted">No pending invites.</p>
         ) : (
           <ul>
             {invites.map((invite) => (
               <li
                 key={invite.id}
-                className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 text-sm last:border-0"
+                className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 last:border-0"
               >
                 <div>
                   <span className="font-medium capitalize">{invite.role}</span>

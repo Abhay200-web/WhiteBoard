@@ -155,12 +155,21 @@ export const fileCardSchema = z.object({
   mimeType: z.string().max(255),
 });
 
+/** A link's page picture, kept on the Host under `key`; its size in pixels gives the card's shape. */
+export const linkPictureSchema = z.object({
+  key: z.string().regex(/^[0-9a-f]{64}$/),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+export type LinkPicture = z.infer<typeof linkPictureSchema>;
+
 export const linkCardSchema = z.object({
   ...place,
   kind: z.literal('link'),
   url: z.string().url().max(2048),
   title: z.string().max(300),
   description: z.string().max(1000),
+  picture: linkPictureSchema.nullish(),
 });
 
 /** A titled container: cards dropped in it stack under its title and move with it. */
@@ -253,7 +262,7 @@ export const cardSchema = z.discriminatedUnion('kind', [
 ]);
 export type Card = z.infer<typeof cardSchema>;
 
-/** What the link preview endpoint returns: the page's title and description, nothing else. */
+/** What the link preview endpoint returns: the page's title, description and kept picture. */
 export const linkPreviewRequestSchema = z.object({
   url: z.string().trim().url().max(2048),
 });
@@ -261,5 +270,6 @@ export const linkPreviewSchema = z.object({
   url: z.string(),
   title: z.string(),
   description: z.string(),
+  picture: linkPictureSchema.nullable(),
 });
 export type LinkPreview = z.infer<typeof linkPreviewSchema>;

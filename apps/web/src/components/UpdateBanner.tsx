@@ -25,7 +25,7 @@ export function UpdateBanner() {
   if (!hostVersion || !mismatch) return null;
   const update = offer.data?.version === hostVersion ? offer.data : null;
   return (
-    <div role="alert" className="bg-accent px-4 py-1.5 text-center text-sm text-accent-fg">
+    <div role="alert" className="bg-accent px-4 py-1.5 text-center text-accent-fg">
       Update needed: this app is version {APP_VERSION} but the Host runs {hostVersion}.{' '}
       {update ? (
         <InstallOffer update={update} />

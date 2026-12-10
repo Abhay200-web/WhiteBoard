@@ -49,10 +49,10 @@ function BackupCard({ status }: { status: BackupStatus }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">Backups</h2>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-muted">
             Last backup: {status.lastBackupAt ? formatDateTime(status.lastBackupAt) : 'never'}
           </p>
-          <p className="text-sm text-muted">
+          <p className="text-muted">
             Free space on the backup drive:{' '}
             {status.freeBytes === null ? 'unknown' : formatBytes(status.freeBytes)}
           </p>
@@ -62,7 +62,7 @@ function BackupCard({ status }: { status: BackupStatus }) {
         </Button>
       </div>
       {status.stale && (
-        <p role="alert" className="mt-3 rounded-md bg-surface-2 p-3 text-sm text-danger">
+        <p role="alert" className="mt-3 rounded-md bg-surface-2 p-3 text-danger">
           {status.lastBackupAt
             ? 'The last backup is more than 36 hours old. Check that this PC and the backup drive are on.'
             : 'No backup has been made yet. Click "Backup now" to make the first one.'}
@@ -70,7 +70,7 @@ function BackupCard({ status }: { status: BackupStatus }) {
       )}
       <FormError message={backupNow.error instanceof ApiError ? backupNow.error.message : null} />
       {status.backups.length > 0 && (
-        <ul aria-label="Recent backups" className="mt-4 divide-y divide-line text-sm">
+        <ul aria-label="Recent backups" className="mt-4 divide-y divide-line">
           {status.backups.slice(0, 8).map((b) => (
             <li key={b.name} className="flex justify-between py-1.5">
               <span>{formatDateTime(b.createdAt)}</span>
@@ -116,7 +116,7 @@ function StorageForm({ settings }: { settings: HostSettings }) {
         <Field label="Backup folder">
           <Input name="backupDir" defaultValue={settings.backupDir} />
         </Field>
-        <p className="-mt-1 text-xs text-muted">
+        <p className="-mt-1 text-[10.8px] text-muted">
           Use a folder on a different drive from the Host data, such as an external disk.
         </p>
         <Field label="Largest file people can upload (MB)">
@@ -130,7 +130,7 @@ function StorageForm({ settings }: { settings: HostSettings }) {
         <FormError
           message={error ?? (save.error instanceof ApiError ? save.error.message : null)}
         />
-        {saved && !error && <p className="text-sm text-success">Settings saved.</p>}
+        {saved && !error && <p className="text-success">Settings saved.</p>}
         <Button type="submit" variant="secondary" loading={save.isPending} className="self-start">
           Save settings
         </Button>
@@ -161,20 +161,20 @@ function RestoreCard({ status }: { status: BackupStatus }) {
       <Card>
         <h2 className="font-semibold">Restore</h2>
         {mode.data === 'client' ? (
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-2 text-muted">
             Backups are restored on the Host PC: open Whiteboard there and go to Settings &gt; Host.
           </p>
         ) : (
           <>
-            <p className="mt-2 text-sm text-muted">
+            <p className="mt-2 text-muted">
               Restoring replaces everything on a Host, so it is done with the Host stopped. Stop the
               Host, then run this in the Whiteboard folder (use the backup folder you want to go
               back to):
             </p>
-            <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 text-xs">
+            <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 text-[10.8px]">
               pnpm --filter @whiteboard/server restore &lt;backup folder&gt; --replace
             </pre>
-            <p className="mt-2 text-sm text-muted">{KEPT_NOTE}</p>
+            <p className="mt-2 text-muted">{KEPT_NOTE}</p>
           </>
         )}
       </Card>
@@ -184,13 +184,13 @@ function RestoreCard({ status }: { status: BackupStatus }) {
   return (
     <Card>
       <h2 className="font-semibold">Restore</h2>
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 text-muted">
         Go back to a backup. Whiteboard stops for a moment while it restores. {KEPT_NOTE}
       </p>
       {status.backups.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">There are no backups yet.</p>
+        <p className="mt-3 text-muted">There are no backups yet.</p>
       ) : (
-        <ul aria-label="Backups to restore" className="mt-3 divide-y divide-line text-sm">
+        <ul aria-label="Backups to restore" className="mt-3 divide-y divide-line">
           {status.backups.map((b) => (
             <li key={b.name} className="flex items-center justify-between gap-4 py-1.5">
               <span>
@@ -217,16 +217,16 @@ function RestoreCard({ status }: { status: BackupStatus }) {
         >
           {restore.isSuccess ? (
             <div className="flex flex-col gap-4">
-              <p className="text-sm">
-                Whiteboard is back to how it was on {formatDateTime(chosen.createdAt)}.
+              <p>Whiteboard is back to how it was on {formatDateTime(chosen.createdAt)}.</p>
+              <p className="text-[10.8px] break-all whitespace-pre-line text-muted">
+                {restore.data}
               </p>
-              <p className="text-xs break-all whitespace-pre-line text-muted">{restore.data}</p>
               {/* Every page's data changed underneath; start again from a clean load. */}
               <Button onClick={() => window.location.assign('/')}>Continue</Button>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <p className="text-sm">
+              <p>
                 Whiteboard goes back to how it was on {formatDateTime(chosen.createdAt)}. Changes
                 made after that are set aside, and people who are connected see
                 &quot;Reconnecting&quot; for a moment. {KEPT_NOTE}
@@ -278,7 +278,7 @@ export function HostSection() {
     return (
       <Card className="max-w-md">
         <h2 className="font-semibold">Host</h2>
-        <p className="mt-2 text-sm text-muted">Only the owner manages backups and storage.</p>
+        <p className="mt-2 text-muted">Only the owner manages backups and storage.</p>
       </Card>
     );
   }

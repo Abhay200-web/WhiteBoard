@@ -61,9 +61,7 @@ function DesktopStart({ bridge }: { bridge: DesktopBridge }) {
           >
             Set up this PC as the Host
           </Button>
-          <p className="mb-4 text-sm text-muted">
-            Choose this on one PC that stays on while people work.
-          </p>
+          <p className="mb-4 text-muted">Choose this on one PC that stays on while people work.</p>
           <Button
             variant="secondary"
             onClick={() => choose.mutate('client')}
@@ -72,7 +70,7 @@ function DesktopStart({ bridge }: { bridge: DesktopBridge }) {
           >
             Connect to the office Host
           </Button>
-          <p className="text-sm text-muted">Choose this on every other PC.</p>
+          <p className="text-muted">Choose this on every other PC.</p>
           <FormError message={choose.error ? reason(choose.error) : null} />
         </div>
       </AuthShell>

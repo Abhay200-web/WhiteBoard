@@ -18,7 +18,7 @@ export function ResetPasswordDialog({ member, onClose }: { member: Member; onClo
   if (reset.data) {
     return (
       <Modal title="Temporary password" onClose={onClose}>
-        <p className="text-sm text-muted">
+        <p className="text-muted">
           Give this to {member.name}. <strong>It is shown only once.</strong> They will choose their
           own password when they sign in.
         </p>
@@ -38,7 +38,7 @@ export function ResetPasswordDialog({ member, onClose }: { member: Member; onClo
 
   return (
     <Modal title={`Reset password for ${member.name}?`} onClose={onClose}>
-      <p className="text-sm text-muted">
+      <p className="text-muted">
         {member.name} will be signed out everywhere and must set a new password.
       </p>
       <div className="mt-4">
@@ -85,17 +85,17 @@ export function RemoveMemberDialog({ member, onClose }: { member: Member; onClos
 
   return (
     <Modal title={`Remove ${member.name}?`} onClose={onClose} size="lg">
-      <p className="text-sm text-muted">
+      <p className="text-muted">
         {member.name} loses access immediately and is signed out on every device. Their past work
         and comments stay in the projects.
       </p>
       {openTasks.isPending && <Spinner />}
       {openTasks.data && openTasks.data.length > 0 && (
         <section aria-label="Open tasks" className="mt-4">
-          <h3 className="text-sm font-medium">Who takes over their open tasks?</h3>
+          <h3 className="font-medium">Who takes over their open tasks?</h3>
           <ul className="mt-2 flex flex-col gap-2">
             {openTasks.data.map((t) => (
-              <li key={t.taskId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <li key={t.taskId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{t.title}</span>
                   <span className="text-muted"> · {t.projectName}</span>

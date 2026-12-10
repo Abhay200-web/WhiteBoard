@@ -86,7 +86,7 @@ export function CommentBox({
         rows={3}
         value={body}
         placeholder="Write a comment. Type @ to mention someone."
-        className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent"
+        className="w-full rounded-md border border-line bg-surface px-3 py-2 focus-visible:outline-2 focus-visible:outline-accent"
         onChange={(e) => {
           setBody(e.target.value);
           setCaret(e.target.selectionStart);
@@ -169,12 +169,12 @@ export function TaskComments({
 
   return (
     <div className="flex flex-col gap-3">
-      {list.data?.length === 0 && <p className="text-sm text-muted">No comments yet.</p>}
+      {list.data?.length === 0 && <p className="text-muted">No comments yet.</p>}
       {list.data && list.data.length > 0 && (
         <ul aria-label="Comments" className="flex flex-col gap-3">
           {list.data.map((c) => (
-            <li key={c.id} className="text-sm">
-              <p className="text-xs text-muted">
+            <li key={c.id}>
+              <p className="text-[10.8px] text-muted">
                 <span className="font-medium text-text">{c.authorName}</span> ·{' '}
                 {formatDateTime(c.createdAt)}
                 {c.editedAt !== null && ' (edited)'}
@@ -271,14 +271,14 @@ export function TaskHistory({ task }: { task: Task }) {
   });
   return (
     <details>
-      <summary className="cursor-pointer text-sm font-medium">
+      <summary className="cursor-pointer font-medium">
         History{history.data ? ` (${history.data.length})` : ''}
       </summary>
-      <ol aria-label="History" className="mt-2 flex flex-col gap-1 text-sm">
+      <ol aria-label="History" className="mt-2 flex flex-col gap-1">
         {history.data?.map((e) => (
           <li key={e.id}>
             <span className="font-medium">{e.actorName}</span> {describeChange(e)}
-            <span className="text-xs text-muted"> · {formatDateTime(e.at)}</span>
+            <span className="text-[10.8px] text-muted"> · {formatDateTime(e.at)}</span>
           </li>
         ))}
       </ol>

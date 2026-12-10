@@ -72,7 +72,7 @@ function ToolbarButton({
         icon
           ? 'flex w-full flex-col items-center gap-0.5 rounded-md py-1 text-center text-[10px] leading-3 text-text hover:bg-black/5 ' +
             (active ? 'bg-black/5' : '')
-          : 'rounded px-2 py-1 text-left text-xs font-medium hover:bg-surface-2 ' +
+          : 'rounded px-2 py-1 text-left text-[10.8px] font-medium hover:bg-surface-2 ' +
             (active ? 'bg-surface-2 text-text' : 'text-muted')
       }
     >
@@ -140,11 +140,11 @@ function LinkControl({ editor, layout }: { editor: Editor; layout: Layout }) {
               placeholder="https://"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-44 rounded border border-line bg-surface px-1.5 py-0.5 text-xs"
+              className="w-44 rounded border border-line bg-surface px-1.5 py-0.5 text-[10.8px]"
             />
             <button
               type="submit"
-              className="rounded px-2 py-1 text-xs font-medium text-accent hover:bg-surface-2"
+              className="rounded px-2 py-1 text-[10.8px] font-medium text-accent hover:bg-surface-2"
             >
               Add link
             </button>
@@ -267,7 +267,7 @@ function MentionControl({ editor, names }: { editor: Editor; names: string[] }) 
             <li key={name}>
               <button
                 type="button"
-                className="rounded px-2 py-1 text-xs font-medium text-accent hover:bg-surface-2"
+                className="rounded px-2 py-1 text-[10.8px] font-medium text-accent hover:bg-surface-2"
                 onClick={() => {
                   editor.chain().focus().insertContent(`@${name} `).run();
                   setOpen(false);
@@ -345,7 +345,7 @@ function Toolbar({
             key={emoji}
             type="button"
             aria-label={`Insert ${emoji}`}
-            className="rounded px-1.5 py-1 text-sm hover:bg-surface-2"
+            className="rounded px-1.5 py-1 hover:bg-surface-2"
             onClick={() => editor.chain().focus().insertContent(emoji).run()}
           >
             {emoji}
@@ -356,7 +356,7 @@ function Toolbar({
 }
 
 const PROSE =
-  'min-h-32 px-3 py-2 text-sm outline-none [&_h2]:mt-2 [&_h2]:text-base [&_h2]:font-semibold ' +
+  'min-h-32 px-3 py-2 outline-none [&_h2]:mt-2 [&_h2]:text-base [&_h2]:font-semibold ' +
   '[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_a]:text-accent [&_a]:underline';
 
 /**

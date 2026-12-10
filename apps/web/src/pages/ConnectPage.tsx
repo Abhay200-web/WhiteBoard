@@ -54,10 +54,10 @@ export function ConnectPage() {
       {desktopBridge() && (
         <section aria-label="Hosts found on this network" className="mb-6">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-medium">Found on this network</h2>
+            <h2 className="font-medium">Found on this network</h2>
             <button
               type="button"
-              className="text-sm text-accent underline disabled:opacity-50"
+              className="text-accent underline disabled:opacity-50"
               onClick={() => void discovered.refetch()}
               disabled={discovered.isFetching}
             >
@@ -65,9 +65,9 @@ export function ConnectPage() {
             </button>
           </div>
           {discovered.isFetching ? (
-            <p className="text-sm text-muted">Searching the network...</p>
+            <p className="text-muted">Searching the network...</p>
           ) : !discovered.data?.length ? (
-            <p className="text-sm text-muted">
+            <p className="text-muted">
               No Host found. Check that the Host PC is on, or type its address below.
             </p>
           ) : (
@@ -98,7 +98,7 @@ export function ConnectPage() {
           Connect
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-muted">
         <Link to="/" className="text-accent underline">
           Back
         </Link>

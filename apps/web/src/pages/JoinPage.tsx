@@ -87,7 +87,7 @@ export function JoinPage() {
           Create account
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-muted">
         Already have an account?{' '}
         <Link to="/login" className="text-accent underline">
           Sign in

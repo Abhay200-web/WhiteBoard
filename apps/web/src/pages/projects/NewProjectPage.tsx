@@ -68,11 +68,11 @@ export function NewProjectPage() {
   }
 
   return (
-    <div className="max-w-2xl">
-      <Link to="/projects" className="text-sm text-accent underline">
-        Back to projects
+    <div className="mx-auto w-full max-w-2xl">
+      <Link to="/projects" className="text-muted hover:text-text">
+        ← Back to projects
       </Link>
-      <h1 className="mt-2 text-xl font-semibold">New project</h1>
+      <h1 className="mt-2 font-serif text-[19.8px] font-semibold">New project</h1>
       <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-6">
         <Card className="flex flex-col gap-4">
           <ProjectDetailsFields />
@@ -100,13 +100,13 @@ export function NewProjectPage() {
         </Card>
 
         <Card>
-          <h2 className="mb-3 text-sm font-medium">Reference files</h2>
+          <h2 className="mb-3 font-medium">Reference files</h2>
           <FileUploader
             upload={uploadFile}
             onUploaded={(info) => setUploaded((all) => [...all, info])}
           />
           {uploaded.length > 0 && (
-            <ul aria-label="Files to attach" className="mt-3 text-sm text-muted">
+            <ul aria-label="Files to attach" className="mt-3 text-muted">
               {uploaded.map((f) => (
                 <li key={f.id}>
                   {f.name} ({formatFileSize(f.size)})
@@ -125,7 +125,7 @@ export function NewProjectPage() {
           </Button>
           <Link
             to="/projects"
-            className="inline-flex h-9 items-center rounded-md px-4 text-sm hover:bg-surface-2"
+            className="inline-flex h-9 items-center rounded-md px-4 hover:bg-surface-2"
           >
             Cancel
           </Link>

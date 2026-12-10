@@ -54,7 +54,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
         <Input name="confirm" type="password" autoComplete="new-password" />
       </Field>
       <FormError message={fieldError ?? serverError} />
-      {saved && !fieldError && <p className="text-sm text-success">Password changed.</p>}
+      {saved && !fieldError && <p className="text-success">Password changed.</p>}
       <Button type="submit" loading={change.isPending}>
         Change password
       </Button>

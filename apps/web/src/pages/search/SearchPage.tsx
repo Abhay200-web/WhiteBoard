@@ -46,8 +46,8 @@ export function SearchPage() {
   });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">Search</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <h1 className="font-serif text-[19.8px] font-semibold">Search</h1>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -65,12 +65,12 @@ export function SearchPage() {
       </form>
 
       {results.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-danger">
           {errorText(results.error)}
         </p>
       )}
       {q && results.data && results.data.length === 0 && (
-        <p className="text-sm text-muted">Nothing matches “{q}”.</p>
+        <p className="text-muted">Nothing matches “{q}”.</p>
       )}
       {results.data && results.data.length > 0 && (
         <ul aria-label="Search results" className="flex flex-col gap-2">
@@ -80,11 +80,9 @@ export function SearchPage() {
                 to={hitHref(hit)}
                 className="block rounded-md border border-line px-4 py-3 hover:bg-surface-2"
               >
-                <span className="text-xs text-muted">{KIND_LABEL[hit.kind]}</span>
+                <span className="text-[10.8px] text-muted">{KIND_LABEL[hit.kind]}</span>
                 <span className="block font-medium">{hit.title || KIND_LABEL[hit.kind]}</span>
-                {hit.snippet && (
-                  <span className="block text-sm text-muted">{highlight(hit.snippet)}</span>
-                )}
+                {hit.snippet && <span className="block text-muted">{highlight(hit.snippet)}</span>}
               </Link>
             </li>
           ))}

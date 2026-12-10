@@ -60,7 +60,7 @@ export function InviteDialog({
   if (created) {
     return (
       <Modal title="Invite created" onClose={onClose}>
-        <p className="text-sm text-muted">
+        <p className="text-muted">
           Give this code to the new {created.role}. <strong>It is shown only once</strong> — if you
           lose it, revoke the invite and create a new one.
         </p>
@@ -70,7 +70,7 @@ export function InviteDialog({
         >
           {created.code}
         </p>
-        <p className="mt-2 text-xs text-muted">
+        <p className="mt-2 text-[10.8px] text-muted">
           They enter it on the “Join your team” screen. It expires in 7 days.
         </p>
         <div className="mt-6 flex justify-end gap-2">

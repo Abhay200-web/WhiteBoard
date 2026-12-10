@@ -33,18 +33,18 @@ export function TaskPickDialog({
             <li key={t.id}>
               <button
                 type="button"
-                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2"
+                className="w-full rounded-md px-3 py-2 text-left hover:bg-surface-2"
                 onClick={() => onPick(t.id)}
               >
                 {t.title}
-                <span className="ml-2 text-xs text-muted">
+                <span className="ml-2 text-[10.8px] text-muted">
                   {statuses.data?.find((s) => s.id === t.statusId)?.name}
                 </span>
               </button>
             </li>
           ))}
           {tasks.data && shown.length === 0 && (
-            <li className="px-3 py-2 text-sm text-muted">No tasks match.</li>
+            <li className="px-3 py-2 text-muted">No tasks match.</li>
           )}
         </ul>
       </div>

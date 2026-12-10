@@ -66,7 +66,7 @@ export function ProjectLookFields({ project }: { project?: ProjectDetail }) {
   return (
     <>
       <div>
-        <h2 className="mb-1.5 text-sm font-medium">Cover picture</h2>
+        <h2 className="mb-1.5 font-medium">Cover picture</h2>
         <input type="hidden" name="coverFileId" value={cover ?? ''} />
         <input type="hidden" name="coverX" value={position.x} />
         <input type="hidden" name="coverY" value={position.y} />
@@ -91,7 +91,7 @@ export function ProjectLookFields({ project }: { project?: ProjectDetail }) {
           </div>
         )}
         {cover && (
-          <div className="mb-3 grid gap-2 text-sm">
+          <div className="mb-3 grid gap-2">
             <label className="flex items-center gap-3">
               <span className="w-28 text-muted">Across</span>
               <input
@@ -131,9 +131,9 @@ export function ProjectLookFields({ project }: { project?: ProjectDetail }) {
         <FormError message={problem} />
       </div>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Colour</legend>
+        <legend className="mb-1.5 font-medium">Colour</legend>
         <div className="flex flex-wrap gap-2">
-          <label className="flex h-8 items-center rounded-full border border-line px-3 text-sm has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+          <label className="flex h-8 items-center rounded-full border border-line px-3 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
             <input
               type="radio"
               name="color"
@@ -179,11 +179,11 @@ export function ProjectTextFields({
   return (
     <>
       <div>
-        <h2 className="mb-1.5 text-sm font-medium">Brief</h2>
+        <h2 className="mb-1.5 font-medium">Brief</h2>
         <RichTextEditor label="Brief" value={project?.brief} onChange={onBrief} />
       </div>
       <div>
-        <h2 className="mb-1.5 text-sm font-medium">Instructions</h2>
+        <h2 className="mb-1.5 font-medium">Instructions</h2>
         <RichTextEditor
           label="Instructions"
           value={project?.instructions}

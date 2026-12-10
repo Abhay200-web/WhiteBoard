@@ -75,11 +75,11 @@ export default function PdfViewer({
     };
   }, [doc, page, scale]);
 
-  if (error) return <p className="text-sm text-danger">This PDF could not be shown.</p>;
+  if (error) return <p className="text-danger">This PDF could not be shown.</p>;
   return (
     <div>
       {!controlled && doc && doc.numPages > 1 && (
-        <div className="mb-2 flex items-center gap-2 text-sm">
+        <div className="mb-2 flex items-center gap-2">
           <Button variant="secondary" disabled={page <= 1} onClick={() => goTo(page - 1)}>
             Previous page
           </Button>
