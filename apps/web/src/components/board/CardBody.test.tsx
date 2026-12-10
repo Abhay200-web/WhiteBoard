@@ -72,11 +72,14 @@ describe('link card', () => {
     server.use(
       http.get(`*/boards/b1/link-pictures/${key}`, () => {
         asked();
-        return new HttpResponse(new Blob(['webp']), { headers: { 'content-type': 'image/webp' } });
+        // A text body, as the other picture tests send: Node 22's fetch cannot take a jsdom Blob.
+        return new HttpResponse('webp', { headers: { 'content-type': 'image/webp' } });
       }),
     );
     const { container } = render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
         <CardBody
           card={{
             ...place,
