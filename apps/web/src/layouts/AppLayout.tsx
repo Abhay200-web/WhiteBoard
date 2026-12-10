@@ -10,7 +10,7 @@ import { NotificationBell } from '../components/NotificationBell';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { useDesktopNotifications } from '../lib/desktopNotifications';
 import { useLiveEvents } from '../lib/events';
-import { TrailSlot } from './TopBarTrail';
+import { TopBarSlots } from './TopBarTrail';
 
 /** `who`: everyone, staff (not freelancers, who never manage a project) or admins. */
 const NAV = [
@@ -101,7 +101,8 @@ function AccountMenu() {
 
 /**
  * App chrome, as in Milanote: no side menu, a 44 px white top bar with "Home" and the open
- * page's trail on the left and icons on the right. Boards and Home fill the rest of the window
+ * page's trail on the left and icons on the right; a board adds its title row under it, inside
+ * the same white header and shadow (85 px together). Boards and Home fill the rest of the window
  * (`handle: { fullBleed: true }` on their route); other pages sit in a centred column.
  */
 export function AppLayout() {
@@ -109,34 +110,41 @@ export function AppLayout() {
   const live = useLiveEvents(!!user);
   useDesktopNotifications(user?.id);
   const [trail, setTrail] = useState<HTMLElement | null>(null);
+  const [row, setRow] = useState<HTMLElement | null>(null);
   const fullBleed = useMatches().some((m) => (m.handle as { fullBleed?: boolean })?.fullBleed);
   return (
-    <TrailSlot.Provider value={trail}>
+    <TopBarSlots.Provider value={{ trail, row }}>
       <div className="flex h-screen flex-col">
         <ConnectionBanner status={live} />
         <UpdateBanner />
-        <header className="relative z-30 flex h-11 shrink-0 items-center gap-3 bg-surface px-4 shadow-bar">
-          <nav aria-label="Trail" className="flex min-w-0 items-center gap-2 text-xs font-semibold">
-            <NavLink to="/" end aria-label="Home" className="flex shrink-0 items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="flex size-[18px] items-center justify-center rounded-full bg-text text-[10px] font-bold text-surface"
-              >
-                W
-              </span>
-              <span>Home</span>
-            </NavLink>
-            <span ref={setTrail} className="flex min-w-0 items-center gap-2" />
-          </nav>
-          <div className="ml-auto flex items-center gap-1">
-            {NAV.filter((item) => canSee(item.who, user?.role)).map((item) => (
-              <BarLink key={item.to} to={item.to} label={item.label} icon={item.icon} />
-            ))}
-            <NotificationBell />
-            <BarLink to="/settings" label="Settings" icon="settings" />
-            <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
-            <AccountMenu />
+        <header className="relative z-30 shrink-0 bg-surface shadow-bar">
+          <div className="flex h-11 items-center gap-3 px-4">
+            <nav
+              aria-label="Trail"
+              className="flex min-w-0 items-center gap-2 text-xs font-semibold"
+            >
+              <NavLink to="/" end aria-label="Home" className="flex shrink-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex size-[18px] items-center justify-center rounded-full bg-text text-[10px] font-bold text-surface"
+                >
+                  W
+                </span>
+                <span>Home</span>
+              </NavLink>
+              <span ref={setTrail} className="flex min-w-0 items-center gap-2" />
+            </nav>
+            <div className="ml-auto flex items-center gap-1">
+              {NAV.filter((item) => canSee(item.who, user?.role)).map((item) => (
+                <BarLink key={item.to} to={item.to} label={item.label} icon={item.icon} />
+              ))}
+              <NotificationBell />
+              <BarLink to="/settings" label="Settings" icon="settings" />
+              <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+              <AccountMenu />
+            </div>
           </div>
+          <div ref={setRow} />
         </header>
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
           {fullBleed ? (
@@ -148,6 +156,6 @@ export function AppLayout() {
           )}
         </main>
       </div>
-    </TrailSlot.Provider>
+    </TopBarSlots.Provider>
   );
 }

@@ -25,6 +25,7 @@ const TOOL_PATHS = {
   document: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15h6',
   task: 'M4 4h16v16H4zM8 12l3 3 5-6',
   template: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  back: 'M19 12H5M11 6l-6 6 6 6',
 } as const;
 
 export type ToolIconName = keyof typeof TOOL_PATHS;
@@ -78,25 +79,43 @@ function ToolButton({ tool }: { tool: BoardTool }) {
   );
 }
 
+const BAR_CLASS =
+  'flex w-[63px] shrink-0 flex-col items-center gap-0.5 bg-bg px-1 py-2 shadow-[1px_0_0_rgba(0,0,0,0.08)]';
+
 /**
  * The board's left toolbar, as in Milanote: 63 px wide in the canvas colour, one icon over a
  * small label per tool, the less used ones under "More", and the board's trash at the bottom.
+ * While a note is written (`text`), it holds Back and the note's text tools instead, which the
+ * note's editor draws into the `slot` element.
  */
 export function BoardToolbar({
   tools,
   more,
   trash,
+  text,
 }: {
   tools: BoardTool[];
   more: BoardTool[];
   trash: { count: number; open: boolean; onToggle: () => void };
+  text?: { slot: (el: HTMLElement | null) => void; onBack: () => void };
 }) {
+  if (text) {
+    return (
+      <div className={BAR_CLASS}>
+        <button type="button" onClick={text.onBack} className={TOOL_CLASS}>
+          <ToolIcon name="back" />
+          Back
+        </button>
+        <div ref={text.slot} className="w-full" />
+      </div>
+    );
+  }
   return (
     <div
       role="toolbar"
       aria-label="Add to board"
       aria-orientation="vertical"
-      className="flex w-[63px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto bg-bg px-1 py-2 [scrollbar-width:none] shadow-[1px_0_0_rgba(0,0,0,0.08)]"
+      className={cn(BAR_CLASS, 'overflow-y-auto [scrollbar-width:none]')}
     >
       {tools.map((tool) => (
         <ToolButton key={tool.label} tool={tool} />

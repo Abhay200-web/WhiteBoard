@@ -13,8 +13,9 @@ import {
   type SketchStroke,
 } from '@whiteboard/core';
 import { RichTextEditor, RichTextView, type RichTextDoc } from '@whiteboard/editor';
-import { Button } from '@whiteboard/ui';
+import { Button, cn } from '@whiteboard/ui';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   headerOf,
@@ -48,6 +49,7 @@ export function CardBody({
   onNote,
   onStrokes,
   onDoneEditing,
+  textTools,
 }: {
   card: Card;
   boardId: string;
@@ -70,6 +72,8 @@ export function CardBody({
   /** The new strokes of a sketch card. */
   onStrokes: (strokes: SketchStroke[]) => void;
   onDoneEditing: () => void;
+  /** Where a note being written draws its text tools (the board's left toolbar). */
+  textTools?: HTMLElement | null;
 }) {
   switch (card.kind) {
     case 'document':
@@ -126,6 +130,7 @@ export function CardBody({
         return (
           <NoteEditor
             doc={written}
+            tools={textTools}
             onCommit={(doc) => {
               if (doc) onNote(doc);
               onDoneEditing();
@@ -440,27 +445,44 @@ function TodoEditor({
   );
 }
 
-/** A note's rich-text box. Saved once, when focus leaves it (and only if changed); Escape leaves it. */
+/**
+ * A note's rich-text box. Saved once, when focus leaves it (and only if changed); Escape leaves
+ * it. Given `tools`, its text tools are drawn there, and focus there still counts as inside.
+ */
 function NoteEditor({
   doc,
+  tools,
   onCommit,
 }: {
   doc: RichTextDoc;
+  tools?: HTMLElement | null;
   onCommit: (doc: RichTextDoc | null) => void;
 }) {
   const [draft, setDraft] = useState<RichTextDoc | null>(null);
   return (
     <div
-      className="h-full w-full overflow-y-auto"
+      className={cn(
+        'h-full w-full overflow-y-auto',
+        tools !== undefined && 'pt-[22px] pr-[17.7px] pb-3 pl-[21.6px]',
+      )}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === 'Escape') (e.target as HTMLElement).blur();
       }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit(draft);
+        const to = e.relatedTarget as Node | null;
+        if (!e.currentTarget.contains(to) && !tools?.contains(to)) onCommit(draft);
       }}
     >
-      <RichTextEditor label="Note text" value={doc} onChange={setDraft} autoFocus />
+      <RichTextEditor
+        label="Note text"
+        value={doc}
+        onChange={setDraft}
+        autoFocus
+        placeToolbar={
+          tools === undefined ? undefined : (toolbar) => tools && createPortal(toolbar, tools)
+        }
+      />
     </div>
   );
 }
