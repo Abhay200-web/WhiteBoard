@@ -117,13 +117,13 @@ All of this is merged into `develop`. Details, tests and per-step gaps are in `P
 
 ### Code
 
+Brought up to date on 2026-12-10. Phases A to D, the Milanote-style interface (step 5) and the owner's decisions of 2026-12-07 are built and merged. Dropped by the owner: map card, audio card, SMTP email.
+
 | Item | Notes |
 |---|---|
-| Phase D | Gantt with dependencies, recurring tasks, time tracking, sketch / map / video / audio cards, optional SMTP email. Needs a step plan |
-| Spec items without a step | Note colours, column collapse and colour, line styles, board background, remaining settings. See `PROGRESS.md` |
-| Milanote-style interface | Owner request (2026-11-15). Needs a step plan |
-| Host upgrade | The installer must stop the Windows service before replacing the app |
-| Content Security Policy | Still off for the desktop window |
+| Host upgrade | The installer stops the Windows service before replacing the app, and starts it again (built 2026-12-10; to try on a real PC) |
+| Content Security Policy | On for the desktop window (built 2026-12-10) |
+| Optional extras | The "Not done" notes in `PROGRESS.md` (box selection, line styles, board background, emoji picker, UI size, languages, ...). To choose after the team has used the app |
 
 ### Testing and release
 
@@ -131,11 +131,12 @@ All of this is merged into `develop`. Details, tests and per-step gaps are in `P
 2. Install the Windows service; reboot with nobody logged in; uninstall.
 3. Try a one-click client update and a restore on real PCs.
 4. Run the acceptance scenario (`PRODUCT_SPEC.md` section 13) on 3 PCs.
-5. Tag **`v0.1.0`**, install on the real Host, confirm daily backups for a week, restore once onto a spare PC.
+5. Connect Google Drive with the owner's real Google account (service account key, shared folders); play a video card inside the desktop window.
+6. Tag **`v0.1.0`**, install on the real Host, confirm daily backups for a week, restore once onto a spare PC.
 
 The owner decided on 2026-11-27 that the three-PC run, the tag and the real-Host install wait until the code is complete.
 
-**Deliberately never built (local app, no paid services):** plans and billing, client portal and public links, mobile app, web clipper, Slack integration. Google Drive storage is now planned (decision 2026-12-06, see PROGRESS.md "Resume here").
+**Deliberately never built (local app, no paid services):** plans and billing, client portal and public links, mobile app, web clipper, Slack integration. Google Drive storage is built (service account); it is tested with a real account once the code is complete.
 
 ---
 
