@@ -8,7 +8,7 @@ import { UnsortedPanel } from './UnsortedPanel';
 const card = (id: string, text: string) => ({ id, text, height: 60 }) as unknown as Card;
 
 describe('UnsortedPanel', () => {
-  it('shows how many cards are parked and lists them', () => {
+  it('lists the parked cards', () => {
     render(
       <UnsortedPanel
         ref={() => {}}
@@ -19,7 +19,6 @@ describe('UnsortedPanel', () => {
       />,
     );
     const panel = screen.getByRole('complementary', { name: 'Unsorted' });
-    expect(within(panel).getByText('2')).toBeInTheDocument();
     expect(within(panel).getByText('One')).toBeInTheDocument();
     expect(within(panel).getByText('Two')).toBeInTheDocument();
   });
@@ -39,7 +38,7 @@ describe('UnsortedPanel', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('shows zero and the hint when nothing is parked', () => {
+  it('shows the hint when nothing is parked', () => {
     render(
       <UnsortedPanel
         ref={() => {}}
@@ -50,7 +49,6 @@ describe('UnsortedPanel', () => {
       />,
     );
     const panel = screen.getByRole('complementary', { name: 'Unsorted' });
-    expect(within(panel).getByText('0')).toBeInTheDocument();
     expect(
       within(panel).getByText('Drag a card here to put it aside for later.'),
     ).toBeInTheDocument();

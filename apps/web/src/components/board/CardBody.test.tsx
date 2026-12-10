@@ -103,7 +103,7 @@ describe('link card', () => {
       expect(container.querySelector('img')).toHaveAttribute('src', 'blob:picture'),
     );
     expect(asked).toHaveBeenCalledOnce();
-    expect(screen.getByText('example.com')).toBeInTheDocument();
+    expect(screen.getByText('https://www.example.com/moodboard')).toBeInTheDocument();
     expect(screen.getByText('Moodboard')).toBeInTheDocument();
     expect(screen.queryByText('Not shown when there is a picture')).not.toBeInTheDocument();
   });

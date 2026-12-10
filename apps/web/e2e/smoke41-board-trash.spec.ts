@@ -21,11 +21,12 @@ test('move a board to the trash and restore it', async ({ page }) => {
   await expect(child).toBeVisible();
   const before = (await child.boundingBox())!;
 
-  await page.getByRole('button', { name: 'Trash (0)' }).click();
-  const panel = page.getByRole('complementary', { name: 'Trash' });
   await child.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move board to trash' }).click();
   await expect(child).toHaveCount(0);
+  // The trash opens beside the toolbar; a click elsewhere on the board closes it.
+  await page.getByRole('button', { name: 'Trash (0)' }).click();
+  const panel = page.getByRole('complementary', { name: 'Trash' });
 
   await panel.getByRole('button', { name: 'Restore board Old ideas' }).click();
   await expect(child).toBeVisible();

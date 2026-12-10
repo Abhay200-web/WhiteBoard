@@ -25,9 +25,11 @@ export function UnsortedPanel({
   ref: Ref<HTMLElement>;
 }) {
   return (
-    <SidePanel ref={ref} label="Unsorted" count={cards.length} onClose={onClose}>
+    <SidePanel ref={ref} label="Unsorted" onClose={onClose}>
       {cards.length === 0 && (
-        <p className="text-muted">Drag a card here to put it aside for later.</p>
+        <p className="m-auto max-w-48 text-center text-muted">
+          Drag a card here to put it aside for later.
+        </p>
       )}
       <ul className="flex flex-col gap-3">
         {cards.map((card) => (

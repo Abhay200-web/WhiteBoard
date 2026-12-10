@@ -1338,7 +1338,9 @@ export function BoardCanvas({
   const renameable = !several && (menuCard?.kind === 'note' || menuCard?.kind === 'column');
 
   return (
-    <div className={cn('flex min-h-0 flex-1', presenting && 'fixed inset-0 z-40 bg-surface')}>
+    <div
+      className={cn('relative flex min-h-0 flex-1', presenting && 'fixed inset-0 z-40 bg-surface')}
+    >
       {!presenting && (
         <BoardToolbar
           tools={[
@@ -2052,9 +2054,9 @@ export function BoardCanvas({
                 aria-label={`Unsorted (${unsorted.length})`}
                 aria-pressed={panel === 'unsorted'}
                 onClick={() => setPanel((open) => (open === 'unsorted' ? null : 'unsorted'))}
-                className="absolute top-3 right-3 z-10 rounded-full bg-surface px-3 py-1 text-[10.8px] font-semibold shadow-card"
+                className="absolute top-[19px] right-[19px] z-10 rounded-[3px] bg-bg py-1 pr-2.5 pl-2 text-[10.8px] text-muted shadow-[inset_0_0_0_1px_rgba(0,0,0,0.1)] hover:text-text"
               >
-                {unsorted.length} Unsorted
+                <span className="font-semibold">{unsorted.length}</span> Unsorted
               </button>
             )}
           </div>
@@ -2195,12 +2197,17 @@ function MenuItem({
       >
         {label}
         {keys && (
-          <kbd
-            aria-hidden="true"
-            className="rounded-[3.6px] bg-black/6 px-1 font-sans text-[9.9px] font-medium"
-          >
-            {keys.replace('Control+', 'Ctrl ').replace('Delete', 'Del')}
-          </kbd>
+          // One chip per key, as in Milanote: "Ctrl" "X".
+          <span aria-hidden="true" className="flex gap-[3px]">
+            {keys.split('+').map((key) => (
+              <kbd
+                key={key}
+                className="rounded-[3.6px] bg-black/6 px-1 font-sans text-[9.9px] font-medium"
+              >
+                {key === 'Control' ? 'Ctrl' : key === 'Delete' ? 'Del' : key}
+              </kbd>
+            ))}
+          </span>
         )}
       </button>
     </li>

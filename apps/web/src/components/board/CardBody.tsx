@@ -258,14 +258,10 @@ export function CardBody({
   }
 }
 
-/** The site's address without "www.", for the grey line on a link card. */
-function hostOf(url: string) {
-  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url;
-}
-
 /**
- * A link, as in Milanote: the page's picture (kept on the Host) across the top, then the site in
- * grey and the title. Without a picture the description shows under the title.
+ * A link, as in Milanote: the page's picture (kept on the Host) across the top, then the whole
+ * address in grey, cut short, and the title. Without a picture the description shows under the
+ * title.
  */
 function LinkBody({ card, boardId }: { card: Extract<Card, { kind: 'link' }>; boardId: string }) {
   const key = card.picture?.key;
@@ -290,7 +286,7 @@ function LinkBody({ card, boardId }: { card: Extract<Card, { kind: 'link' }>; bo
         </span>
       )}
       <span className="block shrink-0 px-[17px] py-3.5">
-        <span className="block truncate text-[10.8px] text-faint">{hostOf(card.url)}</span>
+        <span className="block truncate text-[10.8px] text-faint">{card.url}</span>
         <span className={`mt-1 block font-semibold text-accent underline ${key ? 'truncate' : ''}`}>
           {card.title || card.url}
         </span>
@@ -334,7 +330,7 @@ function VideoBody({ player, title, url }: { player: string; title: string; url:
         )}
       </div>
       <div className="px-[17px] py-2.5">
-        <p className="truncate text-[10.8px] text-faint">{hostOf(url)}</p>
+        <p className="truncate text-[10.8px] text-faint">{url}</p>
         <p className="truncate font-semibold text-accent underline">{title}</p>
       </div>
     </div>
